@@ -110,7 +110,7 @@ python3 -B prism-captain-letter/scripts/letters.py --state private/person.sqlite
 python3 -B prism-captain-letter/scripts/letters.py --state private/team.sqlite3 prepare --manifest work/final/manifest.json
 ```
 
-让智能体以同一状态文件执行 [取材、写作、核对和另存](prism-captain-letter/references/run.md)。仅运行准备命令不会生成 AI 文案。新目录使用与原件相同的身份映射，网页与飞书只读取本人的 `webText.letter`。没有正文时，纯统计信也用这一字段，保留原有覆盖口径。需要使用本包新版校验器和卡片构建器。
+让智能体以同一状态文件执行 [取材、写作、核对和另存](prism-captain-letter/references/run.md)。每人写 3–5 封不同角度的候选，最多一封使用变化。按 `next → propose → review → decide → finish` 执行。独立评审另开无写作历史的上下文，只核对匿名候选及其事实，选一封或退回重写。仅运行准备命令不会生成 AI 文案。新目录使用与原件相同的身份映射，网页与飞书只读取本人的 `webText.letter`。没有正文时，纯统计信也用这一字段，保留原有覆盖口径。需要使用本包新版校验器和卡片构建器。
 
 ```sh
 python3 -B make.py --profile work/with-letters/profile.json --out preview/person

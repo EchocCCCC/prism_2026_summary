@@ -1,4 +1,4 @@
 interface:
   display_name: "PRISM 船长来信"
-  short_description: "接续年度扫数，为网页和飞书写同一封有个人细节的船长短笺，支持单人和全员"
-  default_prompt: "用 $prism-captain-letter 从已核实的个人资料或扫数批次写船长来信，核对细节、检查雷同并另存副本。"
+  short_description: "接续年度扫数，每人写 3–5 封船长短笺，由独立评审盲选一封供网页和飞书使用"
+  default_prompt: "用 $prism-captain-letter 从已核实的个人资料或扫数批次给每个人写 3–5 封船长来信，有意义才写变化。另请独立评审盲选，核对事实后另存副本。"

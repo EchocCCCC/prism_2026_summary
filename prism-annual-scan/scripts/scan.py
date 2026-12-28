@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 
 from annual_stats import CLIENTS, aggregate, dateof, read, week, weekly_run
+from language_trends import checked_trends, monthly
 from message_flags import TEXT_CLIENTS, excluded, lark_triggered
 from open_candidates import valid_phrase, valid_topic
 from text_scan import EXPRESSION_LIMIT, TERM_LIMIT, TOPIC_LIMIT, proof, read_rows
@@ -232,7 +233,7 @@ def verify_company_language(group, size):
         raise ValueError('无可展示内容时应省略全员词云。')
 
 
-def safe_text(source, chat):
+def safe_text(source, chat, end=DEFAULT_END):
     """只转发已审核的摘要字段。不得在 extra 中放入用户原话或自由文本草稿。"""
     if not source:
         return {}
@@ -305,12 +306,14 @@ def safe_text(source, chat):
         raise ValueError('网页话题、短句或关键词的数量超出可分析范围。')
     if 'characters' in result and result.get('longest',0)>result['characters']:
         raise ValueError('网页字数统计不一致。')
+    if n == chat:
+        result.update(checked_trends(source, result, end))
     return result
 
 
-def scoped_text(source, chat):
+def scoped_text(source, chat, end=DEFAULT_END):
     """正文只覆盖部分消息时，保留样本计数，不外推全年或上下半年。"""
-    result = safe_text(source, chat)
+    result = safe_text(source, chat, end)
     if not result or result['coverage'] == chat:
         return result
     result.pop('topicChange', None)
@@ -411,6 +414,9 @@ def profile_from_rows(personal, user, cal, end, full_history, attrs, is_sample,
                 raise ValueError('正文与消息元数据未对齐，请用本批数据重新生成含 webProof 的汇总。')
     else:
         attrs = {}
+    text = scoped_text(attrs.get('webText'), len(eligible), end)
+    if 'trendBase' in text and text['trendBase'] != monthly(Counter(r['ts'][:10] for r in eligible)):
+        raise ValueError('每月正文覆盖数与同期可分析消息的日期不符。')
     first, jan, nth = s['first'], s['yearFirst'], s['nth']
     run_len, start, finish = s['dailyRun']
     weeks, week_start, week_finish = s['weeklyRun']
@@ -464,7 +470,7 @@ def profile_from_rows(personal, user, cal, end, full_history, attrs, is_sample,
         burstEnd=et.strftime('%H:%M') if bt.date() == et.date() else '24:00',
         milestone=s['milestone'], moment=moment(nth), windowSeconds=WINDOW_SECONDS,
         momentPort=None if s['tied'] else CLIENTS[nth['client']],
-        webText=scoped_text(attrs.get('webText'),len(eligible)),
+        webText=text,
         **company_fields(group,mine,threshold,full_history)
     )
     if demo and 'rsiFeedbackCount' in attrs:
@@ -532,8 +538,10 @@ def verify_profile(data):
                 or not letter.strip() or letter != letter.strip()
                 or re.search(r'[<>\x00-\x09\x0b-\x1f\x7f\[\]{}*|\x60@\\「」]|https?://|\d{7,}', letter, re.I)):
             raise ValueError('纯统计回信只能是无引语的短文本。')
-    elif safe_text(text, eligible) != text:
+    elif safe_text(text, eligible, str(data['end']).replace('.', '-')) != text:
         raise ValueError('请核对正文汇总和回信，去除未审核字段。')
+    if 'trendBase' in text and any(n > total for n, total in zip(text['trendBase'], data['monthCounts'])):
+        raise ValueError('每月正文覆盖数不能超过同月全部消息数。')
 
     def parse_day(value):
         day = datetime.strptime(value, '%Y.%m.%d').date()

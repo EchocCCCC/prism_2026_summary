@@ -3,7 +3,7 @@ from collections import Counter, defaultdict
 
 from open_candidates import valid_phrase, valid_topic
 from scan import COMPANY_WORD_LIMIT, PHRASE_LIMIT, company_label, verify_company_language
-from text_scan import EXPRESSION_LIMIT, TOPIC_LIMIT, make_extra, messages, select_expressions
+from text_scan import EXPRESSION_LIMIT, TOPIC_LIMIT, add_ranked_trends, make_extra, messages, select_expressions
 
 
 class Company:
@@ -117,4 +117,5 @@ def personal_extra(reader, rows, user, end, *, lexicon=None, company=None):
     if chars:
         data['annualChars'], data['annualChar'] = chars, chars[0]
     _story(data)
+    add_ranked_trends(data, covered, topics, phrases, end)
     return extra

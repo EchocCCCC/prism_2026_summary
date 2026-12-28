@@ -21,6 +21,7 @@ from batch import from_manifest
 from scan import read_profile, verify_profile
 from scan_io import parse_json, read_json, write_json
 from copydesk import brief, check, signatures
+import editorial
 
 
 def encode(obj):
@@ -77,6 +78,8 @@ def prepare(a):
                 CREATE INDEX starts ON tasks(opening);
                 CREATE INDEX ends ON tasks(ending);
             """)
+            if not a.legacy_single:
+                editorial.enable(db)
             db.execute('INSERT INTO origin VALUES(?,?,?)', (str(path), batch, digest(manifest)))
             for rel, p in profiles.items():
                 db.execute('INSERT INTO tasks(id,rel,snapshot,material) VALUES(?,?,?,?)',
@@ -89,12 +92,20 @@ def prepare(a):
 def status(db):
     total, done, written = db.execute(
         'SELECT count(*),count(draft),count(sig) FROM tasks').fetchone()
-    return dict(total=total, written=written, skipped=done-written, pending=total-done)
+    result = dict(total=total, written=written, skipped=done-written, pending=total-done)
+    if editorial.enabled(db):
+        waiting, = db.execute('SELECT count(*) FROM reviews WHERE options IS NOT NULL').fetchone()
+        result.update(reviewing=waiting, writing=total-done-waiting)
+    return result
 
 
-def pending(db, limit):
+def pending(db, limit, review=False):
     if not 1 <= limit <= 50:
         raise ValueError('每次请取 1 至 50 人。')
+    if editorial.enabled(db):
+        return list((editorial.reading if review else editorial.writing)(db, limit))
+    if review:
+        raise ValueError('旧进度无盲审队列，请用新状态文件重新准备。')
     rows = db.execute('SELECT id,material FROM tasks WHERE draft IS NULL ORDER BY rowid LIMIT ?', (limit,))
     return [dict(id=i, **parse_json(material)) for i, material in rows]
 
@@ -139,7 +150,7 @@ def apply(db, drafts):
 def finish(db, out):
     result = status(db)
     if result['pending']:
-        raise ValueError('还有待写的信，请继续写作或明确保留原稿。')
+        raise ValueError('还有待写或待审的信，请完成写作和评审。')
     path, batch, snapshot = db.execute('SELECT path,batch,snapshot FROM origin').fetchone()
     path = Path(path)
     destinations(out, path, batch)
@@ -171,12 +182,17 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     cli.add_argument('--state', type=Path, required=True, help='私有进度文件，单个批次始终使用同一文件')
     commands = cli.add_subparsers(dest='command', required=True)
-    inputs = commands.add_parser('prepare', help='从个人资料或批次准备材料').add_mutually_exclusive_group(required=True)
+    setup = commands.add_parser('prepare', help='从个人资料或批次准备材料')
+    setup.add_argument('--legacy-single', action='store_true', help='仅用于兼容旧版单稿调用，关闭盲审')
+    inputs = setup.add_mutually_exclusive_group(required=True)
     inputs.add_argument('--profile', type=Path)
     inputs.add_argument('--manifest', type=Path)
     commands.add_parser('status', help='只看计数')
     commands.add_parser('next', help='读取未处理材料').add_argument('--limit', type=int, default=1)
-    commands.add_parser('apply', help='校验并保存一组信件').add_argument('--drafts', default='-', help='JSON 文件，默认读取标准输入')
+    commands.add_parser('review', help='给独立评审取匿名候选').add_argument('--limit', type=int, default=1)
+    for name, help_text in [('propose', '提交每人 3 至 5 封候选'), ('decide', '按评审结果选稿或退回'),
+                            ('apply', '仅兼容旧版单稿进度')]:
+        commands.add_parser(name, help=help_text).add_argument('--drafts', default='-', help='JSON 文件，默认读取标准输入')
     commands.add_parser('finish', help='核对原资料并另存成品').add_argument('--out', type=Path, required=True)
     a = cli.parse_args()
     if a.command == 'prepare':
@@ -186,12 +202,20 @@ def main():
     with closing(sqlite3.connect(a.state.resolve().as_uri()+'?mode=rw', uri=True)) as db, db:
         if a.command == 'status':
             return status(db)
-        if a.command == 'next':
-            return pending(db, a.limit)
-        if a.command == 'apply':
+        if a.command in ('next', 'review'):
+            return pending(db, a.limit, a.command == 'review')
+        if a.command in ('propose', 'decide', 'apply'):
+            if (a.command == 'apply') == editorial.enabled(db):
+                raise ValueError('新批次请按 propose、review、decide 盲审，旧版进度只支持 apply。')
             drafts = parse_json(sys.stdin.read()) if a.drafts == '-' else read_json(a.drafts)
             db.execute('BEGIN IMMEDIATE')
-            return apply(db, drafts)
+            if a.command == 'apply':
+                return apply(db, drafts)
+            if a.command == 'propose':
+                editorial.propose(db, drafts)
+            else:
+                editorial.decide(db, drafts, apply)
+            return status(db)
         return finish(db, a.out)
 
 

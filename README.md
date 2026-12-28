@@ -28,13 +28,13 @@
 
 ## [船长来信](out/full.html#letter)
 
-[年度扫数](prism-annual-scan/SKILL.md)完成后，[船长来信](prism-captain-letter/SKILL.md)用同一份个人摘要写给本人，网页和飞书共用 `webText.letter`。两项技能并排放置。写信时只看自己的一个或两个细节，可以接一句口头禅、回个小玩笑，也可以只写几行。没有可用正文的人也能收到基于真实使用记录的短笺。
+[年度扫数](prism-annual-scan/SKILL.md)完成后，[船长来信](prism-captain-letter/SKILL.md)用同一份个人摘要写给本人，网页和飞书共用 `webText.letter`。两项技能并排放置。每人先写 3–5 封，由独立评审盲选最有个人意味、最温暖或能提供具体帮助的一封。[话题与口头禅变化](prism-annual-scan/references/letter.md#变化判定与复算)只作线索，至多一封候选使用，也可以一封都不用。没有可用正文的人也能收到基于真实使用记录的短笺。
 
 把下列任务交给公司内网智能体，替换成实际路径即可。
 
-> 用 $prism-captain-letter 接续 $prism-annual-scan 的 work/final/manifest.json，逐人写船长来信，核对事实、引语和重复文案，结果另存到 work/with-letters。遇到中断保留进度。只生成文件，不发送。
+> 用 $prism-captain-letter 接续 $prism-annual-scan 的 work/final/manifest.json，逐人写 3–5 封船长来信，另请独立评审盲选，核对事实、引语和重复文案，结果另存到 work/with-letters。遇到中断保留进度。只生成文件，不发送。
 
-[单人和批量执行](prism-captain-letter/references/run.md) · [试读六封模拟信](prism-captain-letter/references/voice.md) · [渲染说明](CLI说明.md#船长来信如何生成)
+[单人和批量执行](prism-captain-letter/references/run.md) · [试读模拟信](prism-captain-letter/references/voice.md) · [渲染说明](CLI说明.md#船长来信如何生成)
 
 ## 只有 10 条消息时
 

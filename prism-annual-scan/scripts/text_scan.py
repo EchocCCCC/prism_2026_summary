@@ -299,9 +299,18 @@ def _story(data):
         data['letter'] = '\n'.join(notes)
 
 
+def add_ranked_trends(data, coverage, topics, phrases, end):
+    """只交付最终入榜的标签，排除被撤销、未达门槛和仅用于公司投票的候选。"""
+    from language_trends import add_trends
+    add_trends(data, coverage,
+               {s: topics[s] for s, _ in data.get('topics', ())},
+               {s: phrases[s] for s, _ in data.get('phrases', ())}, end)
+
+
 def make_extra(rows,user,end=DEFAULT_END,*,lexicon=None,review=None,review_out=None,phrase_sink=None,language=True):
     vocab = vocabulary(lexicon)
     counts, days, facts = Counter(), defaultdict(set), Counter()
+    coverage, topic_days, phrase_days = Counter(), defaultdict(Counter), defaultdict(Counter)
     # 记录独立发出的短句和语境有变化的分句，避免反复引用同一份模板。
     surroundings, varied, standalone = {}, set(), set()
     company_phrases = set()
@@ -325,6 +334,8 @@ def make_extra(rows,user,end=DEFAULT_END,*,lexicon=None,review=None,review_out=N
         proofs.append(proof(row))
         length = len(re.sub(r'\s','',raw))
         facts['coverage'] += 1
+        if language:
+            coverage[day] += 1
         facts['characters'] += length
         facts['longest'] = max(facts['longest'],length)
         facts['short'] += length<5
@@ -370,8 +381,10 @@ def make_extra(rows,user,end=DEFAULT_END,*,lexicon=None,review=None,review_out=N
                 if surroundings.setdefault(p,fingerprint)!=fingerprint:
                     varied.add(p)
             hit('discovered',p,day)
+            phrase_days[p][day] += 1
         for p in known:
             hit('phrase',p,day)
+            phrase_days[p][day] += 1
         for verb in vocab['verbs']:
             if not denied and verb in text:
                 hit('verbs',verb,day)
@@ -403,6 +416,7 @@ def make_extra(rows,user,end=DEFAULT_END,*,lexicon=None,review=None,review_out=N
             raise ValueError('分类不在该组候选主题内。')
         for day,n in group_days[key].items():
             hit('topics',label,day,n)
+            topic_days[label][day] += n
             half = int(day[5:7]>'06')
             periods[half][label] += n
             dated[half][label].add(day)
@@ -453,6 +467,7 @@ def make_extra(rows,user,end=DEFAULT_END,*,lexicon=None,review=None,review_out=N
         result['topicChange'] = f'上半年最常聊的是「{early}」，下半年换成了「{late}」。'
     if language:
         _story(result)
+        add_ranked_trends(result, coverage, topic_days, phrase_days, end)
     if review_out is not None:
         review_out.update(candidates)
         review_out['groups'] = {k:{**v,'messages':sum(group_days[k].values())} for k,v in sorted(groups.items())}

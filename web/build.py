@@ -43,6 +43,10 @@ def render(data):
     names=('holiday','models','token')
     art['covers']=[encoded(HERE/'silk'/('cover-'+name+'.webp')) for name in names]
     art['replies']=[encoded(HERE.parent/'card'/'images'/(name+'.jpg'),'jpeg') for name in names]
+    # The monthly language evidence belongs in the private profile only.
+    if 'trendBase' in words:
+        data = dict(data, webText={k: v for k, v in words.items()
+                                   if k not in ('trendBase', 'topicTrends', 'phraseTrends')})
     parts={'art':js(art),'report':js(data),'style':read('style.css')+'\n'+read('poster.css')+'\n'+read('reading.css')+'\n'+read('appendix.css'),'logo':read('logo.svg')}
     parts['style']+='\n'+read('voice.css')
     if len(words.get('topics') or [])>1:
