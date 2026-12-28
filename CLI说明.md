@@ -23,7 +23,7 @@ python3 -B make.py --demo
 
 ## 使用导出的消息
 
-从上一版升级时请用本包重新扫描。旧 `profile.json` 只有连续天数的公司纪录，也没有假日每天的首末时间，无法从旧汇总补齐。已核对的网页正文汇总仍可用 `--extra` 复用。
+从上一版升级时请用本包重新扫描。旧 `profile.json` 缺少 `firstByPort`、`previousWeb` 和 `windowSeconds`，也无法用原来同一分钟的人数还原前后各 10 分钟内的去重人数。请重新导出或复用逐条元数据，运行新版 `scan.py`、`batch.py` 或 `make.py --events`。已核对的网页正文汇总仍可用 `--extra` 复用。
 
 ```sh
 python3 -B make.py --events events.jsonl --user u01 --out work/u01
@@ -42,7 +42,7 @@ python3 -B make.py --events events.jsonl --user u01 --out work/u01
 
 - 先选一件值得写的事。上下半年的第一话题各自明确且发生变化时写变化，否则取常见话题。没有话题时可用关键词或口头禅。
 - 有跨至少两天、出现在至少三条消息里的候选口头禅时，可在信中引用。遇到「再短一点」等表达会用短句回应。结尾按主要话题选一句祝福。
-- 只有部分网页 Chat 正文时，脚本只描述已分析的几页。没有足够线索时，飞书卡片省略来信。若汇总仅有 `webText.oneLine`，卡片用该句。网页版缺少信件时按使用天数写一段简短致谢。
+- 只有部分网页 Chat 正文时，脚本只描述已分析的几页。没有足够线索时，飞书卡片省略来信。若汇总仅有 `webText.oneLine`，两端都使用该句。两者均缺时，网页版按使用天数写一段简短致谢。
 
 ## 可选的 AI 复核和回信
 
@@ -68,6 +68,6 @@ python3 -B make.py --profile reviewed/u01/profile.json --production \
   --url "$REPORT_URL" --img-key "$FEISHU_BANNER_KEY" --comic-keys comic_keys.json --out production/u01
 ```
 
-生产参数也可追加在使用 `--events` 的命令上。`--production` 检查模拟标记、占位值及网址和图片键的格式。它无法验证图片所有权、登录权限或页面是否已上线。未提供地址或图片键时，普通预览的 card.json 保留占位值。浏览器中的 card.html 始终使用本地相对链接。
+生产参数也可追加在使用 `--events` 的命令上。`--production` 检查模拟标记、占位值及网址和图片键的格式。它无法验证图片所有权、登录权限或页面是否已上线。未提供地址或图片键时，普通预览的 card.json 保留占位值。浏览器中的 card.html 用本地相对链接打开完整版。足迹中的缺端提示使用[指定的三个入口](card/飞书接入.md)。
 
 构建过程不会自动上传、部署或发送消息。请先参照[飞书接入](card/飞书接入.md)使用测试账号检查卡片、完整版跳转及访问权限。

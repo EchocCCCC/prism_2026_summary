@@ -19,14 +19,9 @@
       "people": 486,
       "me": true
     },
-    "milestoneMinute": {
+    "milestoneWindow": {
       "when": "2026-11-19 16:08",
-      "people": 37,
-      "me": true
-    },
-    "sharedMinute": {
-      "when": "2026-11-19 16:10",
-      "people": 43,
+      "people": 126,
       "me": true
     },
     "earlier": 325,

@@ -26,6 +26,7 @@ function ledgerContent(activeId) {
   }
   const firsts = lines([
     P.first && ['初次见面',join(P.first,P.firstPort)],
+    ...firstVisits.map(({label,time})=>[label+firstScope,time||'暂无记录']),
     ['相识至今',days(P.met)],
     P.yearFirst && ['今年第一条',join(P.yearFirst,P.yearPort)],
     P.first100>0 && ['最初 100 条用时',days(P.first100)],
@@ -37,8 +38,7 @@ function ledgerContent(activeId) {
   block('ports','三端消息',lines([
     ['全年合计',join(days(P.days),count(P.total))],
     ['网页端',count(P.web)], ['飞书端',count(P.lark)], ['桌面端',count(P.desktop)],
-    (P.web||P.previousChat) && ['其中，网页 Chat',count(P.chat)],
-    has(P.previousChat) && ['网页 Chat 去年同期',count(P.previousChat)]
+    samePeriod && ['网页端同期','去年 '+count(P.previousWeb)+' → 今年 '+count(P.web)]
   ]));
   const monthStart=Number(P.start.slice(5,7)),monthEnd=Number(P.end.slice(5,7));
   block('habit','月度与连续使用',lines([
@@ -86,13 +86,13 @@ function ledgerContent(activeId) {
   ]));
   block('people','公司共同记忆',lines([
     ['同期发过消息',people(P.companySize)],
-    P.moment && has(P.others) && [P.moment,'另有 '+people(P.others)+' 发消息'],
+    P.moment && nearby && [P.moment,'前后各 10 分钟，另有 '+people(P.others)+' 发消息'],
     P.busiestDay && ['发消息人数最多的一天',join(P.busiestDay,people(P.busiestPeople))],
     P.busiestHour && ['发消息人数最多的一小时',join(hourBand(P.busiestHour),people(P.busiestHourPeople))],
     ['累计登船',people(P.grandTotal)], ['更早登船',people(P.earlier)], ['同日登船（含你）',people(P.sameDay)],
     ['更晚登船',join(people(P.joinedAfter),has(P.earlyPercent)?P.earlyPercent+'%':'')]
   ]));
-  if (P.records?.length) block('record','公司纪录',rankings());
+  if (records.length) block('record','公司纪录',rankings());
   const scope=W.coverage && W.coverage<P.chat ? '<small>已分析网页 Chat '+n(W.coverage)+' / '+n(P.chat)+' 条消息</small>' : '';
   const terms=items=>items?.length?items:[];
   const topics=(terms(W.terms).length?subhead('常用词')+lines(W.terms.map(([k,v])=>[k,days(v)])):'')+

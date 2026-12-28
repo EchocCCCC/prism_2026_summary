@@ -29,14 +29,6 @@
 [data-page=rest] #stage .written .figure strong{font-size:min(9.2em,14vw,21dvh)}
 [data-page=record] #stage .story>.written{padding-bottom:.03em}
 [data-page=record] #stage .story>.written>svg{display:none}
-#stage .course{width:92%;max-width:31em;margin:2.4em 0 1.36em}
-.course .lanes{position:relative;height:.45em;border-radius:5px;background:repeating-linear-gradient(to right,#2961976e 0px 5px,transparent 5px 9px);background-size:100% 2px;background-repeat:no-repeat;background-position:center}
-.lanes i{position:absolute;left:0;top:0;height:100%;width:var(--sail);background:var(--accent);border-radius:5px}
-.lanes span{position:absolute;color:var(--accent);left:var(--sail);bottom:100%;margin-bottom:3px;translate:-50% 0}
-.lanes span svg{height:1.8em;width:1.8em}
-.course .ends{display:flex;justify-content:space-between;align-items:baseline;font-size:.99em;gap:1em;margin-top:.52em;color:var(--muted)}
-.ends b{color:var(--ink)}
-#stage .course+p{font-size:1.05em}
 #stage .penline{font:550 1.38em/1.78 var(--serif);margin-top:1.25em;word-break:keep-all}
 #stage .penline b{font-size:1.3em;font-weight:750;color:var(--accent)}
 #stage .opening{margin-top:1.08em;font-size:1.02em}
@@ -59,7 +51,6 @@
  #stage .memory div{font-size:1.07em}
  [data-page=people] #stage .prose h1{font-size:1.6em}
  #stage .story .sync{margin-top:1.45em}
- #stage .course{margin:2.3em 0 1.2em;width:96%}
  #stage .penline{font-size:1.29em}
  [data-page=compass] #stage .story .sticks{height:6.85em}
  [data-page=habit] #stage .story .chart,[data-page=compass] #stage .story .chart{margin-top:1.45em}
@@ -69,7 +60,6 @@
  #stage .story .sync,#stage .memory{margin-top:.84em}
  [data-page=rest] #stage .actions{margin-top:.66em}
  [data-page=rest] #stage .story{margin-top:.12em}
- #stage .course{margin-top:1.9em;margin-bottom:.84em}
 }
 @media(max-height:545px) and (min-aspect-ratio:11/10){
  #stage .story .written .figure strong{font-size:18dvh}
@@ -115,4 +105,81 @@
 @media(max-aspect-ratio:11/10) and (max-height:680px){
  [data-page=habit] #stage .chart{margin-top:.85em}
  #stage .route>div .ship{width:1.43em;height:1.43em}
+}
+
+/* Lightly ruled entries keep the supporting details legible over the fabric. */
+#stage .visits{font-variant-numeric:tabular-nums;margin:.62em 0}
+#stage .visits>div{display:flex;align-items:baseline;gap:1em;line-height:1.95;border-bottom:1px dashed var(--line)}
+#stage .visits span{min-width:3.15em;color:var(--muted)}
+#stage .visits a{font-weight:700;color:#02509e;text-underline-offset:.24em}
+#stage .visits small{color:var(--red);font-size:.8em}
+#stage .brief{margin-top:.92em;font-size:.92em;font-weight:520;line-height:1.65;text-wrap:pretty}
+#stage .brief+.brief{margin-top:.22em}
+#stage .brief b{color:var(--accent);font-weight:720}
+[data-page=habit] #stage .chart+.brief{margin-top:1.8em}
+[data-page=people] #stage .story .sync{margin-top:.92em}
+[data-page=people] #stage .story .brief{font-size:.86em}
+[data-page=people] #stage .written .figure strong{font-size:min(7em,12vw,16dvh)}
+[data-page=rest] #stage h1{font-size:1.8em}
+[data-page=rest] #stage .written .figure strong{font-size:min(6.5em,10vw,14dvh)}
+[data-page=rest] #stage .caption,[data-page=rest] #stage .brief{font-size:.93em}
+[data-page=rest] #stage .brief{margin-top:.23em}
+[data-page=rest] #stage .memory{font-size:.92em;margin-top:.86em}
+[data-page=rest] #stage .memory div{font-size:1.06em}
+[data-page=record] #stage .comparison{font-variant-numeric:tabular-nums;font-size:.89em}
+#stage .comparison tbody tr{background:linear-gradient(90deg,var(--accent) var(--sail),#13487a24 var(--sail)) left bottom/100% 2px no-repeat}
+#stage .comparison td,#stage .comparison th{border:none;padding:.98em 0}
+#stage .comparison td{white-space:nowrap}
+#stage .comparison tbody th{font-weight:600}
+#stage .comparison thead th{padding:.45em 0}
+#stage .comparison td:nth-child(2){font-size:1.18em}
+#stage .comparison td:nth-child(4){font-weight:680;color:var(--red)}
+#stage .comparison+.scope{margin-top:1.2em;line-height:1.6}
+@media(max-aspect-ratio:11/10){
+ #stage .brief{font-size:max(.88em,12px)}
+ [data-page=first] #stage h1{font-size:1.55em}
+ [data-page=first] #stage .visits{font-size:.96em}
+ [data-page=first] #stage .brief{margin-top:.25em}
+ [data-page=rest] #stage .written .figure strong,[data-page=people] #stage .written .figure strong{font-size:min(6.7em,22vw,10dvh)}
+ [data-page=rest] #stage h1{font-size:1.53em}
+ [data-page=rest] #stage .memory{margin-top:.54em;line-height:1.48}
+ [data-page=rest] #stage .memory div{line-height:1.38}
+ [data-page=rest] #stage .actions{margin-top:.66em}
+ [data-page=record] #stage .comparison{font-size:clamp(11px,3.33vw,19px)}
+ #stage .comparison td,#stage .comparison th{padding:.86em 0}
+ [data-page=people] #stage .story .brief{font-size:max(.84em,12px)}
+}
+@media(max-height:680px){
+ #stage .visits>div{line-height:1.65}
+ #stage .comparison th,#stage .comparison td{padding:.72em 0}
+ [data-page=people] #stage .story .sync{margin-top:.55em}
+ [data-page=rest] #stage .memory,[data-page=rest] #stage .actions{margin-top:.38em}
+ [data-page=rest] #stage .written .figure strong,[data-page=people] #stage .written .figure strong{font-size:min(5.3em,10dvh)}
+ [data-page=rest] #stage .caption{font-size:.9em}
+}
+@media (min-aspect-ratio:11/10) and (max-height:535px){
+ #stage .brief{margin-top:.48em;line-height:1.42}
+ #stage .comparison th,#stage .comparison td{padding:.6em 0}
+ [data-page=rest] #stage .memory{line-height:1.34}
+ [data-page=rest] #stage .actions button{padding-block:.22em}
+ [data-page=people] #stage .story .brief{font-size:.94em}
+}
+
+[data-page=compass] #stage .minis{display:flex;gap:0;margin-top:.92em;font-size:.8em}
+[data-page=compass] #stage .minis:empty{display:none}
+[data-page=compass] #stage .minis span{flex:1;padding:0 .52em;text-align:center}
+[data-page=compass] #stage .minis span:first-child{padding-left:0}
+[data-page=compass] #stage .minis b{font-size:1.36em;margin-bottom:.24em}
+#stage .holidays{display:flex;flex-wrap:wrap;gap:.18em .66em;line-height:1.65;font-weight:650;color:var(--accent);font-size:.87em;margin:.3em 0}
+#stage .holidays span{white-space:nowrap}
+#stage .comparison td+td{padding-left:.47em}
+#stage .comparison td:nth-child(4){padding-left:.68em}
+@media(max-aspect-ratio:11/10){
+ #stage .holidays{gap:.12em .54em;font-size:clamp(12px,3.2vw,19px)}
+ [data-page=rest] #stage .memory div{font-size:1em}
+ [data-page=compass] #stage .minis{font-size:max(11.8px,.8em)}
+}
+@media(max-height:680px){
+ [data-page=compass] #stage .minis{margin-top:.62em}
+ [data-page=compass] #stage .minis b{font-size:1.25em}
 }

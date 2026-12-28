@@ -113,6 +113,27 @@ class Batch(unittest.TestCase):
         self.assertEqual((p['total'],p['chat']), (2,1))
         self.assertEqual(p,make_data(self.events,'u05',company=True,include_web_regenerations=True))
 
+    def test_exact_window_across_midnight_deduplicates_people_and_ports(self):
+        # 第 10 条发生在 00:01:39，同端重复、跨端重合、多人同秒都按人归并。
+        group = [event('u01', i, '2026-01-05 10:00:00') for i in range(9)]
+        old = event('u01', 'past', '2025-01-02 09:30:01', 'web_coworks')
+        left = event('u02', 1, '2026-01-05 23:51:39')
+        rows = [event('u01', 9, '2026-01-06 00:01:39'), *group, old, old,
+                left, left, event('u02', 2, '2026-01-06 00:01:39', 'lark_group'),
+                event('u02', 3, '2026-01-06 00:11:39', 'desktop'),
+                event('u03', 1, '2026-01-05 23:51:39'),
+                event('u04', 1, '2026-01-06 00:11:39'),
+                event('u05', 1, '2026-01-05 23:51:38'),
+                event('u05', 2, '2026-01-06 00:11:40')]
+        self.save(self.events, rows)
+        profiles = self.compare(history=True, threshold=4)
+        p = profiles['u01']
+        self.assertEqual((p['milestone'], p['moment'], p['others']), (10, '2026.01.06 00:01', 3))
+        self.assertEqual((p['previousWeb'], p['previousChat']), (1, 0))
+        self.assertEqual(p['firstByPort']['web'], '2025.01.02 09:30')
+        self.assertIsNone(profiles['u05']['others'])
+        self.assertEqual(profiles['u03']['others'], 3)
+
     def test_metadata_only(self):
         profiles = self.compare()
         self.assertTrue(all(p['webText'] == {} and p['first'] is None for p in profiles.values()))

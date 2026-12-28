@@ -10,6 +10,11 @@ HERE = Path(__file__).resolve().parent
 URL_PLACEHOLDER = "https://example.invalid/replace-with-private-report"
 IMG_PLACEHOLDER = "img_REPLACE_BANNER"
 TITLE = "PRISM 2026 年度航海日志"
+PORTS = {
+    'web': ('网页端', '打开网页端', 'https://biv.uaes.com'),
+    'desktop': ('桌面端', '下载桌面端', 'https://biv.uaes.com/customized_service/ai_platform/api/v1/prism-desktop/download/latest'),
+    'lark': ('飞书端', '打开飞书端', 'https://applink.feishu.cn/client/bot/open?appId=cli_aac9ae68e538dbea'),
+}
 
 
 def validate_url(url):
@@ -103,6 +108,32 @@ def link(title, url, primary=False):
                 type='primary_filled' if primary else 'default',
                 size='medium' if primary else 'small',
                 behaviors=[dict(type='open_url', default_url=url)])
+
+
+def entry_links(d):
+    # Old profiles without per-port data cannot tell us which ports to suggest.
+    seen = d.get('firstByPort') or {}
+    return {'entry_' + key: (action, url) for key, (_, action, url) in PORTS.items()
+            if key in seen and seen[key] is None}
+
+
+def first_visits(d):
+    seen = d.get('firstByPort') or {}
+    visits = []
+    year_marked = False
+    for key, (label, _, _) in PORTS.items():
+        if not seen.get(key):
+            continue
+        is_first = (seen[key], label) == (d['yearFirst'], d['yearPort'])
+        year_marked |= is_first
+        visits.append(f"**{seen[key]}**　{label}" + (' · 今年首条' if is_first else ''))
+    heading = '各端首次见面' if d.get('first') else '统计期内各端首次消息'
+    items = [md(f"**{heading}**"), md('\n'.join(visits), 'notation')] if visits else []
+    buttons = [dict(link(action, url), element_id=key) for key, (action, url) in entry_links(d).items()]
+    if buttons:
+        items.append(note('这些入口暂无记录，试试看？' if d.get('first') else '统计期内这些入口暂无记录，试试看？'))
+        items.append(grid(*(col(button) for button in buttons)) if len(buttons) > 1 else buttons[0])
+    return items, year_marked
 
 
 def bars(key, category, labels, values, unit='条'):
@@ -208,22 +239,24 @@ def make_card(d, url=None, img_key=None, comic_keys=None):
     ]
     # A dense chronology and month-by-month counts live inside the first drawer.
     first = d.get('first')
-    trail = [(d['yearFirst'], '今年首条', d['yearPort'])]
-    if first and first != d['yearFirst']:
+    dates, year_marked = first_visits(d)
+    trail = [] if year_marked else [(d['yearFirst'], '今年首条', d['yearPort'])]
+    if first and first != d['yearFirst'] and not d.get('firstByPort'):
         trail.append((first, '初次见面', d['firstPort']))
     if d.get('returnTime') and (d.get('gapDays') or 0) >= 7:
         trail.append((d['returnTime'], '再次见面', f"隔了 {d['gapDays']} 天"))
     if d['milestone'] > 1:
         trail.append((d['moment'], f"第 {d['milestone']:,} 条", d['momentPort'] or ''))
-    dates = [md('**' + t + '**　' + what + (' · ' + value if value else ''), 'notation')
-             for t, what, value in sorted(trail)]
+    if trail:
+        dates.append(md('\n'.join('**' + t + '**　' + what + (' · ' + value if value else '')
+                                  for t, what, value in sorted(trail)), 'notation'))
     if weeks > 1 and d.get('weekStart') and d.get('weekEnd'):
         dates.append(md(f"**{d['weekStart']} — {d['weekEnd']}**\n连续 **{weeks} 周**，我们周周见。"))
     if d.get('first100') and d.get('last100'):
         dates.append(kpis([('最初 100 条用时', f"{d['first100']} 天", 'blue'),
                            ('最近 100 条用时', f"{d['last100']} 天", 'blue')], 'heading-3'))
-    if d.get('previousChat') is not None and (d['previousChat'] or d['chat']):
-        dates.append(note(f"网页 Chat 同期　去年 {d['previousChat']:,} 条 → 今年 {d['chat']:,} 条"))
+    if d.get('previousWeb') is not None and (d['previousWeb'] or d['web']):
+        dates.append(md(f"网页端同期　**去年 {d['previousWeb']:,} 条 → 今年 {d['web']:,} 条**", 'notation'))
     counts = d['monthCounts'][:int(d['end'][5:7])]
     if sum(bool(n) for n in counts) > 1:
         dates += [md(f"**{d['month']} 月** 发得最多，共 **{d['monthCount']:,} 条**。"),
@@ -239,9 +272,14 @@ def make_card(d, url=None, img_key=None, comic_keys=None):
     if (d.get('peakHourDays') or 0) > 1:
         h = int(d['peakHour'][:2])
         times.append(md(f"有 **{d['peakHourDays']} 天**，你在 **{h:02}:00–{h+1:02}:00** 发过消息。"))
-    if d.get('weekdays') and days > 2:
-        times += [note('一周里，哪天最常来？ · 按天数统计'),
-                  bars('week', '星期', ['周'+v for v in '一二三四五六日'], d['weekdays'], '天')]
+    if d.get('weekdays') and days > 1:
+        names = ['周' + v for v in '一二三四五六日']
+        peak = max(d['weekdays'])
+        top = [name for name, count in zip(names, d['weekdays']) if count == peak]
+        summary = ('、'.join(top) + f' 并列最多，各 {peak} 天' if len(top) > 1
+                   else f'{top[0]}最多，共 {peak} 天')
+        times += [md(f"按使用天数看，**{summary}**。", 'notation'),
+                  bars('week', '星期', names, d['weekdays'], '天')]
     facts = [name + f" {d[key]} 天" for key, name in [('beforeNine', '09:00 前'), ('twice', '上下午都来'),
              ('daysTen', '至少发 10 条')] if d.get(key)]
     if facts:
@@ -262,13 +300,18 @@ def make_card(d, url=None, img_key=None, comic_keys=None):
         if holiday and (not rest or rest['date'] != holiday['date']):
             rows.append(rest_highlight(holiday, '发消息最多的节假日' if d['holidayDays'] > 1 else '节假日消息'))
         if d.get('holidayNames'):
-            rows.append(note('假期足迹　' + '、'.join(d['holidayNames'])))
+            rows.insert(1, md('用过 PRISM 的假期　**' + '、'.join(d['holidayNames']) + '**', 'notation'))
         rows.append(holiday_reply(images))
         els.append(panel('rest', '假日', f"**{d['restDays']} 个休息日**，你发来 **{d['restMessages']:,} 条**", rows, 'turquoise'))
     crew = []
-    if d.get('others'):
-        port = '从' + d['momentPort'] if d.get('momentPort') else ''
-        crew.append(md(f"**{d['moment']}**\n你{port}发来今年第 **{d['milestone']:,} 条** 消息。\n同一分钟，还有 **{d['others']:,} 位同事** 给 PRISM 发了消息。"))
+    # Older profiles counted a single minute. Do not relabel those figures.
+    if d.get('others') and d.get('windowSeconds') == 600:
+        first_message = d['milestone'] == 1
+        when = d['yearFirst'] if first_message else d['moment']
+        source = d.get('momentPort')
+        port = '从' + source if source else ''
+        number = '第一条' if first_message else f"第 {d['milestone']:,} 条"
+        crew.append(md(f"**{when}**\n你{port}发来今年 **{number}** 消息。\n这一时刻前后各 10 分钟，还有 **{d['others']:,} 位同事** 给 PRISM 发了消息，每人只算一次。"))
     if d.get('busiestPeople'):
         crew.append(md(f"发消息人数最多的一天\n**{d.get('busiestDay') or ''}　{d['busiestPeople']:,} 人**"))
     if d.get('busiestHourPeople'):
@@ -279,7 +322,7 @@ def make_card(d, url=None, img_key=None, comic_keys=None):
     if crew:
         if d.get('busiestPeople'):
             title = f"最热闹的一天，**{d['busiestPeople']:,} 人** 发来消息"
-        elif d.get('others'):
+        elif d.get('others') and d.get('windowSeconds') == 600:
             title = '你发消息时，还有多少人也在用 PRISM？'
         else:
             title = '有多少人比你晚认识 PRISM？'
@@ -292,23 +335,29 @@ def make_card(d, url=None, img_key=None, comic_keys=None):
     if d.get('maxima'):
         mine = [total, days, weeks, d['peakCount']]
         units = ['条', '天', '周', '条']
-        cols = [col(note('纪录'), md('消息总数\n使用天数\n连续周数\n单日最多', 'notation'))]
-        for header, values in [('你', mine), ('公司最高', d['maxima'])]:
-            txt = '\n'.join(f'{v:,} {u}' for v, u in zip(values, units))
-            cols.append(col(note(header, 'right'), md('\n'.join(emphasis(v) for v in txt.splitlines()) if header == '你' else txt, 'notation', 'right')))
-        if d.get('records') and all(r.get('percent') is not None for r in d['records']):
-            cols.append(col(note('超过用户', 'right'),
-                            md('\n'.join(f"{r['percent']:.1f}%" for r in d['records']), 'notation', 'right')))
-        if any(a < b for a, b in zip(d['maxima'], mine)):
-            raise ValueError('公司最高值不应小于个人值。')
-        recap.append(grid(*cols))
+        names = ['消息总数', '使用天数', '连续使用周数', '单日最多消息']
+        records = d.get('records') or [{} for _ in mine]
+        if len(d['maxima']) != len(mine) or len(records) != len(mine):
+            raise ValueError('公司纪录应包含消息总数、使用天数、连续周数和单日最多消息数。')
+        # One pair of lines per record keeps values aligned even on narrow screens.
+        for name, value, best, unit, record in zip(names, mine, d['maxima'], units, records):
+            diff = best - value
+            if diff < 0:
+                raise ValueError('公司最高值不应小于个人值。')
+            personal = f"**{name}**　{emphasis(f'{value:,} {unit}')}"
+            if record.get('percent') is not None:
+                personal += f"　超过 {record['percent']:.1f}% 的用户"
+            comparison = f"公司最高 {best:,} {unit} · " + (f"还差 {diff:,} {unit}" if diff else "已达公司纪录")
+            if (record.get('tiedFirst') or 0) > 1:
+                comparison += f" · {record['tiedFirst']:,} 人并列第一"
+            recap.append(md(f"{personal}\n<font color='grey'>{comparison}</font>", 'notation'))
         gap = d['maxima'][2] - weeks
         title = (f'还差 **{gap} 周** 追平公司连续使用纪录' if gap else
                  f'连续使用 **{weeks} 周**，你保持着公司纪录')
         if d.get('companySize'):
             recap.append(note(f"{d['companySize']:,} 人参与比较"))
     if d.get('maxima') or total > 1:
-        els.append(panel('record', '纪录', title, recap, 'orange'))
+        els.append(panel('record', '4 项纪录' if d.get('maxima') else '纪录', title, recap, 'orange'))
     text = d.get('webText') or {}
     if 0 < text.get('coverage', 0) <= d.get('chat', 0):
         els.extend(writing(text, d['chat']))
@@ -373,16 +422,29 @@ def writing(w, chat):
 
 
 def local_preview(card):
-    """The only navigation allowed is the adjacent full report."""
+    """Keep approved product entries intact; replace the private report locally."""
+    allowed = {'entry_' + k: (action, url) for k, (_, action, url) in PORTS.items()}
+
     def local(value):
         if isinstance(value, list):
             return [local(item) for item in value]
         if not isinstance(value, dict):
             return value
+        if value.get('tag') == 'button':
+            title = value['text']['content']
+            actions = value['behaviors']
+            if len(actions) != 1 or actions[0].get('type') != 'open_url':
+                raise ValueError('卡片按钮应只包含一个打开链接的动作。')
+            url = actions[0]['default_url']
+            if title == '查看完整版' and 'element_id' not in value:
+                if url != URL_PLACEHOLDER:
+                    validate_url(url)
+                url = 'full.html'
+            elif allowed.get(value.get('element_id')) != (title, url):
+                raise ValueError('卡片入口与预设链接不匹配。')
+            return dict(value, behaviors=[dict(type='open_url', default_url=url)])
         if value.get('type') == 'open_url':
-            if urlsplit(value['default_url']).fragment:
-                raise ValueError("卡片互动不能跳转到网页章节。")
-            return dict(type='open_url', default_url='full.html')
+            raise ValueError('卡片互动不能直接打开链接。')
         return {k: local(v) for k, v in value.items()}
     return local(card)
 
@@ -409,7 +471,7 @@ def build(data, url, banner_path, out_dir, img_key=None, comic_keys=None):
     raw = dumps(local_preview(card)).replace('<', r'\u003c').replace('>', r'\u003e')
     preview = (HERE/'preview.html').read_text(encoding='utf-8').replace(
         '@sample@', '模拟数据' if data.get('demo') else '个人预览').replace(
-        '@images@', dumps(images)).replace('@card@', raw)
+        '@images@', dumps(images)).replace('@entries@', dumps(entry_links(data))).replace('@card@', raw)
     root.mkdir(parents=True, exist_ok=True)
     (root/'card.json').write_text(text + '\n', encoding='utf-8')
     (root/'card.html').write_text(preview, encoding='utf-8')

@@ -41,60 +41,75 @@ function bars(a,suffix){
  return `<div class="bars">${a.map(([k,x])=>`<div><span>${esc(k)}</span><i><u style="width:${x/max*100}%"></u></i><b>${n(x)} ${suffix}</b></div>`).join('')}</div>`
 }
 const pages=[{id:'cover',label:'封面'}], add=(id,label,title,body,actions='')=>pages.push({id,label,title,body,actions});
-const earlyMeet=P.met&&P.first!==P.yearFirst;
-const timeline='<div class="times">'+[
- earlyMeet&&[P.first,'初次见面 · '+P.firstPort],
- [P.yearFirst,'今年首条 · '+P.yearPort]
-].filter(Boolean).map(([t,label])=>`<p><b>${esc(t)}</b>${esc(label)}</p>`).join('')+'</div>';
-add('first','登船那天',earlyMeet?'还记得第一次登船吗？':'今年，你从'+esc(P.yearPort)+'出发',
- (earlyMeet?hero(P.met,'天')+timeline:hero(P.yearFirst.slice(-5))+
-  (P.total>1?p('从第一条消息起，我们见了 <b>'+n(P.days)+' 天</b>。'):p('这是你今年的第一条消息。'))));
-const samePeriod=P.previousChat!=null&&P.previousChat+P.chat>0;
+const earlyMeet=!!(P.met&&P.first);
+const entrances=[
+ ['web','网页端','打开网页端','https://biv.uaes.com'],
+ ['desktop','桌面端','下载桌面端','https://biv.uaes.com/customized_service/ai_platform/api/v1/prism-desktop/download/latest'],
+ ['lark','飞书端','打开飞书端','https://applink.feishu.cn/client/bot/open?appId=cli_aac9ae68e538dbea']
+];
+const firstScope=P.first?'首次使用':'统计期内首次使用';
+const firstVisits=entrances.filter(([key])=>P.firstByPort?.[key]!==undefined).map(([key,label,action,url])=>{
+ const time=P.firstByPort?.[key];
+ return {label,time,action,url,year:time===P.yearFirst&&label===P.yearPort}
+});
+const timeline='<div class="visits">'+firstVisits.map(({label,time,action,url,year})=>
+ `<div><span>${label}</span>${time?'<b>'+esc(time)+'</b>'+(year?'<small>今年首条</small>':''):
+ '<a target="_blank" rel="noopener noreferrer" href="'+url+'">'+action+' ↗</a>'}</div>`).join('')+'</div>';
+const brief=(...items)=>items.filter(Boolean).map(t=>'<div class="brief">'+t+'</div>').join('');
+add('first','登船那天',P.first?'还记得第一次登船吗？':'统计期内，各端的第一次',
+ (earlyMeet?hero(P.met,'天'):hero(P.yearFirst.slice(-5)))+timeline+
+ brief(!firstVisits.length&&earlyMeet&&'初次见面　<b>'+esc(P.first)+'</b> · '+esc(P.firstPort),
+  !firstVisits.some(v=>v.year)&&`今年首条　<b>${esc(P.yearFirst)}</b> · ${esc(P.yearPort)}`,
+  P.gapDays>=7&&P.returnTime&&`最长间隔 ${n(P.gapDays)} 天，${esc(P.returnTime)} 再见。`));
+const samePeriod=P.previousWeb!=null&&P.previousWeb+P.web>0;
 add('ports','三个入口',`这一年，有 <b>${n(P.days)} 天</b><br>你捎来了消息`,
  hero(P.total,'条消息')+bars([['网页端',P.web],['飞书端',P.lark],['桌面端',P.desktop]],'条')+
- (P.web||samePeriod?rows([['其中，网页 Chat',!samePeriod?n(P.chat)+' 条':null],
- ['网页 Chat 同期',samePeriod?'去年 '+n(P.previousChat)+' 条 → 今年 '+n(P.chat)+' 条':null]]):''));
+ (samePeriod?rows([['网页端同期','去年 '+n(P.previousWeb)+' 条 → 今年 '+n(P.web)+' 条']]):'')+
+ brief(P.first100&&P.last100&&`最初 100 条 <b>${n(P.first100)} 天</b>　最近 100 条 <b>${n(P.last100)} 天</b>`));
 const months=P.monthCounts.slice(0,Number(P.end.slice(5,7)));
 const weekRange=P.weekStart+' — '+P.weekEnd;
 if(P.months>1||P.days>1)add('habit','全年航线',P.weeks>1?'那段日子，周周见。':'相遇的这一周。',
- hero(P.weeks,'周')+p(weekRange)+route(months));
-const dayIndex=P.weekdays.indexOf(Math.max(...P.weekdays));
+ hero(P.weeks,'周')+p(weekRange)+route(months)+
+ brief(P.days>7&&P.peakWeekCount&&`消息最多的一周　<b>${n(P.peakWeekCount)} 条</b><br>${esc(P.peakWeekStart)} — ${esc(P.peakWeekEnd)}`));
+const maxDays=Math.max(...P.weekdays);
+const weekdaysMost=wk.filter((_,i)=>P.weekdays[i]===maxDays).map(day=>'周'+day);
+const dayNames=weekdaysMost.length===7?'一周七天':weekdaysMost.join('、');
 const hourBand=t=>t+'–'+pad(Number(t.slice(-5,-3))+1)+':00';
-if(P.days>2)add('compass','航海罗盘','一周里，哪天最常见？',
- hero('周'+wk[dayIndex])+
- p(`有 <b>${n(P.weekdays[dayIndex])} 个周${wk[dayIndex]}</b>，你给我发过消息。`)+
- weekdayChart(P.weekdays,wk));
+if(P.days>1)add('compass','航海罗盘','一周里，哪天最常见？',
+ (weekdaysMost.length>1?hero(maxDays,'天')+p(`<b>${dayNames}</b>并列最多，各 ${n(maxDays)} 天。`):
+ hero(dayNames)+p(`有 <b>${n(maxDays)} 个${dayNames}</b>，你给我发过消息。`))+
+ weekdayChart(P.weekdays,wk)+
+ brief(P.peakHourDays>1&&`最常在 <b>${esc(hourBand(P.peakHour))}</b> 见面，共 ${n(P.peakHourDays)} 天。`)+
+ mini([['09:00 前',P.beforeNine],['上下午都来',P.twice],['至少发 10 条',P.daysTen]].filter(([,d])=>d).map(([label,d])=>[label,d+' 天'])));
 const lastHour=Number(P.late?.slice(-5,-3)), nightHours=lastHour>=19||lastHour<6;
 if(P.total>1)add('clock',nightHours?'夜航船舱':'消息时刻',nightHours?'那晚，灯还亮着。':'你最晚的一条消息',
  hero(P.late.slice(-5))+p(P.late.slice(0,10)+(nightHours?'，你发来这一年最晚的消息。':'，收到了你的消息。'))+
  mini([['平均每天第一条',P.avgFirst],['平均每天最后一条',P.avgLast]])+
- hourPlot());
+ hourPlot()+brief('最早一条　<b>'+esc(P.early)+'</b>',
+ P.sameDays>1&&'有 '+n(P.sameDays)+' 天，你都在 <b>'+esc(P.sameTime)+'</b> 发来消息。'));
 
 // The illustrated pages carry one main fact. The directory keeps the underlying counts.
 function writtenFigure(value,unit){
  const size=String(n(value)).length;
  return `<div class="written${size>=5?' wide':''}">${hero(value,unit)}<svg aria-hidden="true" viewBox="0 0 198 22" preserveAspectRatio="none"><path d="M3 14C49 3 82 6 118 10S169 18 194 5" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" fill="none"/><path d="M10 19 Q58 9 87 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg></div>`
 }
-function restMoment(b){
+function restMoment(b,label){
  if(!b)return '';
- if(b.count===1){
-   if(P.restDays===1)return p(`${esc(b.date)} ${esc(b.first)}，你发来了一条消息。`);
-   return '';
- }
  const h=Math.floor(b.minutes/60),m=b.minutes%60;
  const duration=[h?h+' 小时':'',m?m+' 分钟':''].filter(Boolean).join(' ');
- const interval=b.minutes?'首尾相隔 '+duration:'都在 '+esc(b.first)+' 这一分钟';
- const intro=esc(b.date)+(P.restDays>1?'，消息最多的休息日':'');
- return `<div class="memory"><span>${intro}</span><div>${n(b.count)} 条消息，${interval}。</div></div>`
+ const detail=b.count===1?esc(b.first):b.minutes?esc(b.first)+'–'+esc(b.last)+' · '+duration:'都在 '+esc(b.first);
+ return `<div class="memory"><span>${label} · ${esc(b.date)}${b.kind&&b.kind!=='普通周末'?' '+esc(b.kind):''}</span><div>${n(b.count)} 条 · ${detail}</div></div>`
 }
-const datesOff=[P.weekendDays?'周末 '+n(P.weekendDays)+' 天':'',P.holidayDays?'节假日 '+n(P.holidayDays)+' 天':''];
-const restMix=P.restDays<2?'':P.weekendDays&&P.holidayDays?
- [...datesOff,'共 '+n(P.restMessages)+' 条消息'].join(' · '):
- (P.holidayDays?'节假日':'周末')+'共发来 '+n(P.restMessages)+' 条消息';
-if(P.restDays)add('rest','休假岛','休息日，我们也见了',
+const holidayList=[...new Set(P.holidayNames||[])].map(k=>'<span>'+esc(k)+'</span>').join(' ');
+const restMix=[P.weekendDays&&`周末 ${n(P.weekendDays)} 天 · ${n(P.weekendMessages)} 条`,
+ P.holidayDays&&`节假日 ${n(P.holidayDays)} 天 · ${n(P.holidayMessages)} 条`].filter(Boolean).join('　');
+if(P.restDays)add('rest','休假岛',`休息日，收到 ${n(P.restMessages)} 条消息`,
  writtenFigure(P.restDays,'天')+
- (restMix?`<div class="caption">${restMix}</div>`:'')+
- restMoment(P.restPeak), act('comic0','船长，能多放几天假吗？'+right));
+ `<div class="caption">${restMix}</div>`+
+ (holidayList?'<div class="holidays">'+holidayList+'</div>':'')+
+ restMoment(P.restPeak,P.restDays>1?'消息最多的休息日':'这一天')+
+ (P.holidayPeak?.date!==P.restPeak?.date?restMoment(P.holidayPeak,P.holidayDays>1?'消息最多的节假日':'节假日'):''),
+ act('comic0','船长，能多放几天假吗？'+right));
 
 if(P.total>1)add('peak','瞭望台',P.peakCount===1?'来一次，发一条。':P.peakDay===P.burstStart?.slice(0,10)?'这一天，消息最多。':'哪段时间发得最密？',
  hero(P.peakCount,'条')+(P.burstCount>1?
@@ -103,63 +118,72 @@ if(P.total>1)add('peak','瞭望台',P.peakCount===1?'来一次，发一条。':P
  p(P.peakCount>1?'那天的消息，都是隔了一会儿才发来的。':'今年，每个见面的日子都有一条来信。')));
 
 const milestone=P.milestone>1;
-if(milestone||P.companySize||P.grandTotal){
- const when=(milestone||P.others)&&P.moment?`<div class="moment">${esc(P.moment)}${P.momentPort?' · '+esc(P.momentPort):''}</div>`:'';
+const nearby=P.windowSeconds===600&&P.others>0;
+if(milestone||nearby||P.companySize||P.grandTotal||P.busiestPeople){
+ const when=(milestone||nearby)&&P.moment?`<div class="moment">${esc(P.moment)}${P.momentPort?' · '+esc(P.momentPort):''}</div>`:'';
  const what=milestone?'第 '+n(P.milestone)+' 条消息':'今年第一条消息';
- if(P.others)add('people','共同记忆','你的'+what,
-  when+'<div class="sync">这一分钟，还有</div>'+writtenFigure(P.others,'位同事')+p('给 PRISM 发了消息。'));
- else if(milestone)add('people','共同记忆','你的第 '+n(P.milestone)+' 条消息',
-  when+(P.companySize?p(`这一年，公司有 <b>${n(P.companySize)} 人</b>用过 PRISM。`):p('这一刻，记进航海日志。')));
- else add('people','共同记忆','一起登船的有',
-  writtenFigure(P.companySize||P.grandTotal,'人')+p(P.companySize?'我们都给 PRISM 发过消息。':'这是历年来登船的总人数。'));
+ const sameDay=P.busiestHour&&P.busiestDay===P.busiestHour.slice(0,10);
+ const crew=brief(
+  P.busiestDay&&`人数最多的一天　${esc(P.busiestDay)} · <b>${n(P.busiestPeople)} 人</b>`,
+  P.busiestHour&&`${sameDay?'当天最多的一小时':'人数最多的一小时'}　${esc(hourBand(sameDay?P.busiestHour.slice(-5):P.busiestHour))} · <b>${n(P.busiestHourPeople)} 人</b>`,
+  P.joinedAfter!=null&&(P.joinedAfter?`在你之后，又有 <b>${n(P.joinedAfter)} 人</b> 第一次使用 PRISM。`:'截至统计日，还没有人比你更晚登船。'));
+ if(nearby)add('people','共同记忆','你的'+what,
+  when+'<div class="sync">这一时刻前后各 10 分钟，还有</div>'+writtenFigure(P.others,'位同事')+p('也给 PRISM 发了消息。')+crew);
+ else if(milestone)add('people','共同记忆','你的'+what,
+  when+(P.companySize?p(`这一年，公司有 <b>${n(P.companySize)} 人</b>用过 PRISM。`):p('这一刻，记进航海日志。'))+crew);
+ else add('people','共同记忆',P.companySize||P.grandTotal?'一起登船的有':'最热闹的一天',
+  writtenFigure(P.companySize||P.grandTotal||P.busiestPeople,'人')+p(P.grandTotal&&!P.companySize?'这是历年来登船的总人数。':'我们都给 PRISM 发过消息。')+crew);
 }
-function rankings(){
- const records=P.records;
- if(!records?.length)return '';
- const headings=['项目','你','公司最高','还差','超过用户'];
- const ties=records.map((r,i)=>r.tiedFirst>1?['消息总数','使用天数','连续周数','单日最多'][i]+'有 '+n(r.tiedFirst)+' 人并列第一':'').filter(Boolean);
+const measures=['消息总数','使用天数','连续使用周数','单日最多消息'];
+const units=['条','天','周','条'];
+const records=P.records?.length?P.records:(P.maxima||[]).map((max,i)=>{
+ const value=[P.total,P.days,P.weeks,P.peakCount][i];
+ return {max,value,gap:max-value};
+});
+function rankings(main=false){
+ if(!records.length)return '';
+ const relative=records.some(r=>r.percent!=null);
+ const headings=['项目','你','公司最高','还差',...(relative?['超过用户']:[])];
+ const ties=records.map((r,i)=>r.tiedFirst>1?measures[i]+'有 '+n(r.tiedFirst)+' 人并列第一':'').filter(Boolean);
  const highlights=records.map((r,i)=>{
-  const u=['条','天','周','条'][i];
-  return `<tr><th scope="row">${['消息总数','使用天数','连续周数','单日最多'][i]}</th><td>${n(r.value)}${u}</td><td>${n(r.max)}${u}</td><td>${r.gap?n(r.gap)+u:'持平'}</td><td>${r.percent!=null?r.percent.toFixed(1)+'%':'—'}</td></tr>`
+  const u=units[i],percent=r.percent!=null?r.percent.toFixed(1)+'%':'—';
+  const label=measures[i]+(main?'（'+u+'）':'');
+  const cell=v=>n(v)+(main?'':u);
+  const ratio=Math.max(0,Math.min(100,r.value/Math.max(r.max,1)*100));
+  return `<tr style="--sail:${ratio}%"><th scope="row">${label}</th><td>${cell(r.value)}</td><td>${cell(r.max)}</td><td>${r.gap?cell(r.gap):r.tiedFirst>1?'并列第一':'已达纪录'}</td>${relative?'<td>'+percent+'</td>':''}</tr>`
  }).join('');
- return `<table><thead><tr>${headings.map(t=>'<th>'+t+'</th>').join('')}</tr></thead><tbody>${highlights}</tbody></table>`+
- `<small class="scope">${n(P.companySize)} 人参与比较${ties.length?' · '+ties.join('，'):''}</small>`
+ const size=P.companySize||records[0].participants;
+ return `<table class="comparison"><thead><tr>${headings.map(t=>'<th>'+t+'</th>').join('')}</tr></thead><tbody>${highlights}</tbody></table>`+
+ `<small class="scope">${[size&&n(size)+' 人参与比较',...ties].filter(Boolean).join(' · ')}</small>`
 }
-const record=P.records?.[2];
-function race(r){
- const pct=Math.max(0,Math.min(100,r.value/Math.max(r.max,1)*100));
- return `<div class="course" style="--sail:${pct}%">
-  <div class="lanes" aria-hidden="true"><i></i><span>${svg('sail')}</span></div>
-  <div class="ends"><span>你 <b>${n(r.value)} 周</b></span><span>公司最高 <b>${n(r.max)} 周</b></span></div>
- </div>`
-}
-if(P.days>1||record)add('record',record?'连续使用周数':'我的纪录',record?(record.gap?'追平公司纪录，还差':record.tiedFirst>1?'你和同事并列第一。':'你保持着公司纪录。'):'最长连续使用',
- writtenFigure(record?.gap||P.weeks,'周')+
- (record?race(record)+(record.percent>0&&record.gap?p('超过了 <b>'+n(Number(record.percent.toFixed(1)))+'%</b> 的 PRISM 活跃用户。'):''):p(weekRange)));
+if(records.length)add('record','公司纪录','离公司纪录还差多少？',rankings(true));
+else if(P.days>1)add('record','我的纪录','最长连续使用',writtenFigure(P.weeks,'周')+p(weekRange));
 const topics=W.topics||[],terms=W.terms||[];
-if(topics.length||terms.length){
+if(topics.length||terms.length||W.topicChange){
  const t=terms[0],q=topics[0];
  const line=W.topicChange||W.oneLine;
- add('topics','航海手稿',t?'你反复提起的词':'你常让我帮忙的事',
- hero((t||q)[0])+(line?p(esc(line)):'')+
- (topics.length&&t?'<small class="scope">网页 Chat · 常聊的话题</small>'+bars(topics.slice(0,3),'条'):
+ add('topics','航海手稿',t?'你反复提起的词':q?'你常让我帮忙的事':'这一年，聊过什么？',
+ (t||q?hero((t||q)[0]):'')+(line?p(esc(line)):'')+
+ (topics.length&&t?'<small class="scope">网页 Chat · 常聊的话题</small>'+bars(topics.slice(0,3),'条')+
+ brief(terms.slice(1,4).map(([word,days])=>esc(word)+' · '+n(days)+' 天').join('　')):
  t?bars(terms.slice(1,4),'天'):bars(topics.slice(1,4),'条')));
 }
 const phrase=W.phrase;
 add('words','漂流瓶',phrase?'这句话，我记住了。':'轮到你给我提意见了。',
  phrase?hero(phrase[0])+p('网页 Chat 里，有 <b>'+n(phrase[1])+' 条消息</b>都这么说。'):hero('我听着呢！')+p('有些话，我一开口你就知道下一句了。'),
  act('vote','你最想让我戒掉哪句话？'+right,'textLink'));
-if(W.characters||W.annualChar){
+if(W.characters||W.annualChar||W.starter||W.longest||W.thanks){
  const c=W.annualChar,partial=W.coverage<P.chat;
  const total=W.characters?(partial?'这':'你写下的')+' '+n(W.characters)+' 个字里，':'';
- add('writing','船长书桌',c?(partial?'这些消息里的常用字':'你的年度用字'):'你一共写下',
- (c?hero(c[0])+`<div class="penline">${total?total+'<br>':''}这个字出现了 <b>${n(c[1])} 次</b>。</div>`:hero(W.characters,'个字'))+
- (W.starter?`<div class="opening">有 ${n(W.starter[1])} 条消息以「${esc(W.starter[0])}」开头。</div>`:''));
+ add('writing','船长书桌',c?(partial?'这些消息里的常用字':'你的年度用字'):W.characters?'你一共写下':'你写给我的话',
+ (c?hero(c[0])+`<div class="penline">${total?total+'<br>':''}这个字出现了 <b>${n(c[1])} 次</b>。</div>`:W.characters?hero(W.characters,'个字'):'')+
+ (W.starter?`<div class="opening">有 ${n(W.starter[1])} 条消息以「${esc(W.starter[0])}」开头。</div>`:'')+
+ brief([W.longest&&'最长一条 <b>'+n(W.longest)+' 字</b>',W.thanks&&'单独道谢 <b>'+n(W.thanks)+' 次</b>'].filter(Boolean).join('　')));
 }
 const pleas=['工作强度太大了，希望多休几天假。','公司内 AI 太蠢了。希望合理引入 ChatGPT、cl**de。','Token 根本不够用，强烈要求取消额度限制！'];
 add('voice','用户心声','船长，我有话想说。','',
  pleas.map((q,i)=>act('comic'+i,`<div class="thumb"><img draggable="false" alt="" src="${art.covers[i]}"></div><strong>${['想多休几天','想换个模型','想要无限额度'][i]} ${right}</strong><span>${q}</span>`,'plea')).join(''));
-const letter=W.letter||`这一年，有 ${P.days} 天，我在日志上记下了你的来信。\\n\\n谢谢你愿意把问题交给我。明年，愿你有更多时间，做一件自己喜欢的事。`;
+const letter=W.letter||W.oneLine||`这一年，有 ${P.days} 天，我在日志上记下了你的来信。\\n\\n谢谢你愿意把问题交给我。明年，愿你有更多时间，做一件自己喜欢的事。`;
 add('letter','船长来信','写给你，',`<div class="letter">${esc(letter).replaceAll('\\n','\n').replace(/\n+/g,'<br>')}</div><div class="sign">PRISM 船长</div>`);
 add('medal','年度勋章','船长把这枚勋章送给你。',hero('远航家')+p(`${n(P.total)} 条消息，${n(P.days)} 天相伴。<br>明年第一句，还是你先说吧。`)+period,
  act('save','保存年度海报 '+right,'pick')+act('leave','下班 '+right,'textLink'));

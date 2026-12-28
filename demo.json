@@ -9,6 +9,12 @@
   "desktop": 165,
   "chat": 186,
   "previousChat": 128,
+  "previousWeb": 128,
+  "firstByPort": {
+    "web": "2025.09.22 10:11",
+    "desktop": "2026.09.22 13:21",
+    "lark": "2026.08.20 11:01"
+  },
   "run": 9,
   "runStart": "2026.10.12",
   "runEnd": "2026.10.20",
@@ -136,6 +142,7 @@
   "burstEnd": "16:23",
   "milestone": 500,
   "moment": "2026.11.19 16:08",
+  "windowSeconds": 600,
   "momentPort": "飞书端",
   "webText": {
     "coverage": 186,
@@ -255,7 +262,7 @@
   "busiestPeople": 1286,
   "busiestHour": "2026.11.19 16:00",
   "busiestHourPeople": 486,
-  "others": 36,
+  "others": 125,
   "grandTotal": 4080,
   "earlier": 325,
   "sameDay": 3,

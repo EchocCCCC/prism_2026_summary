@@ -106,11 +106,22 @@ async function run(browser){
     await capture('month-first');
     await month.evaluate(input=>input.blur());
   }
- if(id==='record'){assert.equal(await p.locator('#stage table').count(),0); assert(article.includes('还差')&&article.includes('35')&&article.includes('14 周')&&article.includes('49 周'))}
-  if(id==='writing')assert(article.includes('26,408')&&article.includes('63 次')&&!article.includes('指定回复格式'));
-  if(id==='ports'){assert(article.includes('网页端')&&article.includes('128 条')&&article.includes('186 条'))}
+  if(id==='first'){
+    for(const d of ['2025.09.22 10:11','2026.09.22 13:21','2026.08.20 11:01','2026.01.16 16:34','2026.08.18 10:10'])assert(article.includes(d));
+    assert.equal(await p.locator('.visits a').count(),0)
+  }
+  if(id==='compass')assert(article.includes('17 个周二')&&article.includes('12:00–13:00'));
+  if(id==='habit')assert(article.includes('70 条')&&article.includes('2026.11.22'));
+  if(id==='clock')assert(article.includes('06:41')&&article.includes('08:54'));
+  if(id==='people')for(const msg of ['这一时刻前后各 10 分钟','125','1,286','486','3,752'])assert(article.includes(msg));
+  if(id==='record'){
+    assert.equal(await p.locator('#stage tbody tr').count(),4);
+    for(const text of ['还差','35','49','4,206','3,578','268','176','191','155','92.7%','3,568'])assert(article.includes(text));
+  }
+  if(id==='writing')assert(article.includes('26,408')&&article.includes('63 次')&&article.includes('1,316')&&article.includes('8 次'));
+  if(id==='ports')assert(article.includes('网页端同期')&&article.includes('128 条')&&article.includes('246 条')&&!article.includes('Chat')&&article.includes('106 天')&&article.includes('21 天'));
   if(id==='rest'){
-    assert(!article.includes('2026.04.05')&&article.includes('9 小时 37 分')&&article.includes('29')&&article.includes('176 条消息')&&article.includes('2026.11.21'));
+    for(const msg of ['2026.04.05','9 小时 37 分','09:22–18:59','09:22–19:06','29','176 条消息','2026.11.21','春节','清明节','劳动节','端午节','中秋节','国庆节'])assert(article.includes(msg));
     assert.equal(await p.locator('.written strong').innerText(),'29');
     await click('comic0');assert((await p.getAttribute('.reply','alt')).includes('董事长'));await closed()
   }
@@ -221,6 +232,11 @@ async function run(browser){
     await see(id);
     assert(!/undefined|NaN|null/.test(await p.innerText('body')));
     if(id==='words'&&key==='one')assert(!(await p.innerText('body')).includes('再短一点'));
+    if(key==='one'&&id==='first'){
+      assert.deepEqual(await p.locator('.visits a').evaluateAll(links=>links.map(a=>a.getAttribute('href'))),
+        ['https://biv.uaes.com','https://biv.uaes.com/customized_service/ai_platform/api/v1/prism-desktop/download/latest']);
+      assert((await p.innerText('#stage')).includes('统计期内'));
+    }
     if(key==='one'&&id==='rest'){
       assert(!(await p.innerText('#stage')).includes('相隔'));
       await click('list');await click('ledger');
@@ -244,6 +260,36 @@ async function run(browser){
   }
   console.log(key,labels.length,'pages')
  }
+ // Re-render embedded sample data without making external requests.
+ const source=fs.readFileSync(path.join(base,'full.html'),'utf8');
+ const patch=async fields=>{
+   const data={...JSON.parse(fs.readFileSync(path.join(base,'profile.json'),'utf8')),...fields};
+   await p.goto('about:blank');
+   await p.setContent(source.replace(/const P=.*?, art=/,()=> 'const P='+JSON.stringify(data)+', art='));
+ };
+ await p.setViewportSize({width:320,height:568});
+ for(const [weekdays,text,top] of [[[17,17,17,13,10,10,8],'周一、周二、周三并列最多，各 17 天',3],[Array(7).fill(1),'一周七天并列最多，各 1 天',7]]){
+   await patch({weekdays,firstByPort:{web:'2025.09.22 10:11',desktop:null,lark:null},windowSeconds:undefined});
+   await see('compass');assert((await p.innerText('#stage')).includes(text));assert.equal(await p.locator('.chart .top').count(),top);
+   if(top===3)await capture('tied-weekdays');
+   await see('first');
+   assert.deepEqual(await p.locator('.visits a').evaluateAll(links=>links.map(a=>a.getAttribute('href'))),
+      ['https://biv.uaes.com/customized_service/ai_platform/api/v1/prism-desktop/download/latest','https://applink.feishu.cn/client/bot/open?appId=cli_aac9ae68e538dbea']);
+   await capture('missing-ports');await see('people');assert(!(await p.innerText('#stage')).includes('前后各 10 分钟'));
+ }
+ await patch({first:null,met:null,previousWeb:null,firstByPort:{web:null,desktop:null,lark:'2026.01.16 16:34'},
+   yearPort:'飞书端',milestone:1,webText:{topicChange:'先聊代码，再聊周报。',oneLine:'再短一点。'}});
+ await see('first');assert((await p.innerText('#stage')).includes('统计期内'));
+ assert.deepEqual(await p.locator('.visits a').evaluateAll(a=>a.map(x=>x.getAttribute('href'))),
+   ['https://biv.uaes.com','https://biv.uaes.com/customized_service/ai_platform/api/v1/prism-desktop/download/latest']);
+ await see('ports');assert(!(await p.innerText('#stage')).includes('去年'));
+ await see('people');assert((await p.innerText('#stage')).includes('今年第一条消息'));
+ await see('topics');assert((await p.innerText('#stage')).includes('先聊代码'));
+ await see('letter');assert((await p.innerText('#stage')).includes('再短一点'));
+ await patch({records:null,maxima:null,companySize:null,others:null,firstByPort:undefined,holidayPeak:null,holidayDays:0,holidayNames:[]});
+ await see('record');assert(!(await p.innerText('#stage')).includes('公司纪录'));
+ await see('first');assert.equal(await p.locator('.visits a').count(),0);
+ await see('rest');assert.equal(await p.locator('.holidays').count(),0);
  await p.goto(uri());await p.setViewportSize({width:844,height:390});await see('rest');
  for(const [width,height] of [[390,844],[320,568],[844,390],[1366,820]]){
    await p.setViewportSize({width,height});

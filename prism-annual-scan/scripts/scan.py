@@ -11,6 +11,8 @@ from text_scan import proof, read_rows
 
 ROOT = Path(__file__).resolve().parent
 START, DEFAULT_END = '2026-01-01', '2026-12-22'
+WINDOW_SECONDS = 600
+PORTS = {'web': '网页端', 'desktop': '桌面端', 'lark': '飞书端'}
 
 
 def events_of(path, person, end, history, include_web_regenerations=False):
@@ -63,7 +65,10 @@ def company_stats(path, person, end, history, threshold, mine, nth, include_web_
     daily = defaultdict(Counter)
     hours = defaultdict(set)
     first_seen = {}
-    minute = set()
+    senders = set()
+    center = datetime.fromisoformat(nth)
+    radius = timedelta(seconds=WINDOW_SECONDS)
+    left, right = (center-radius).isoformat(' '), (center+radius).isoformat(' ')
     for e in events_of(path, None, end, history, include_web_regenerations):
         ts, user = e['ts'], e['user']
         day = ts[:10]
@@ -73,8 +78,8 @@ def company_stats(path, person, end, history, threshold, mine, nth, include_web_
             continue
         daily[user][date.fromisoformat(day)] += 1
         hours[ts[:13]].add(user)
-        if ts[:16] == nth[:16]:
-            minute.add(user)
+        if left <= ts <= right:
+            senders.add(user)
     info = {}
     if history and len(first_seen) >= threshold:
         if person not in first_seen:
@@ -86,7 +91,7 @@ def company_stats(path, person, end, history, threshold, mine, nth, include_web_
                     sameDay=len(first_seen)-early-late)
     if len(daily) < threshold:
         return info
-    if person not in daily or person not in minute:
+    if person not in daily or person not in senders:
         raise ValueError("全员导出在两次读取间发生变化，请重新导出。")
     peaks = [0]*4
     ties = [0]*4
@@ -108,7 +113,7 @@ def company_stats(path, person, end, history, threshold, mine, nth, include_web_
     info.update(size=len(daily), maxima=peaks, lower=lower, ties=ties,
                 busiestDay=dict(when=peak.isoformat(), people=counts[peak]),
                 busiestHour=dict(when=hour+':00', people=len(hours[hour])),
-                milestoneMinute=dict(when=nth[:16], people=len(minute)))
+                milestoneWindow=dict(when=nth, people=len(senders)))
     return info
 
 
@@ -117,7 +122,7 @@ def rate(low, size):
     return (1000*low//size)/10
 
 
-def company_fields(info, mine, threshold, milestone, history):
+def company_fields(info, mine, threshold, history):
     size = info.get('size', 0)
     eligible = size >= threshold
     grand = info.get('historySize', 0)
@@ -129,7 +134,7 @@ def company_fields(info, mine, threshold, milestone, history):
         return data['when'].replace('-', '.'), data['people']
     busiest_day, day_people = slot('busiestDay')
     busiest_hour, hour_people = slot('busiestHour')
-    _, minute_count = slot('milestoneMinute')
+    _, window_count = slot('milestoneWindow')
     records = None
     if eligible:
         records = [dict(value=value, max=highest, participants=size, tiedFirst=tied,
@@ -140,7 +145,7 @@ def company_fields(info, mine, threshold, milestone, history):
         companySize=size if eligible else None, records=records,
         busiestDay=busiest_day, busiestPeople=day_people,
         busiestHour=busiest_hour, busiestHourPeople=hour_people,
-        others=minute_count-1 if minute_count and milestone>1 else None,
+        others=window_count-1 if window_count is not None else None,
         grandTotal=grand if show_history else None,
         earlier=info['earlier'] if show_history else None,
         sameDay=info['sameDay'] if show_history else None,
@@ -306,12 +311,24 @@ def profile_from_rows(personal, user, cal, end, full_history, attrs, is_sample,
     rest, weekend, holiday = (s['calendar'][k] for k in ('rest', 'regular', 'holiday'))
     labels = s['labels']
     gap = s['gap'][0] if s['gap'] else 0
-    previous = sum('2025-01-01' <= e['ts'][:10] <= '2025'+end[4:]
-                   and e['client']=='web_chat' and not e.get('is_regeneration') for e in personal) if full_history else None
+    first_by_label = {}
+    previous_web = previous_chat = 0
+    previous_end = '2025'+end[4:]
+    for event in personal:
+        label, ts = CLIENTS[event['client']], event['ts']
+        if label not in first_by_label or ts < first_by_label[label]['ts']:
+            first_by_label[label] = event
+        if full_history and label == PORTS['web'] and '2025-01-01' <= ts[:10] <= previous_end:
+            previous_web += 1
+            if event['client'] == 'web_chat' and not event.get('is_regeneration'):
+                previous_chat += 1
     return dict(
         demo=is_sample, start=day(s['start']), end=day(s['end']), days=s['days'], total=s['total'],
         web=labels['网页端'], lark=labels['飞书端'], desktop=labels['桌面端'],
-        chat=s['chat'], previousChat=previous,
+        chat=s['chat'], previousChat=previous_chat if full_history else None,
+        previousWeb=previous_web if full_history else None,
+        firstByPort={key: moment(first_by_label[label]) if label in first_by_label else None
+                     for key, label in PORTS.items()},
         run=run_len, runStart=day(start), runEnd=day(finish),
         first=moment(first) if full_history else None,
         firstPort=CLIENTS[first['client']] if full_history else None,
@@ -336,10 +353,10 @@ def profile_from_rows(personal, user, cal, end, full_history, attrs, is_sample,
         peakDay=day(s['most']), peakCount=s['count'],
         burstCount=bn, burstStart=bt.strftime('%Y.%m.%d %H:%M'),
         burstEnd=et.strftime('%H:%M') if bt.date() == et.date() else '24:00',
-        milestone=s['milestone'], moment=moment(nth),
+        milestone=s['milestone'], moment=moment(nth), windowSeconds=WINDOW_SECONDS,
         momentPort=None if s['tied'] else CLIENTS[nth['client']],
         webText=scoped_text(attrs.get('webText'),s['chat']),
-        **company_fields(group,mine,threshold,s['milestone'],full_history)
+        **company_fields(group,mine,threshold,full_history)
     )
 
 

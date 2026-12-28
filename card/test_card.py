@@ -5,9 +5,9 @@ from pathlib import Path
 import tempfile
 import unittest
 try:
-    from .build import build, budget, make_card, dumps, IMG_PLACEHOLDER, URL_PLACEHOLDER
+    from .build import build, budget, make_card, dumps, local_preview, IMG_PLACEHOLDER, URL_PLACEHOLDER
 except ImportError:
-    from build import build, budget, make_card, dumps, IMG_PLACEHOLDER, URL_PLACEHOLDER
+    from build import build, budget, make_card, dumps, local_preview, IMG_PLACEHOLDER, URL_PLACEHOLDER
 
 BASE = Path(__file__).resolve().parents[1]
 COMICS = {name: f'img_v3_23-{index}' for index, name in enumerate(('holiday', 'models', 'token'))}
@@ -115,11 +115,84 @@ class FeishuTests(unittest.TestCase):
         self.assertIn('最热闹的一天', dumps(panels['panel_people']['header']))
         self.assertIn('1,286 人', dumps(panels['panel_people']['header']))
         self.assertNotIn('同一分钟', dumps(panels['panel_people']['header']))
-        self.assertIn('36 位同事', dumps(panels['panel_people']['elements']))
+        details = dumps(panels['panel_people']['elements'])
+        for text in ('这一时刻前后各 10 分钟', '125 位同事', '每人只算一次'):
+            self.assertIn(text, details)
         record = panels['panel_record']
         gap = d['maxima'][2] - d['weeks']
         self.assertIn(f'还差 **{gap} 周** 追平公司连续使用纪录', dumps(record['header']))
         self.assertIn(f"{d['maxima'][2]} 周", dumps(record['elements']))
+        details = dumps(record['elements'])
+        self.assertIn(f"{d['companySize']:,} 人参与比较", details)
+        for row, unit in zip(d['records'], ['条', '天', '周', '条']):
+            self.assertIn(f"公司最高 {row['max']:,} {unit} · 还差 {row['gap']:,} {unit}", details)
+            self.assertIn(f"超过 {row['percent']:.1f}% 的用户", details)
+        self.assertIn('2 人并列第一', details)
+
+    def test_first_visits_and_web_comparison(self):
+        d = data()
+        d.update(previousWeb=141, previousChat=128)
+        def first():
+            return dumps(panels_in(make_card(d)['body'])['panel_first'])
+        details = first()
+        for key, label in [('web', '网页端'), ('desktop', '桌面端'), ('lark', '飞书端')]:
+            self.assertIn(f"**{d['firstByPort'][key]}**　{label}", details)
+        self.assertIn('各端首次见面', details)
+        self.assertIn('网页端同期　**去年 141 条 → 今年 246 条**', details)
+        self.assertNotIn('网页 Chat 同期', details)
+        d.pop('previousWeb')
+        d.pop('firstByPort')
+        self.assertNotIn('同期', first())
+        self.assertIn('初次见面', first())
+        self.assert_full_link_only(make_card(d), URL_PLACEHOLDER)
+
+    def test_product_entries(self):
+        targets = {
+            'web': ('打开网页端', 'https://biv.uaes.com'),
+            'desktop': ('下载桌面端', 'https://biv.uaes.com/customized_service/ai_platform/api/v1/prism-desktop/download/latest'),
+            'lark': ('打开飞书端', 'https://applink.feishu.cn/client/bot/open?appId=cli_aac9ae68e538dbea'),
+        }
+        url = 'https://reports.example.test/me'
+        for key, (label, target) in targets.items():
+            d = data()
+            d['firstByPort'][key] = None
+            d.update(first=None, met=None, previousWeb=None)
+            with self.subTest(key=key), tempfile.TemporaryDirectory() as out:
+                card = build(d, url, banner(), out, 'img_v3_23-4', COMICS)
+                raw = dumps(card)
+                self.assertIn('统计期内各端首次消息', raw)
+                self.assertNotIn('从未', raw)
+                self.assertNotIn('callback', raw)
+                buttons = [x for x in walk(card) if x.get('tag') == 'button']
+                self.assertEqual([b['text']['content'] for b in buttons], ['查看完整版', label])
+                self.assertEqual([b['behaviors'][0]['default_url'] for b in buttons], [url, target])
+                html = (Path(out)/'card.html').read_text(encoding='utf-8')
+                self.assertNotIn(url, html)
+                self.assertNotIn('@entries@', html)
+                self.assertEqual(re.findall(r'"default_url":"(.*?)"', html), ['full.html', target])
+                buttons[1]['behaviors'][0]['default_url'] += '?redirect=example.invalid'
+                with self.assertRaises(ValueError):
+                    local_preview(card)
+
+    def test_weekday_ties(self):
+        d = data()
+        for counts, text in [
+            ([17,17,17,14,12,8,7], '周一、周二、周三 并列最多，各 17 天'),
+            ([11]*7, '周一、周二、周三、周四、周五、周六、周日 并列最多，各 11 天'),
+            ([1,1,0,0,0,0,0], '周一、周二 并列最多，各 1 天'),
+            ([11,15,14,13,14,14,11], '周二最多，共 15 天'),
+        ]:
+            with self.subTest(counts=counts):
+                d.update(weekdays=counts, days=sum(counts), run=1, weeks=1)
+                panel = panels_in(make_card(d)['body'])['panel_clock']
+                self.assertIn(text, dumps(panel))
+                chart = next(x for x in walk(panel) if x.get('element_id') == 'chart_week')
+                self.assertEqual(chart['chart_spec']['color'].count('#cc452a'), counts.count(max(counts)))
+
+    def test_legacy_moment_is_not_relabelled(self):
+        d = data()
+        d.pop('windowSeconds')
+        self.assertNotIn('位同事', dumps(make_card(d)))
 
     def test_rest_highlights(self):
         d = data()
@@ -130,6 +203,7 @@ class FeishuTests(unittest.TestCase):
         def rest():
             return dumps(next(x for x in make_card(d)['body']['elements'] if x.get('element_id') == 'panel_rest'))
         raw = rest()
+        self.assertIn('、'.join(d['holidayNames']), raw)
         for field in ('2026.09.12', '12 条', '08:55–12:10', '3 小时 15 分钟', '2026.10.01',
                       '09:25–10:25', '相隔 **1 小时**'):
             self.assertIn(field, raw)
@@ -201,17 +275,26 @@ class FeishuTests(unittest.TestCase):
         d = data()
         d.update(demo=False, total=1, days=1, web=0, lark=1, desktop=0, chat=0,
                  run=1, first=d['yearFirst'], firstPort='飞书端', yearPort='飞书端', met=4,
-                 previousChat=0, first100=0, last100=0, returnTime=None, gapDays=0,
+                 firstByPort=dict(web=None, desktop=None, lark=d['yearFirst']),
+                 previousChat=0, previousWeb=0, first100=0, last100=0, returnTime=None, gapDays=0,
                  monthCounts=[1]+[0]*11, weeks=1, burstCount=1, peakCount=1,
                  anniversary=None, restDays=0, webText={}, others=None, busiestPeople=None,
                  busiestHourPeople=None, joinedAfter=0, records=None, maxima=None,
                  companySize=None, milestone=1)
-        raw = dumps(make_card(d))
+        card = make_card(d)
+        raw = dumps(card)
         for item in ('500 条', '平均每天', '最晚一条', '哪天船上最热闹', '已有 0 人', '还有 0 人',
-                     '又有 0 人', '网页 Chat 同期', '初次见面', 'panel_record', 'panel_clock', '#words'):
+                     '又有 0 人', '网页端同期', '打开飞书端', 'panel_record', 'panel_clock', '#words'):
             self.assertNotIn(item, raw)
         for item in ('今年首条', '飞书端', 'panel_voice', '没有人比你更晚'):
             self.assertIn(item, raw)
+        self.assertEqual(raw.count('open_url'), 3)
+        self.assertIn('打开网页端', raw)
+        self.assertIn('下载桌面端', raw)
+        d.update(others=12, moment=d['yearFirst'], momentPort='飞书端')
+        people = dumps(panels_in(make_card(d)['body'])['panel_people'])
+        for text in (d['yearFirst'], '今年 **第一条** 消息', '这一时刻前后各 10 分钟', '12 位同事'):
+            self.assertIn(text, people)
 
     def test_company_record_tie(self):
         d = data()

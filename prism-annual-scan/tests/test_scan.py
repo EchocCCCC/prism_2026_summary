@@ -37,11 +37,15 @@ class Scan(unittest.TestCase):
                         '--output', str(target)], cwd=self.work, check=True)
         d = json.loads(target.read_text())
         self.assertTrue(d['demo'])
-        self.assertEqual((d['total'],d['days'],d['run'],d['others']), (628,92,9,36))
+        self.assertEqual((d['total'],d['days'],d['run'],d['others']), (628,92,9,125))
         self.assertEqual((d['web'],d['lark'],d['desktop']), (246,217,165))
         self.assertEqual((d['first100'],d['last100'],d['gapDays']), (106,21,18))
         self.assertEqual((d['met'],d['chat'],d['previousChat']), (457,186,128))
         self.assertEqual(d['moment'],'2026.11.19 16:08')
+        self.assertEqual(d['windowSeconds'],600)
+        self.assertEqual(d['previousWeb'],128)
+        self.assertEqual(d['firstByPort'], dict(web='2025.09.22 10:11',
+                         desktop='2026.09.22 13:21', lark='2026.08.20 11:01'))
         self.assertEqual((d['restDays'],d['restMessages']), (29,176))
         self.assertEqual((d['weeks'],d['weekStart'],d['weekEnd']), (14,'2026.09.07','2026.12.13'))
         self.assertEqual((d['records'][2]['value'],d['records'][2]['gap']), (14,35))
@@ -82,6 +86,48 @@ class Scan(unittest.TestCase):
             self.data([row(1),row(1,client='desktop')])
         with self.assertRaises(ValueError):
             self.data([row(1,'2026-12-23 00:00:00')])
+
+    def test_first_by_port_and_comparable_web_totals(self):
+        rows = [row(1, '2025-01-05 23:59:59', 'web_coworks'),
+                row(2, '2025-01-06 00:00:00', 'web_chat'),
+                row(3, '2025-01-03 13:00:00', 'web_chat', is_regeneration=True),
+                row(4, '2025-01-01 00:00:00', 'web'),
+                row(5, '2025-01-03 08:00:00', 'web_chat'),
+                row(6, '2024-12-30 17:00:05', 'web_coworks'),
+                row(7, '2026-01-02 21:02:00', 'lark_private'),
+                row(8, '2026-01-02 09:03:45', 'lark_group'),
+                row(9, '2026-01-03 22:00:01', 'web_chat'),
+                row(10, '2026-01-02 22:02:22', 'web_coworks'),
+                row(11, '2026-01-03 08:30:00', 'web_chat', is_regeneration=True),
+                row(12, '2025-01-02 08:00:00', 'desktop'),
+                row(13, '2026-01-06 09:03:45', 'desktop')]
+        rows.append(rows[0])
+        end = '2026-01-05'
+        p = self.data(rows, end=end)
+        self.assertIsNone(p['previousWeb'])
+        self.assertEqual(p['firstByPort'], dict(web='2026.01.02 22:02', lark='2026.01.02 09:03', desktop=None))
+        for regen in (False, True):
+            p = self.data(rows, end=end, full_history=True, include_web_regenerations=regen)
+            self.assertEqual((p['web'], p['previousWeb']), (2+regen, 3+regen))
+            self.assertEqual((p['chat'], p['previousChat']), (1, 1))
+            self.assertEqual(p['firstByPort'], dict(web='2024.12.30 17:00', lark='2026.01.02 09:03',
+                                                   desktop='2025.01.02 08:00'))
+            self.assertEqual(p['desktop'], 0)
+
+    def test_window_clipped_and_threshold_counts_self(self):
+        rows = [row('early', '2026-01-01 00:00:05'),
+                row('inside', '2026-01-01 00:10:05', user='a'),
+                row('outside', '2026-01-01 00:10:06', user='b'),
+                row('prior', '2025-12-31 23:59:59', user='c')]
+        p = self.data(rows, company=True, full_history=True, threshold=2)
+        self.assertEqual((p['milestone'], p['companySize'], p['others']), (1,3,1))
+        p = self.data(rows, company=True, full_history=True, threshold=3)
+        self.assertIsNone(p['others'])
+        self.assertEqual(p['companySize'],3)
+        rows = [row('last', '2026-01-05 23:59:58'),
+                row('later', '2026-01-06 00:00:01', user='b')]
+        p = self.data(rows, company=True, end='2026-01-05', threshold=1)
+        self.assertEqual(p['others'], 0)
 
     def test_fixture_paths(self):
         events = TOOLS/'fixtures/events.json'

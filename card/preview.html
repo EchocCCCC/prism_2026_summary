@@ -87,6 +87,7 @@ dialog button{position:absolute;right:0;top:0;height:32px;width:32px;background:
 'use strict';
 const card=@card@;
 const images=@images@;
+const entries=@entries@;
 const get=id=>document.getElementById(id);
 const make=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e};
 function markup(target,s){
@@ -136,7 +137,11 @@ function draw(x){
  case 'button':{
    e=make('a',x.type+' '+x.size,x.text.content);
    const action=x.behaviors[0];
-   if(action.type!=='open_url'||action.default_url!=='full.html'||x.text.content!=='查看完整版')throw Error('只有查看完整版可以打开网页');
+   const report=!x.element_id&&action.default_url==='full.html'&&x.text.content==='查看完整版';
+   const entry=entries[x.element_id];
+   if(x.behaviors.length!==1||action.type!=='open_url'||(!report&&
+      (!entry||x.text.content!==entry[0]||action.default_url!==entry[1])))throw Error('未授权的卡片链接');
+   if(!report){e.target='_blank';e.rel='noopener noreferrer'}
    e.href=action.default_url;
    e.setAttribute('referrerpolicy','no-referrer');break
  }

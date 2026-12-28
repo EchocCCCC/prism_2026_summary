@@ -2,13 +2,14 @@
 import argparse
 from bisect import bisect_left, bisect_right
 from collections import Counter
+from datetime import datetime
 from itertools import groupby
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from annual_stats import best
-from scan import DEFAULT_END, ROOT, START, company_fields, filter_events, profile_from_rows, settings
+from scan import DEFAULT_END, ROOT, START, WINDOW_SECONDS, company_fields, filter_events, profile_from_rows, settings
 from scan_io import read_json, write_json
 from text_scan import make_extra, read_rows, vocabulary
 
@@ -36,13 +37,44 @@ def metrics(p):
     return [p[k] for k in ('total','days','weeks','peakCount')]
 
 
+def add_sender(stamps, index, changes):
+    """每条消息覆盖中心时刻 [t-600, t+600]。合并同一个人的区间后再累计人数。"""
+    start = datetime.fromisoformat(START)
+    stop = None
+    for i, stamp in enumerate(stamps):
+        second = int((datetime.fromisoformat(stamp)-start).total_seconds())
+        if i == index:
+            target = second
+        left = second-WINDOW_SECONDS
+        if stop is None or left > stop:
+            if stop is not None:
+                changes[stop] -= 1
+            changes[left] += 1
+        stop = second+WINDOW_SECONDS+1
+    changes[stop] -= 1
+    return target
+
+
+def audience(centers, changes):
+    """只计算实际里程碑时刻的去重人数，整批共用一次扫描。"""
+    result, count = {}, 0
+    edges = iter(sorted(changes))
+    edge = next(edges, None)
+    for center in sorted(set(centers)):
+        while edge is not None and edge <= center:
+            count += changes[edge]
+            edge = next(edges, None)
+        result[center] = count
+    return result
+
+
 def compile_profiles(a):
     cal = settings(a.calendar, a.end, a.threshold)
     lex = read_json(a.lexicon) if a.lexicon else None
     vocabulary(lex)
     sample = any(ROOT/'fixtures' in p.resolve().parents for p in (a.events,a.web) if p)
     profiles, first = {}, []
-    days, hours, minutes = Counter(), Counter(), Counter()
+    days, hours, changes, centers = Counter(), Counter(), Counter(), {}
     web_groups = grouped(a.web, '网页正文') if a.web else iter(())
     web_user, texts = next(web_groups,(None,None))
     unmatched = '有网页正文找不到同期元数据，请核对用户代号、消息范围与排序。'
@@ -56,15 +88,15 @@ def compile_profiles(a):
             web_user, texts = next(web_groups,(None,None))
         if a.full_history and rows:
             first.append(min(x['ts'][:10] for x in rows))
-        stamps = {x['ts'][:16] for x in rows if x['ts'][:10]>=START}
+        stamps = sorted(x['ts'] for x in rows if x['ts'][:10]>=START)
         if not stamps:
             if extra and extra['webProof']:
                 raise ValueError(unmatched)
             continue
         days.update({t[:10] for t in stamps})
         hours.update({t[:13] for t in stamps})
-        minutes.update(stamps)
         profiles[user] = profile_from_rows(rows,user,cal,a.end,a.full_history,extra,sample,a.threshold)
+        centers[user] = add_sender(stamps, profiles[user]['milestone']-1, changes)
     if web_user is not None:
         raise ValueError(unmatched)
     if not profiles:
@@ -77,16 +109,16 @@ def compile_profiles(a):
                   ties=[len(v)-bisect_left(v,v[-1]) for v in ranks],
                   busiestDay=dict(when=day,people=days[day]),
                   busiestHour=dict(when=hour+':00',people=hours[hour]))
-    for p in profiles.values():
+    counts = audience(centers.values(), changes)
+    for user, p in profiles.items():
         mine = metrics(p)
-        when = p['moment'].replace('.','-')
         info = dict(common, lower=[bisect_left(v,x) for v,x in zip(ranks,mine)],
-                    milestoneMinute=dict(when=when,people=minutes[when]))
+                    milestoneWindow=dict(when=p['moment'],people=counts[centers[user]]))
         if a.full_history:
             joined = p['first'][:10].replace('.','-')
             lo, hi = bisect_left(first,joined), bisect_right(first,joined)
             info.update(historySize=len(first),earlier=lo,sameDay=hi-lo,joinedAfter=len(first)-hi)
-        p.update(company_fields(info,mine,a.threshold,p['milestone'],a.full_history))
+        p.update(company_fields(info,mine,a.threshold,a.full_history))
     return profiles
 
 

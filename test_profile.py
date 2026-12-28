@@ -1,0 +1,97 @@
+"""Check the scanner-to-renderer contract without generating the HTML or card."""
+from copy import deepcopy
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+import make
+
+sys.path.insert(0, str(make.SCRIPTS))
+import scan
+from scan_io import write_json
+
+
+class ProfileTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.demo = scan.make_data(demo=True)
+
+    def test_demo_is_reproducible(self):
+        make.verify_profile(self.demo)
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory)/'demo.json'
+            write_json(output, self.demo)
+            self.assertEqual(output.read_bytes(), (make.ROOT/'demo.json').read_bytes())
+
+    def test_legacy_profile_cannot_reuse_minute_count(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory)/'legacy.json'
+            out = Path(directory)/'preview'
+            old = dict(self.demo, others=36)
+            for key in ('windowSeconds', 'firstByPort', 'previousWeb'):
+                del old[key]
+            write_json(path, old)
+            result = subprocess.run([sys.executable, '-B', make.ROOT/'make.py', '--profile', path,
+                                     '--out', out], capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('重新扫数', result.stderr)
+            self.assertFalse(out.exists())
+
+    def test_window_and_port_data(self):
+        for key in ('windowSeconds', 'firstByPort', 'previousWeb'):
+            with self.subTest(missing=key), self.assertRaisesRegex(ValueError, '重新扫数'):
+                p = self.demo.copy()
+                del p[key]
+                make.verify_profile(p)
+        for field, bad in [('windowSeconds', 60), ('windowSeconds', None), ('windowSeconds', 600.0),
+                           ('others', -1), ('others', self.demo['companySize']), ('others', True),
+                           ('previousWeb', 127), ('firstByPort', {}), ('firstByPort', None)]:
+            with self.subTest(field=field, bad=bad), self.assertRaises(ValueError):
+                make.verify_profile(dict(self.demo, **{field: bad}))
+        for port in ('web', 'desktop', 'lark'):
+            for bad in (None, '2026.12.23 00:00', '2026.12.12', '2026.12.12 24:00'):
+                with self.subTest(port=port, bad=bad), self.assertRaises(ValueError):
+                    ports = dict(self.demo['firstByPort'], **{port: bad})
+                    make.verify_profile(dict(self.demo, firstByPort=ports))
+
+    def test_all_record_values_maxima_gaps_and_participants(self):
+        for i in range(4):
+            for key in ('value', 'max', 'gap', 'participants', 'tiedFirst', 'percent'):
+                with self.subTest(i=i, key=key), self.assertRaises(ValueError):
+                    p = deepcopy(self.demo)
+                    entry = p['records'][i]
+                    entry[key] = {'gap': 0, 'tiedFirst': 0, 'percent': 100}.get(key, entry[key]+1)
+                    make.verify_profile(p)
+            with self.subTest(i=i, key='maxima'), self.assertRaises(ValueError):
+                p = deepcopy(self.demo)
+                p['maxima'][i] += 1
+                make.verify_profile(p)
+
+    def test_missing_or_partial_comparisons(self):
+        for field, bad in [('records', None), ('records', self.demo['records'][:-1]),
+                           ('records', [None]*4), ('companySize', None),
+                           ('maxima', None), ('maxima', self.demo['maxima'][:-1])]:
+            with self.subTest(field=field, bad=bad), self.assertRaises(ValueError):
+                make.verify_profile(dict(self.demo, **{field: bad}))
+
+    def test_scanner_outputs_with_missing_ports_and_company_thresholds(self):
+        rows = [dict(user='a', client='desktop', id='old', ts='2025-12-31 08:00:00'),
+                dict(user='a', client='web_coworks', id='new', ts='2026-01-01 08:00:00')]
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory)/'events.json'
+            write_json(path, rows)
+            for history in (False, True):
+                for threshold in (1, 5):
+                    with self.subTest(history=history, threshold=threshold):
+                        p = scan.make_data(path, 'a', full_history=history, company=True, threshold=threshold)
+                        make.verify_profile(p)
+                        self.assertIsNone(p['firstByPort']['lark'])
+                        self.assertEqual(p['firstByPort']['desktop'], '2025.12.31 08:00' if history else None)
+                        if threshold == 1:
+                            self.assertEqual(p['others'], 0)
+                            self.assertEqual([r['gap'] for r in p['records']], [0]*4)
+                        else:
+                            self.assertIsNone(p['records'])
+                            self.assertIsNone(p['others'])
