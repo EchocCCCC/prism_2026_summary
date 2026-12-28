@@ -1,0 +1,58 @@
+# 三端消息与个人年报
+
+从技能根目录运行，使用 Python 3.9 或更新版本。先用模拟数据检查输出，随后换成授权导出。以下命令每次只生成一人的报告。[批量执行](batch.md)支持按用户排序的全员导出。
+
+```sh
+python3 -B scripts/scan.py --demo --output demo.json
+python3 -B scripts/scan.py --events events.jsonl --user u01 --output report.json
+python3 -B scripts/scan.py --events all.jsonl --user u01 --company --full-history --extra u01_extra.json --calendar company.json --end 2026-12-22 --output report.json
+```
+
+演示中的个人指标由模拟消息计算。公司、语言习惯和署名回信取自另行构造的模拟汇总。正式运行不会继承这些值。
+
+## 元数据
+
+接受 UTF-8 JSON 数组，或每行一个对象的 JSONL。可用 `scripts/fixtures/events.json` 检查格式。必填字段示例如下。
+
+```json
+{"user":"u01","id":"web-813","ts":"2026-01-05 12:00:00","client":"web_chat"}
+```
+
+| 字段 | 取值约定 |
+|---|---|
+| user | 三端先归并，再替换为一致的非空用户代号。勿用邮箱或员工姓名做文件名。 |
+| id | 字符串，标识一次原始主动发送，在同一用户下唯一。重复导出的同一条只算一次，入口或时间冲突会报错。来源 ID 可能碰撞时给独立消息添加来源前缀，镜像记录先在上游选定一个入口。 |
+| ts | 北京时间 YYYY-MM-DD HH:MM:SS，无时区换算，统计区间为 2026.01.01 至 --end，含首尾两天。 |
+| client | web_chat、web_coworks、lark_private、lark_group、desktop。仅能分辨大类时也兼容 web 和 lark，web 不进入网页 Chat 专项。 |
+
+- 一条用户主动发送计一条，追问计入。排除测试、共用、机器人账号及系统通知、自动续跑、纯控制命令、工具调用、重试和重新生成。无角色和标记的行视为上游已清洗过的用户消息。
+- 可选字段 `role` 若存在须为 user。布尔标记 is_auto、is_retry、is_regeneration、is_control、is_tool、is_system、is_bot、is_test、is_shared、is_anonymous 任一为 true 时默认跳过。所有标记包括 triggered 和 is_paste 只接受 JSON 布尔值或整数 0、1。字符串和 null 会报错。没有标记时请直接省略对应字段。仅在导出中恰有 text 字段时辅助识别 /new 等命令，不依赖正文。
+- 飞书只保留实际触发 PRISM 的用户消息，按发送者归属。可传布尔值 triggered 或整数 total_turns，false 或非正轮次不计。桌面匿名行跳过，不补量。三端会话定义不同，报告不推算会话数或最长会话。
+- 只有网页 Chat 用户消息用于[语言与话题分析](text.md)。正文文件与元数据须共用相同代号、ID、时间及统计范围。`--extra` 接正文脚本生成的内部汇总文件，必须包含 user、end、webProof、webText，并逐条核对归属。旧版缺少核对信息时须用同一批正文重新提取。正文覆盖可以小于网页 Chat 条数。最终报告仅保留已审核的 webText 汇总，删除代号、原始 ID、校验值和原文。不要将任意原文粘贴进 letter 等展示字段。
+
+## 网页手动重新生成
+
+默认以主动发送的消息为准，排除重新生成。早期口径如需包含手动重新生成，在 `scan.py`、`batch.py` 或交接包的 `make.py --events` 后附加 `--include-web-regenerations`。仅在上游能识别手动动作时启用。网页每次手动重生成使用独立的 job_id 作为 id、标记 `is_regeneration=true`，自动重试仍标记 `is_retry=true` 或 `is_auto=true`。重复 job_id 不重复计数，入口、时间或重生成标记冲突时停止。
+
+该选项影响总量、网页次数、各使用时刻和公司纪录。`chat`、`previousChat` 仍只统计可对应原始输入的网页 Chat 消息。正文导出不重复放入重生成的原问题，避免口头禅和话题虚高。飞书、桌面端不补算重生成。
+
+## 数据范围开关
+
+| 开关 | 使用条件与影响 |
+|---|---|
+| --full-history | 仅在本人从最早记录起的历史完整时启用。补充初见、相识天数和去年同期网页 Chat。与 --company 同用时须有全员完整历史，另可统计早于、同日及晚于本人加入的人数。未启用时上述字段为 null。 |
+| --company | 仅在同一文件覆盖公司同期可比较人群时启用。加入公司纪录和共同记忆。脚本两次读取同一份导出，期间保持文件不变。仅个人导出不能代表全公司。 |
+| --threshold | 公司汇总、具体日期、具体整点小时及里程碑所在分钟分别检查去重人数，默认至少 5 人。各项不足时独立隐藏。 |
+| --calendar | 选填，格式见 `scripts/calendar_2026.json`，holidays 逐日列出假期名称，makeup 列出补班日期。不能同时标为两类。按公司实际日历覆盖默认样本。 |
+
+## 读数约定
+
+- `total = web + lark + desktop`。days 按自然日取并集。gapDays 仅计两次使用中间完整空白的天数。只有至少 200 条才对比首尾 100 条用时，跨度含首尾两天。
+- `weeks` 为最长连续使用周数。按周一至周日划分自然周，三端合计至少一条消息就算使用过该周。没有消息的整周会中断连续记录，并列取最早一段。`weekStart` 和 `weekEnd` 给出首周周一和末周周日，跨统计边界时截到统计期起止日。原有 `run`、`runStart`、`runEnd` 仍按连续自然日计算，仅用于兼容旧数据。
+- milestone 取已达到的最高一档，候选为 10、50、100、500、1000、2000、5000、10000 条，不足 10 条回到首条。同秒按 ID 稳定排序，同秒多端时省略该里程碑的入口。others 是该分钟有主动消息的其他人数，扣除本人。
+- avgFirst、avgLast 取每个使用日首末消息的日内秒数分别平均，再四舍五入至分钟。当天仅一条时首末相同。early、late 比较全年日内时刻。这些值无法证明在线时长或工时。
+- peakHour、sameTime 和 weekdays 按有消息的不同日期数统计。hourCounts、bandCounts 统计各小时和每四小时的消息条数。beforeNine 为 09:00 前发过消息的天数，twice 为 06:00 至 12:00、12:00 至 18:00 两段均有消息的天数，区间左闭右开。burstCount 为同一天内最密集的 30 分钟，起点是一条真实消息，终点不含，跨午夜时截止 24:00。
+- weekends 表示有记录的不同自然周末数，包含补班和假期内周末。weekendDays / weekendMessages 只含普通周末，holidayDays / holidayMessages 含整段假期。两组无重叠，相加得到休息日总数。补班按工作日计。
+- `restPeak` 是休息日中发消息最多的一天，`holidayPeak` 只在放假日期里取最多的一天。并列取最早，没有记录则为 null。两者日期相同只显示一次。每项含 date（YYYY.MM.DD）、kind（普通周末或假期名称）、count（条）、first 和 last（HH:mm）、minutes（两个显示时刻之差，单位为分钟）。一天仅一条时显示发送时刻。同一分钟有多条时可写「都在 HH:mm 这一分钟」。跨度不代表持续工作时长。
+- records 按消息总数、使用天数、最长连续使用周数、单日最多消息数排列。每项给出 value 个人值、max 公司最高、participants 参与人数、tiedFirst 达到最高值人数、gap 距纪录差值、percent 严格低于本人的人数占比。分母为同期有主动消息的去重用户，含本人。同值不算超过，百分比向下保留一位小数。`records[2]` 的 value、max、gap 和 `maxima[2]` 统一以周为单位。升级后请重新运行扫描，旧版个人汇总无法还原休息日首末消息。
+- busiestDay 和 busiestHour 分别按参与人数最多的日期及整点小时取值。历史比较另用截至截止日的所有使用者为分母，sameDay 含本人，earlyPercent 仅计首次日期严格晚于本人的人。

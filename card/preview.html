@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>PRISM 2026 · 飞书消息预览</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#102c4b;--line:#dfe6ed;--blue:#174f9a;--red:#ba3826;--muted:#566b80}
+body{margin:0;background:#edf3f9;color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;font-variant-numeric:tabular-nums}
+button,summary,a{font:inherit;cursor:pointer;touch-action:manipulation;outline-offset:2px}
+button{border:0;background:none;color:inherit}
+header{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:12px;height:52px;padding:0 max(15px,calc(50vw - 470px));border-bottom:1px solid var(--line);background:white}
+header strong{font-size:16px;letter-spacing:.11em}
+header span{font-size:13px;padding-left:12px;color:var(--muted);border-left:1px solid var(--line)}
+nav{display:flex;gap:7px;margin-left:auto}
+nav button{height:31px;padding:0 10px;border-radius:6px;background:white;border:1px solid var(--line);font-size:13px;font-weight:500}
+nav button:hover{background:#f0f5fb;border-color:#abc8e5}
+main{padding:16px 12px 45px}
+article{margin:auto;width:min(100%,546px);border:1px solid #d9e0e5;border-radius:12px;overflow:hidden;background:white;box-shadow:0 4px 20px #19354b08;display:flex;flex-direction:column}
+body.narrow article{width:min(100%,366px)}
+.pic{display:block;min-width:0;padding:0;overflow:hidden;cursor:zoom-in;outline-offset:-3px}
+.pic img{width:100%;height:auto;display:block}
+.pic.thumb{width:100%;aspect-ratio:1}
+.pic.thumb img{height:100%;object-fit:cover;object-position:50% 0}
+.pic.thumb:focus-visible{outline:3px solid var(--blue)}
+.md{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0;line-height:1.55}
+.md b{font-weight:620}
+.md.notation{font-size:12px;line-height:1.55}
+.md.heading-1{font-size:23px;line-height:1.26}
+.md.heading-2{font-size:20px;line-height:1.35}
+.md.heading-3{font-size:18px;line-height:1.4}
+.grid{display:grid;align-items:start}
+.stack{display:flex;flex-direction:column;min-width:0}
+.grey{color:var(--muted)}
+.blue{color:var(--blue)}
+.red{color:var(--red)}
+.orange{color:#9a4c12}
+.turquoise{color:#11685e}
+.tag{background:#e6f1ff;color:#174f9a;display:inline-block;font-size:12px;font-weight:600;vertical-align:1px;padding:1px 6px;border-radius:4px;line-height:18px}
+.tag.turquoise{background:#e3f4f0;color:#11685e}
+.tag.orange{background:#fff1dd;color:#9a4c12}
+.tag.red{background:#ffece8;color:var(--red)}
+details{scroll-margin-top:62px;min-width:0;background:#f6f8fa;border:1px solid #eff1f4}
+details[open]{background:white;border-color:#dbe3ea}
+summary{list-style:none;display:flex;gap:5px;align-items:center;justify-content:space-between;min-height:36px;border-radius:inherit}
+summary>.md{text-wrap:pretty}
+summary::-webkit-details-marker{display:none}
+summary::after{content:'';border:solid #62798b;border-width:0 1.5px 1.5px 0;padding:3px;flex:none;transform:rotate(45deg);margin:-3px 5px 0 0;transition:transform .15s}
+details[open]>summary::after{transform:rotate(-135deg);margin-top:3px}
+details[open]>summary{margin-bottom:5px;background:#f6f8fa;border-bottom-left-radius:0;border-bottom-right-radius:0}
+details details>summary{color:var(--blue)}
+details details>summary::after{border-color:currentColor}
+[data-id="panel_voice"] details{background:white;border-color:#d5e4ff}
+[data-id="panel_voice"] details>summary{color:var(--ink)}
+[data-id="panel_voice"] details>summary::after{border-color:var(--blue)}
+[data-id="panel_voice"] details[open]>summary{background:#f4f8ff}
+[data-id="panel_voice"] .tag.blue{color:#1555c3;background:#e3edff}
+@media(hover:hover){summary:hover{background:#edf3f8}}
+.inside{display:flex;flex-direction:column;min-width:0}
+a{text-decoration:none;color:#165591;padding:7px 10px;text-align:center;font-weight:550;background:white;border:1px solid #d3dfe9;border-radius:6px}
+a:hover{background:#f2f8ff}
+a.primary_filled{color:white;background:#165dd8;border-color:#165dd8}
+a.primary_filled:hover{background:#0c4bb9}
+a.small{font-size:13px;padding:5px 6px}
+dialog{padding:40px 0 0;border:0;background:none;max-width:96vw;max-height:100dvh}
+dialog::backdrop{background:#020917d9}
+dialog img{display:block;max-width:96vw;max-height:calc(100vh - 64px);max-height:calc(100dvh - 64px);border-radius:8px;cursor:zoom-out}
+dialog button{position:absolute;right:0;top:0;height:32px;width:32px;background:#08182bbb;color:white;font-size:21px;line-height:1;border-radius:50%}
+.chart{display:flex;gap:4px;align-items:stretch}
+.tick{flex:1;display:grid;grid-template-rows:1fr 18px;align-items:end;justify-items:center;min-width:0;color:#4c6071;font-size:11px;line-height:16px;white-space:nowrap}
+.tick i{position:relative;display:block;min-height:0;width:min(70%,22px);background:var(--blue);font-style:normal}
+.tick i>span{display:none;position:absolute;inset:auto 50% 100% auto;transform:translateX(50%)}
+.tick:focus i>span,.tick:hover i>span,.tick.labeled i>span{display:block}
+.tick:focus i>span,.tick:hover i>span{z-index:1;color:white;background:var(--ink);padding:1px 5px;border-radius:4px}
+@media(max-width:590px){header{height:46px;padding:0 12px;gap:8px}header span{font-size:12px;padding-left:8px}header strong{font-size:14px}main{padding:10px 9px 25px}#size{display:none}nav button{padding:0 8px;font-size:12px}}
+@media(max-width:360px){.md{font-size:13px}.md.heading-1{font-size:20px}header span{font-size:11px}.md.notation{font-size:11px}}
+@media(prefers-reduced-motion:reduce){summary::after{transition:none}}
+</style>
+</head>
+<body>
+<header><strong>PRISM</strong><span>飞书消息预览 · @sample@</span><nav><button id="size" aria-pressed="false">手机宽度</button><button id="toggle">全部展开</button></nav></header>
+<main><article id="report" aria-label="PRISM 2026 年度航海日志"></article></main>
+<dialog id="zoom" aria-label="图片预览"><img alt=""><button type="button" aria-label="关闭大图">×</button></dialog>
+<script>
+'use strict';
+const card=@card@;
+const images=@images@;
+const get=id=>document.getElementById(id);
+const make=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e};
+function markup(target,s){
+ const rex=/<(text_tag|font) color='(grey|blue|turquoise|red|orange)'>([\s\S]*?)<\/\1>|\*\*([\s\S]*?)\*\*/g;
+ let start=0;
+ for(const match of s.matchAll(rex)){
+   target.append(s.slice(start,match.index));
+   const node=match[1]?make('span',(match[1]==='text_tag'?'tag ':'')+match[2]):make('b');
+   markup(node,match[3]||match[4]||'');target.append(node);start=match.index+match[0].length
+ }
+ target.append(s.slice(start))
+}
+function plot(x){
+ const c=x.chart_spec;
+ const node=make('div','chart');node.style.height=x.height;
+ node.setAttribute('role','group');node.setAttribute('aria-label',c.xField+' · '+c.yField);
+ c.data.values.forEach((row,i)=>{
+   const tick=make('div',c.label.visible?'tick labeled':'tick'),v=row[c.yField];
+   tick.tabIndex=0;tick.setAttribute('aria-label',c.xField+row[c.xField]+' '+c.yField+v);
+   const bar=make('i');bar.style.height=100*v/c.axes[1].max+'%';bar.style.backgroundColor=c.color[i];
+   bar.append(make('span','',v));tick.append(bar,make('span','',row[c.xField]));node.append(tick)
+ });return node
+}
+function draw(x){
+ let e;
+ switch(x.tag){
+ case 'img':{
+   const src=images[x.img_key];
+   if(!src)throw Error('预览中缺少图片 '+x.img_key);
+   e=make('button','pic');const im=new Image();im.src=src;im.alt=x.alt.content;e.append(im);
+   if(x.corner_radius)e.style.borderRadius=x.corner_radius;
+   if(x.scale_type==='crop_top'){
+     e.classList.add('thumb');e.title=im.alt;
+     if(x.size!=='large'){
+       const [width,height]=x.size.split(' ').map(parseFloat);
+       e.style.maxWidth=width+'px';e.style.aspectRatio=width+'/'+height
+     }
+   }
+   e.setAttribute('aria-haspopup','dialog');
+   e.onclick=()=>{
+     const zoom=get('zoom'),large=zoom.querySelector('img');
+     large.src=src;large.alt=im.alt;zoom.showModal()
+   };break
+ }
+ case 'markdown':
+   e=make('div','md '+(x.text_size||'normal'));e.style.textAlign=x.text_align||'left';markup(e,x.content);break;
+ case 'button':{
+   e=make('a',x.type+' '+x.size,x.text.content);
+   const action=x.behaviors[0];
+   if(action.type!=='open_url'||action.default_url!=='full.html'||x.text.content!=='查看完整版')throw Error('只有查看完整版可以打开网页');
+   e.href=action.default_url;
+   e.setAttribute('referrerpolicy','no-referrer');break
+ }
+ case 'chart':e=plot(x);break;
+ case 'column_set':
+   e=make('div','grid');e.style.gridTemplateColumns=x.columns.map(v=>v.width==='weighted'?'minmax(0,'+v.weight+'fr)':v.width).join(' ');
+   if(x.columns.some(v=>v.vertical_align==='center'))e.style.alignItems='stretch';
+   e.style.columnGap=x.horizontal_spacing;e.append(...x.columns.map(draw));break;
+ case 'column':
+   e=make('div','stack');e.style.gap=x.vertical_spacing||'8px';
+   if(x.vertical_align==='center')e.style.justifyContent='center';
+   if(x.horizontal_align==='center')e.style.alignItems='center';
+   e.append(...x.elements.map(draw));break;
+ case 'collapsible_panel':{
+   e=make('details');e.open=!!x.expanded;e.style.borderRadius=x.border?.corner_radius||'6px';
+   const summary=make('summary'), inside=make('div','inside');
+   summary.style.padding=x.header.padding||'6px 8px';
+   summary.append(draw(x.header.title));inside.style.gap=x.vertical_spacing||'6px';
+   inside.style.padding=x.padding||'0';inside.append(...x.elements.map(draw));e.append(summary,inside);
+   break
+ }
+ default:throw Error('Unsupported tag '+x.tag)
+ }
+ if(x.margin)e.style.margin=x.margin;
+ if(x.element_id)e.dataset.id=x.element_id;
+ return e
+}
+const r=get('report');r.style.gap=card.body.vertical_spacing;r.style.padding=card.body.padding;r.append(...card.body.elements.map(draw));
+const chapters=[...r.querySelectorAll(':scope > details')],toggle=get('toggle');
+function sync(){toggle.textContent=chapters.every(x=>x.open)?'全部收起':'全部展开'}
+for(const chapter of chapters)chapter.addEventListener('toggle',sync);
+toggle.onclick=()=>{
+ const open=!chapters.every(x=>x.open);
+ if(!open)r.querySelectorAll('details details').forEach(p=>p.open=false);
+ chapters.forEach(p=>p.open=open);sync()
+};
+sync();
+get('size').onclick=()=>{const on=document.body.classList.toggle('narrow');get('size').textContent=on?'桌面宽度':'手机宽度';get('size').setAttribute('aria-pressed',String(on))};
+get('zoom').onclick=()=>get('zoom').close();
+</script>
+</body>
+</html>

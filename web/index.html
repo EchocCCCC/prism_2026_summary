@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer"><title>PRISM 2026 年度航海日志 · 联合汽车电子</title>
+<style>@@style@@</style>
+</head>
+<body>
+<svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<symbol id="sail" viewBox="0 0 36 36">
+<path fill="currentColor" d="M17.5 2L3 22H17.5ZM20 5L31.5 22H20ZM1 24H36L30 31H8Z"/><path fill="none" stroke="currentColor" stroke-width="1.7" d="M2 34q4-2 8 0t8 0t8 0t8 0"/>
+</symbol>
+<symbol id="dir" viewBox="0 0 24 24"><path d="M2 12h19m-7-7 7 7-7 7" stroke-width="1.85" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="x" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="list" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h12" stroke="currentColor" stroke-width="2"/></symbol>
+</svg>
+<div id="world" aria-hidden="true"></div>
+
+<header><button class="brand" aria-label="返回封面" data-go="cover">@@logo@@</button><small id="demo">模拟数据</small>
+<div class="tools">
+ <button id="sound" data-act="audio" aria-label="开启音乐" aria-pressed="false"><i></i><i></i><i></i><i></i><i></i></button>
+ <button id="menu" data-act="list" aria-label="航海目录"><svg><use href="#list"/></svg><span>目录</span></button>
+</div></header>
+<main id="stage" aria-live="polite"></main>
+<nav id="foot" aria-label="航海翻页"></nav>
+<div id="peek" aria-hidden="true" hidden></div>
+<dialog id="paper" aria-labelledby="subject">
+ <div class="heading"><h2 id="subject"></h2><button aria-label="关闭" data-act="close"><svg><use href="#x"/></svg></button></div>
+ <section id="inside"></section>
+</dialog>
+<div role="status" id="note" hidden></div>
+<noscript>请在浏览器中启用 JavaScript 翻阅年报。</noscript>
+<script>const P=@@report@@, art=@@art@@;</script>
+<script>@@music@@</script>
+<script>@@log@@</script>
+
+<script>@@appendix@@</script>
+<script>@@site@@</script>
+</body></html>

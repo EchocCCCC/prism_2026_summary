@@ -1,0 +1,82 @@
+/* A compact, optional reading of the figures. All appearance is scoped to this dialog. */
+dialog.ledger {
+  --muted:#475c72;
+  --rule:#163f691f;
+  width:min(580px,94vw);
+  max-height:88dvh;
+  padding:0 clamp(14px,4vw,28px) 1.2rem;
+  border-radius:14px;
+  font:400 clamp(14px,1.22vw,16px)/1.52 var(--sans);
+  font-variant-numeric:tabular-nums;
+  overflow:auto;
+  overflow-wrap:anywhere;
+  scroll-padding-top:5rem;
+}
+dialog.ledger .heading {
+  padding:.86em 0;
+  margin:0;
+  border-bottom:1px dashed #0e427353;
+  z-index:3;
+}
+dialog.ledger .heading h2 {font-size:1.42em;letter-spacing:.06em}
+dialog.ledger .ledger-range {font-size:.86em;color:var(--muted);padding:1.1em 0 .85em;letter-spacing:.045em}
+dialog.ledger details {border-bottom:1px solid var(--rule)}
+dialog.ledger summary {
+  list-style:none;
+  display:flex;
+  align-items:center;
+  gap:.65em;
+  cursor:pointer;
+  min-height:48px;
+  padding:.82em .25em .82em 0;
+  color:#143a60;
+  font-weight:650;
+}
+dialog.ledger summary::-webkit-details-marker {display:none}
+dialog.ledger summary:focus-visible {outline:2px solid #235e9d;outline-offset:-2px}
+dialog.ledger summary::before {
+  content:"";height:.9em;width:.21em;border-radius:.2em;
+  background-color:#6788a866;flex-shrink:0;
+}
+dialog.ledger summary::after {
+  content:"";width:.46em;height:.46em;border:solid currentColor;border-width:0 1.5px 1.5px 0;
+  transform:translateY(-.1em) rotate(45deg);margin-left:auto;margin-right:.2em;flex-shrink:0;
+}
+dialog.ledger details[open] summary {color:#0b5294}
+dialog.ledger details[open] summary::before {background-color:#bf4a1d}
+dialog.ledger details[open] summary::after {transform:translateY(.1em) rotate(225deg)}
+dialog.ledger .ledger-data {padding-bottom:1em;font-size:.95em}
+dialog.ledger dl {margin:0}
+dialog.ledger dl>div {
+  display:flex;
+  justify-content:space-between;
+  gap:.05em 1.2em;
+  flex-wrap:wrap;
+  padding:.51em 0;
+  border-bottom:1px dashed var(--rule);
+}
+dialog.ledger dl>div:last-child {border-bottom:0}
+dialog.ledger dt {color:var(--muted)}
+dialog.ledger dd {color:#143b64;text-align:right;font-weight:600;margin:0 0 0 auto;max-width:100%}
+dialog.ledger h3 {color:#98421d;font-size:.96em;font-weight:600;margin:.82em 0 .26em}
+dialog.ledger h3:first-child {margin-top:0}
+dialog.ledger .ledger-ticks {display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:.85em 0;padding:.65em 0 .4em}
+dialog.ledger .ledger-ticks span {display:grid;text-align:center;font-size:.86em;gap:.14em;color:var(--muted)}
+dialog.ledger .ledger-ticks b {font-size:1.14em;color:#163c66}
+dialog.ledger .ledger-ticks .most b {color:#b13d18}
+dialog.ledger table {margin:0;font-size:.95em;line-height:1.5}
+dialog.ledger thead {color:var(--muted)}
+dialog.ledger :is(td,th) {vertical-align:middle;padding:.59em 0;border-bottom:1px dashed var(--rule)}
+dialog.ledger :is(td,th):first-child {white-space:nowrap;text-align:left}
+dialog.ledger .ledger-data small {
+  display:block;
+  color:var(--muted);
+  font:400 .9em/1.58 var(--sans);
+  margin:.7em 0 .38em;
+}
+@media(max-width:475px) {
+  dialog.ledger {padding-inline:14px}
+  dialog.ledger .ledger-data {font-size:13px}
+  dialog.ledger table {font-size:clamp(11.5px,3.15vw,13px)}
+  dialog.ledger .ledger-ticks span {font-size:clamp(10px,2.88vw,12px)}
+}

@@ -1,0 +1,287 @@
+const fs=require('fs'),path=require('path'),{pathToFileURL}=require('url'),assert=require('node:assert/strict');
+const {chromium}=require('playwright'),base=path.resolve(__dirname,'out'),qa=path.resolve(__dirname,'.qa');
+fs.mkdirSync(qa,{recursive:true});
+const uri=(name='full',dir=base)=>pathToFileURL(path.join(dir,name+'.html')).href;
+const errors=[];
+async function run(browser){
+ const p=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce',hasTouch:true});
+ p.setDefaultTimeout(3500);
+ p.on('pageerror',e=>{console.log(e.message);errors.push(e.message)});p.on('request',r=>{if(/^http/.test(r.url()))errors.push(r.url())});
+ const capture=async (key,opts={})=>{
+   await p.evaluate(async()=>{await document.fonts.ready;await Promise.all([...document.images].filter(i=>i.src).map(i=>i.decode()));await new Promise(res=>requestAnimationFrame(()=>requestAnimationFrame(res)))});
+   await p.screenshot({path:path.join(qa,key+'.jpg'),type:'jpeg',quality:91,...opts})
+ };
+ const view=async (width,height)=>{await p.setViewportSize({width,height});await p.goto(uri());await p.evaluate(()=>document.fonts.ready)};
+ const see=async id=>p.evaluate(id=>{go(id,true);fit()},id);
+ const check=async id=>assert.equal(await p.getAttribute('body','data-page'),id);
+ const click=async t=>p.click('[data-act="'+t+'"]');
+ const closed=async()=>{await p.keyboard.press('Escape');await p.waitForSelector('dialog',{state:'hidden'})};
+ const tip=()=>p.innerText('#inside');
+ const assertComic=async(selector,key)=>{
+   const detail=await p.locator(selector).evaluate(async im=>{
+     await im.decode();
+     const box=im.getBoundingClientRect(),btn=im.closest('dialog').querySelector('button').getBoundingClientRect();
+     return [im.naturalWidth>=900, im.naturalHeight>=im.naturalWidth, im.naturalHeight/im.naturalWidth<=1.4,
+        Math.abs(box.width/box.height-im.naturalWidth/im.naturalHeight)<.01,
+        btn.bottom<=box.top && btn.top>=0,box.bottom<=innerHeight+1 && box.left>=0 && box.right<=innerWidth+1];
+   });
+   assert(detail.every(Boolean),key+' '+JSON.stringify(detail));
+   const actual=await p.locator(selector).evaluate(img=>img.src.split(',')[1]);
+   const original=fs.readFileSync(path.join(__dirname,'card/images',key+'.jpg'));
+   assert(Buffer.from(actual,'base64').equals(original),'wrong art for '+key);
+ };
+ await p.goto(uri());
+ const idx=await p.evaluate(()=>pages.map(e=>e.id));
+ assert.equal(idx.length,16);
+ for(const [w,h] of [[390,844],[1366,820],[320,568],[375,667],[430,932],[768,1024],[844,390],[1180,695],[1440,900]]){
+  await view(w,h);
+  for(const id of idx){
+   await see(id);
+   const res=await p.evaluate(()=>{
+      const main=document.querySelector('main'), btn=document.querySelector('.start'), copy=document.querySelector('.copy');
+      const problem=[];
+      if(main.scrollWidth>main.clientWidth+2)problem.push('horizontal');
+      if(main.scrollHeight>main.clientHeight+4){const extra=main.scrollHeight-main.clientHeight; problem.push('scroll '+extra)}
+      if(btn&&btn.getBoundingClientRect().bottom>innerHeight*.78)problem.push('start');
+      if(copy&&parseFloat(getComputedStyle(copy).fontSize)<12)problem.push('tiny');
+      if(/undefined|NaN|null/.test(document.body.innerText))problem.push('missing');
+      return problem
+   });
+   if(res.length){console.log(w,id,res);errors.push([w,id,res])}
+   if(w===390||w===1366||([320,844].includes(w)&&['cover','first','letter','voice','rest','words','medal','writing','people','topics','record','compass','habit','clock'].includes(id)))await capture(w+'-'+id);
+  }
+ }
+ console.log('16 pages x 9 sizes');
+ for(const [w,h] of [[390,844],[1366,820],[320,568]]){
+   await view(w,h);await p.keyboard.press('Enter');await check('first');
+   await see('cover');await click('ride');await check('first');
+   await see('clock');await click('knock');assert(await p.evaluate(()=>document.body.classList.contains('awake')));
+   await capture(w+'-coffee');await p.keyboard.press('Escape');assert(!await p.evaluate(()=>document.body.classList.contains('awake')));
+   await p.evaluate(()=>go('cover',true));await p.keyboard.press('Enter');await check('first');
+ }
+ console.log('Enter, boarding, window & coffee passed');
+ await view(1366,820);await see('words');await p.hover('.stop[data-go=clock]');await p.waitForSelector('#peek:not([hidden])');await capture('nav');
+ assert((await p.innerText('#peek')).includes('夜航船舱'));
+ assert(await p.evaluate(()=>{const w=k=>document.querySelector('.stop[data-go='+k+'] i').getBoundingClientRect().width;return w('clock')>w('rest')&&w('rest')>w('habit')}));
+ await p.click('.stop[data-go=clock]');await check('clock');
+ const slider=p.locator('.wave input');
+ const box=await slider.boundingBox();
+ await p.mouse.move(box.x+box.width*0.946,box.y+10);
+ assert.equal(await p.innerText('.hours output'),'22:00–23:00 · 1 条');
+ await slider.press('ArrowLeft');
+ await check('clock');assert.equal(await p.innerText('.hours output'),'21:00–22:00 · 0 条');
+ await p.click('.back');await check('compass');
+ await p.mouse.move(0,0);await p.click('.forward');await check('clock');
+ await view(390,844);
+ await click('start');await check('first');
+ assert.equal(await p.getAttribute('#sound','aria-pressed'),'true');await click('audio');
+ assert.equal(await p.locator('#bag,[data-act=take]').count(),0);
+ await p.evaluate(()=>{
+  for(const [type,prop,y] of [['touchstart','touches',600],['touchend','changedTouches',365]])document.dispatchEvent(Object.assign(new Event(type),{[prop]:[{clientX:99,clientY:y}]}))
+ });await check('ports');
+ await p.keyboard.press('ArrowLeft');await check('first');
+ for(const id of idx.slice(1)){
+  await check(id);
+  assert.equal(await p.locator('[data-act=detail]').count(),0);
+  const article=await p.innerText('.copy');
+  assert(!/周年再会|U 盘|第一版|看看三个入口/.test(article));
+  if(id==='clock'){
+   assert.equal(await p.innerText('.hours output'),'13:00–14:00 · 68 条');
+   await slider.evaluate(el=>{el.value=9;el.dispatchEvent(new Event('input',{bubbles:true}))});
+   assert.equal(await p.innerText('.hours output'),'09:00–10:00 · 43 条');
+ }
+ if(id==='habit'){
+    assert.equal(await p.locator('.route>div').count(),12);
+    const month=p.locator('#month');
+    assert.equal(await p.innerText('.chart output'),'11 月 · 178 条');
+    await month.press('ArrowRight');await check(id);
+    assert.equal(await p.innerText('.chart output'),'12 月 · 52 条');
+    assert.equal(await p.locator('.route .top').count(),1);
+    await month.press('Home');assert.equal(await p.innerText('.chart output'),'1 月 · 6 条');
+    const pick=await p.locator('.route .top').evaluate(el=>{
+      const a=el.getBoundingClientRect(),s=el.querySelector('.ship').getBoundingClientRect();
+      return [s.bottom,a.bottom-a.height*parseFloat(el.style.getPropertyValue('--h'))/100];
+    });
+    assert(pick[1]>pick[0] && pick[1]-pick[0]<16,'month marker '+pick);
+    await capture('month-first');
+    await month.evaluate(input=>input.blur());
+  }
+ if(id==='record'){assert.equal(await p.locator('#stage table').count(),0); assert(article.includes('还差')&&article.includes('35')&&article.includes('14 周')&&article.includes('49 周'))}
+  if(id==='writing')assert(article.includes('26,408')&&article.includes('63 次')&&!article.includes('指定回复格式'));
+  if(id==='ports'){assert(article.includes('网页端')&&article.includes('128 条')&&article.includes('186 条'))}
+  if(id==='rest'){
+    assert(!article.includes('2026.04.05')&&article.includes('9 小时 37 分')&&article.includes('29')&&article.includes('176 条消息')&&article.includes('2026.11.21'));
+    assert.equal(await p.locator('.written strong').innerText(),'29');
+    await click('comic0');assert((await p.getAttribute('.reply','alt')).includes('董事长'));await closed()
+  }
+  if(id==='words'){
+    assert(article.includes('再短一点')&&article.includes('7 条消息'));
+    for(let j=0;j<5;j++){await click('vote');await click('vow'+j);assert((await tip()).length>14);await closed()}
+  }
+  if(id==='voice')for(let j=0;j<3;j++){
+   assert(article.includes('ChatGPT、cl**de'));
+   assert(await p.locator('.plea img').nth(j).evaluate(i=>i.src.startsWith('data:image/webp;')));
+   await click('comic'+j);assert.equal(await p.locator('.reply').count(),1);if(j===2)assert((await p.getAttribute('.reply','alt')).includes('GPT 7'));await assertComic('.reply',['holiday','models','token'][j]);await capture('v'+j);await closed()
+  }
+  if(['rest','record','writing','people','first','compass','clock','habit','topics'].includes(id)){
+    await click('list');if(id==='rest')await capture('contents');
+    await click('ledger');
+    const opened=p.locator('dialog.ledger details[open]');
+    assert.equal(await opened.count(),1);assert.equal(await opened.getAttribute('data-chapter'),id);
+    const text=await opened.innerText();
+    if(id==='rest'){
+     assert(text.includes('9 小时 44 分钟')&&text.includes('2026.04.05')&&text.includes('清明节')&&text.includes('110 条'));
+     await capture('appendix-rest')
+    }
+    if(id==='record'){
+     assert.equal(await opened.locator('tbody tr').count(),4);assert(text.includes('3,568'));await capture('appendix-record')
+    }
+    if(id==='writing')assert(text.includes('指定回复格式')&&text.includes('1,316'));
+    if(id==='people')assert(text.includes('1,286')&&text.includes('4,080'));
+    if(id==='first')assert(text.includes('106 天')&&text.includes('21 天'));
+    if(id==='compass')assert(text.includes('09:00')&&text.includes('246'));
+    if(id==='clock')assert(text.includes('06:41')&&text.includes('08:54'));
+    if(id==='habit')assert(text.includes('2026.11.22')&&text.includes('178'));
+    if(id==='topics')assert(text.includes('SQL')&&text.includes('周报'));
+    await closed();await check(id)
+  }
+  if(id!=='medal')await p.click('.forward')
+ }
+ await click('save');const [down]=await Promise.all([p.waitForEvent('download'),p.click('.save a')]);assert(fs.statSync(await down.path()).size>30000);fs.copyFileSync(await down.path(),path.join(qa,'poster.jpg'));await closed();
+ await click('leave');await p.waitForSelector('#ding.lit');await capture('late');await click('stop');await check('off');await capture('off');await click('restart');await check('cover');
+ await p.click('#menu');await p.click('.entries [data-go="voice"]');await check('voice');
+ for(const [w,h] of [[320,568],[390,844],[1366,820]]){
+   await p.setViewportSize({width:w,height:h});await p.goto(uri('card'));await capture('card-'+w);
+   const els=p.locator('#report > details > summary');
+   assert.equal(await els.count(),9);assert.equal(await p.locator('details[open]').count(),0);
+   assert.equal(await p.locator('a').count(),1);
+   for(let i=0;i<9;i++){await els.nth(i).click();assert.equal(await p.locator('details[open]').count(),1);await els.nth(i).click()}
+   await p.click('#toggle');assert.equal(await p.locator('details[open]').count(),9);
+   assert(await p.evaluate(()=>document.body.scrollWidth<=innerWidth+1));if(w===390){await p.evaluate(()=>window.scrollTo(0,0));await capture('card-all',{fullPage:true})}
+   await p.click('#toggle');
+   const toggle=async id=>p.click('[data-id="panel_'+id+'"] > summary');
+   const part=id=>p.locator('[data-id="panel_'+id+'"]');
+   const snap=async(id,key)=>{
+     await part(id).evaluate(e=>e.scrollIntoView({block:'center'}));
+     await part(id).screenshot({path:path.join(qa,key+'.jpg'),type:'jpeg',quality:96});
+   };
+   await toggle('letter');
+   assert((await part('letter').innerText()).includes('再短一点'));
+   if(w===390)await snap('letter','card-letter');
+   await toggle('letter');
+   for(const [panel,children] of [['rest',['rest_holiday']],['voice',['voice_holiday','voice_models','voice_token']],['words',['vow0','vow1','vow2','vow3','vow4']]]){
+    await toggle(panel);
+    if(w===390){
+     await part(panel).evaluate(e=>e.scrollIntoView({block:'center'}));
+     if(panel==='voice'){
+       assert((await part('voice').innerText()).includes('ChatGPT、cl**de'));
+       await snap(panel,'voice-wishes');
+       await p.evaluate(()=>window.scrollTo(0,0));
+     }
+     await capture('card-'+panel,panel==='voice'?{fullPage:true}:{})
+    }
+    for(const child of children){
+     if(child.startsWith('vow')){
+       await toggle(child);
+       assert((await p.locator('[data-id="panel_'+child+'"] .inside').innerText()).length>8);
+       await toggle(child)
+     }else{
+       const img=p.locator('.pic[data-id="'+child+'"]');
+       const cheer='cheer_'+child.slice(6);
+       if(panel==='voice'){
+         const tag=part(cheer).locator('summary .tag');
+         assert.equal(await tag.innerText(),'助力');
+         assert(!await img.isVisible());await tag.click();
+         assert(await img.isVisible());assert.equal(await p.locator('details[open]').count(),2);
+         assert.equal(p.url(),uri('card'));assert(!await p.isVisible('#zoom'));
+         assert(await p.evaluate(()=>document.body.scrollWidth<=innerWidth+1));
+         if(w===390){
+           await snap(cheer,cheer);
+           if(child==='voice_holiday')await snap('voice','voice-expanded');
+         }
+       }
+       await img.click();assert(await p.isVisible('#zoom'));assert.equal(p.url(),uri('card'));
+       await assertComic('#zoom img',child.split('_')[1]);
+       if(w===390)await capture('card-'+child);
+       await p.keyboard.press('Escape');
+       assert.equal(await p.locator('details[open]').count(),panel==='voice'?2:1);
+       if(panel==='voice'){await toggle(cheer);assert(!await img.isVisible())}
+     }
+    }
+    await toggle(panel);
+    assert.equal(await p.locator('details[open]').count(),0);
+   }
+   await p.click('a.primary_filled');await p.waitForSelector('.start');await check('cover')
+ }
+ for(const key of ['small','one']){
+  if(!fs.existsSync(path.join(qa,key,'full.html')))continue;
+  await p.goto(uri('full',path.join(qa,key)));
+  const labels=await p.evaluate(()=>pages.map(e=>e.id));
+  for(const id of labels){
+    await see(id);
+    assert(!/undefined|NaN|null/.test(await p.innerText('body')));
+    if(id==='words'&&key==='one')assert(!(await p.innerText('body')).includes('再短一点'));
+    if(key==='one'&&id==='rest'){
+      assert(!(await p.innerText('#stage')).includes('相隔'));
+      await click('list');await click('ledger');
+      const data=await p.innerText('dialog.ledger details[open]');
+      assert.equal((data.match(/2026\.05\.01/g)||[]).length,1);
+      assert(data.includes('10:45'));await closed()
+    }
+    if(id==='topics'&&key==='small')assert((await p.innerText('body')).includes('16 / 186'));
+    if(key==='small'&&['words','topics','first','ports'].includes(id)){
+     for (const [width,height] of [[320,568],[390,844],[1366,820]]) {
+       await p.setViewportSize({width,height});
+       await see(id);
+       const status=await p.evaluate(()=>{
+         let el=document.querySelector('.stamp'),box=document.querySelector('.print');
+         return [el.offsetWidth-box.clientWidth,el.offsetHeight-box.clientHeight,el.innerText]
+       });
+       assert(status[0]<4&&status[1]<4,JSON.stringify(status));
+       if(width===390)await capture('alt-'+id);
+     }
+    }
+  }
+  console.log(key,labels.length,'pages')
+ }
+ await p.goto(uri());await p.setViewportSize({width:844,height:390});await see('rest');
+ for(const [width,height] of [[390,844],[320,568],[844,390],[1366,820]]){
+   await p.setViewportSize({width,height});
+   await p.evaluate(()=>fit());
+   const copy=await p.innerText('#stage');
+   assert.equal((copy.match(/2026\.11\.21/g)||[]).length,1);
+   assert.equal(await p.locator('.written strong').innerText(),'29');
+   await click('list');await click('ledger');
+   assert.equal((await p.innerText('.ledger details[open]')).includes('9 小时 44 分钟'),true);
+   if(width===1366)await capture('appendix-desktop');
+   await p.locator('.ledger details[data-chapter="record"] summary').click();
+   assert.equal(await p.locator('.ledger details[open]').count(),2);
+   await p.evaluate(()=>document.querySelectorAll('.ledger details').forEach(d=>d.open=true));
+   assert(await p.evaluate(()=>{const m=document.querySelector('.ledger');return m.scrollWidth<=m.clientWidth+2&&!/NaN|undefined|null/.test(m.innerText)}));
+   await click('close');await check('rest');
+ }
+ assert.deepEqual(errors,[]);
+ const grid=await browser.newPage({viewport:{width:1460,height:850}});
+ const tiles=idx.map(id=>'390-'+id);
+ for(const [k,g,w,cols] of [['voice-options',['cheer_holiday','cheer_models','cheer_token'],316,3],['preview',tiles,244,4],['triptych',['390-rest','390-people','390-record','390-writing'],296,4],['stitch-day',['390-cover','390-ports','390-peak','390-clock'],296,4],['desktop',['1366-rest','1366-habit','1366-people','1366-record'],666,2],['overview',idx.map(id=>'1366-'+id),442,4]]){
+  const s=g.map(name=>'<img src="data:image/jpeg;base64,'+fs.readFileSync(path.join(qa,name+'.jpg')).toString('base64')+'">').join('');
+  await grid.setContent('<body style="margin:0;"><main style="padding:16px;width:max-content;display:grid;grid-template-columns:repeat('+cols+','+w+'px);gap:16px;background:#dae3ed"><style>img{width:100%;border-radius:3px}</style>'+s+'</main>');
+  await grid.locator('main').screenshot({path:path.join(qa,k+'.jpg'),type:'jpeg',quality:95});
+ }
+ const cards=['holiday','models','token'].map(k=>'<img width="427" style="display:block;height:auto" src="data:image/jpeg;base64,'+fs.readFileSync(path.join(__dirname,'card/images',k+'.jpg')).toString('base64')+'">').join('');
+ await grid.setContent('<body style="margin:0"><main style="width:max-content;display:flex;align-items:center;gap:16px;background:#e3eef7;padding:18px;">'+cards+'</main>');
+ await grid.locator('main').screenshot({path:path.join(qa,'comic-gallery.jpg'),type:'jpeg',quality:95});
+ await grid.close();
+ await p.emulateMedia({reducedMotion:'no-preference'});
+ await view(390,844);
+ await click('start');await check('first');await p.waitForTimeout(500);
+ assert((await p.locator('.copy').evaluate(b=>parseFloat(getComputedStyle(b).fontSize)))>=14);
+ assert.equal(await p.locator('[data-explore=take]').count(),0);
+ await p.evaluate(()=>go('habit'));await p.waitForTimeout(1460);await capture('moving-route');
+ await p.evaluate(()=>go('clock'));await p.waitForTimeout(870);await capture('moving-clock');
+ await p.evaluate(()=>go('voice'));await p.waitForTimeout(865);await capture('moving-voice');
+ await p.click('#menu');await p.click('.entries [data-go=medal]');await click('leave');
+ await p.waitForSelector('#ding.lit');await click('stop');await check('off');
+ assert.deepEqual(errors,[]);await p.close();console.log('Interactive checks passed')
+}
+(async()=>{const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH||undefined});try{await run(browser)}finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1})

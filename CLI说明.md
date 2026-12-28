@@ -1,0 +1,73 @@
+# 一次生成网页和飞书卡片
+
+解压后进入含 `make.py` 的目录。需要 Python 3.9 或更新版本，只用标准库。先用演示命令试读。
+
+```sh
+python3 -B make.py --demo
+```
+
+打开 `out/card.html`，点各行标题展开或收起，再点「查看完整版」进入 `out/full.html`。两个 HTML 放在同一目录。演示数据由模拟消息、模拟公司汇总和虚构的网页 Chat 分析结果组成。
+
+每次明确选择 `--demo`、`--events` 或 `--profile` 其中一项。默认输出到当前工作目录的 `out/`。用 `--out` 为不同收件人分别指定目录。重新生成会覆盖该目录的以下四个同名文件，保留其他文件。
+
+| 文件 | 用途 |
+| --- | --- |
+| profile.json | 该人的统计汇总，供网页和飞书卡片共用 |
+| full.html | 自带插画、脚本和音乐的完整版，可独立阅读 |
+| card.html | 浏览器中的飞书折叠卡片预览，跳转至旁边的 full.html |
+| card.json | 飞书原生卡片 JSON，正式生成时写入对应的 HTTPS 地址与图片键 |
+
+## 服务器批量运行
+
+如果只生成统计资料，可以单独解压 `prism-annual-scan.zip`。进入 `prism-annual-scan` 目录，按[批量执行与核对](prism-annual-scan/references/batch.md)先做离线演练。全员两份 JSONL 按 user 字符串升序排列，脚本会分别读取一遍，集中计算公司纪录。每人只输出一份统计资料。核对当批清单后，再回到本包根目录按需渲染。
+
+## 使用导出的消息
+
+从上一版升级时请用本包重新扫描。旧 `profile.json` 只有连续天数的公司纪录，也没有假日每天的首末时间，无法从旧汇总补齐。已核对的网页正文汇总仍可用 `--extra` 复用。
+
+```sh
+python3 -B make.py --events events.jsonl --user u01 --out work/u01
+```
+
+消息格式见[三端消息与个人年报](prism-annual-scan/references/events.md)。用户代号须与已归并的消息一致。默认区间为 2026.01.01 至 2026.12.22，日期按北京时间。仅有三端元数据时，自动省略语言分析。
+
+- 默认不计重新生成。若沿用早期网页 job_id 口径，先确认手动重新生成与自动重试标记，再在使用 `--events` 时加 `--include-web-regenerations`，正文不会重复计数。
+- 有全公司同期数据时加 `--company`。有完整历史时加 `--full-history`。两项同时使用需要全员完整历史。
+- 用 `--end 2026-12-22` 调整截止日，`--calendar company.json` 采用公司日历，`--threshold 5` 调整公司时段和比较人群的最低展示人数。
+- 有同一用户的 [网页 Chat 正文](prism-annual-scan/references/text.md)时，加 `--web web.jsonl`。若已有正文脚本生成的汇总，改用 `--extra extra.json`。文件由本地脚本处理，不会自动调用外部模型。
+
+## 船长来信如何生成
+
+演示版的信取自模拟汇总。使用 `--events` 和 `--web` 时，本地脚本会从个人的网页 Chat 中统计话题、关键词与常说短句。默认写信无需模型，卡片和网页版共用 `profile.json` 里的 `webText.letter`。
+
+- 先选一件值得写的事。上下半年的第一话题各自明确且发生变化时写变化，否则取常见话题。没有话题时可用关键词或口头禅。
+- 有跨至少两天、出现在至少三条消息里的候选口头禅时，可在信中引用。遇到「再短一点」等表达会用短句回应。结尾按主要话题选一句祝福。
+- 只有部分网页 Chat 正文时，脚本只描述已分析的几页。没有足够线索时，飞书卡片省略来信。若汇总仅有 `webText.oneLine`，卡片用该句。网页版缺少信件时按使用天数写一段简短致谢。
+
+## 可选的 AI 复核和回信
+
+```sh
+python3 -B make.py --events events.jsonl --user u01 --web web.jsonl --review-out private/u01/review.json --out work/u01
+python3 -B make.py --events events.jsonl --user u01 --web web.jsonl --review private/u01/decisions.json --out work/u01
+```
+
+第一行生成规则版和候选文件。在授权环境里让智能体按[扫数技能](prism-annual-scan/SKILL.md)查看候选并生成 decisions.json，再执行第二行。两次使用相同的输入、日期和其他选项。如有审核过的补充词表，两次都加 `--lexicon vocabulary.json`。中间汇总运行结束后自动清理，显式请求的复核文件保留在指定路径。
+
+想让船长的语气更贴近本人时，按[回信编辑](prism-annual-scan/references/letter.md)另存一份经过核对的个人汇总，然后重新渲染。保留数据范围和模拟标记。
+
+```sh
+python3 -B make.py --profile private/u01/checked.json --out reviewed/u01
+```
+
+## 准备飞书消息
+
+将 `web/banner.jpg` 和 `card/images/` 里三张 JPG 上传到发信应用。保留横幅键，将三张漫画的键分别填入 `card/comic_keys.example.json` 的副本 `comic_keys.json`。为该人准备登录后校验归属的 HTTPS 页面，部署对应的 `full.html`。请勿将原始导出、复核文件、profile.json 或整个输出目录对外发布。
+
+```sh
+python3 -B make.py --profile reviewed/u01/profile.json --production \
+  --url "$REPORT_URL" --img-key "$FEISHU_BANNER_KEY" --comic-keys comic_keys.json --out production/u01
+```
+
+生产参数也可追加在使用 `--events` 的命令上。`--production` 检查模拟标记、占位值及网址和图片键的格式。它无法验证图片所有权、登录权限或页面是否已上线。未提供地址或图片键时，普通预览的 card.json 保留占位值。浏览器中的 card.html 始终使用本地相对链接。
+
+构建过程不会自动上传、部署或发送消息。请先参照[飞书接入](card/飞书接入.md)使用测试账号检查卡片、完整版跳转及访问权限。

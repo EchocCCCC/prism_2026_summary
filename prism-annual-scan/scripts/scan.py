@@ -1,0 +1,381 @@
+"""从三端消息元数据离线生成一位收件人的 PRISM 2026 年度统计。"""
+import argparse
+from collections import Counter, defaultdict
+from datetime import date, datetime, timedelta
+from pathlib import Path
+import re
+
+from annual_stats import CLIENTS, aggregate, dateof, read, weekly_run
+from message_flags import excluded, lark_triggered
+from text_scan import proof, read_rows
+
+ROOT = Path(__file__).resolve().parent
+START, DEFAULT_END = '2026-01-01', '2026-12-22'
+
+
+def events_of(path, person, end, history, include_web_regenerations=False):
+    """仅保留目标范围内的必要字段。镜像须共享去重 ID，不能直接用 session。"""
+    yield from filter_events(read_rows(path), person, end, history, include_web_regenerations)
+
+
+def filter_events(rows, person, end, history, include_web_regenerations=False):
+    seen = {}
+    for i, row in enumerate(rows, 1):
+        if not isinstance(row, dict):
+            raise ValueError(f'第 {i} 条应为消息对象。')
+        user = row.get('user')
+        if row.get('client') == 'desktop' and (not user or not str(user).strip()):
+            continue
+        if person is not None and user != person:
+            continue
+        if re.fullmatch(r'/(?:new|reset|help|clear|stop)', str(row.get('text','')).strip(), re.I):
+            continue
+        if row.get('role', 'user') != 'user' or excluded(row, i, include_web_regenerations):
+            continue
+        client, mid, ts = (row.get(k) for k in ('client','id','ts'))
+        if client in ('lark_group','lark_private','lark') and not lark_triggered(row, i):
+            continue
+        if client not in CLIENTS or not all(
+            isinstance(k,str) and k.strip() and k.strip() == k for k in (user, mid, ts)
+        ):
+            raise ValueError(f'第 {i} 条缺少合法 user、id、ts 或 client。')
+        try:
+            if datetime.fromisoformat(ts).isoformat(' ') != ts or len(ts) != 19:
+                raise ValueError
+        except ValueError:
+            raise ValueError(f'第 {i} 条请用北京时间 YYYY-MM-DD HH:MM:SS。') from None
+        if ts[:10] > end or (not history and ts[:10] < START):
+            continue
+        key = user, mid
+        regen = bool(row.get("is_regeneration"))
+        if key in seen:
+            if seen[key] != (client, ts, regen):
+                raise ValueError(f'第 {i} 条消息与先前相同用户和 ID 的时间、入口或重新生成标记冲突。')
+            continue
+        seen[key] = client, ts, regen
+        event = dict(user=user, id=mid, ts=ts, client=client)
+        if regen:
+            event['is_regeneration'] = True
+        yield event
+
+
+def company_stats(path, person, end, history, threshold, mine, nth, include_web_regenerations=False):
+    daily = defaultdict(Counter)
+    hours = defaultdict(set)
+    first_seen = {}
+    minute = set()
+    for e in events_of(path, None, end, history, include_web_regenerations):
+        ts, user = e['ts'], e['user']
+        day = ts[:10]
+        if history and (user not in first_seen or day < first_seen[user]):
+            first_seen[user] = day
+        if day < START:
+            continue
+        daily[user][date.fromisoformat(day)] += 1
+        hours[ts[:13]].add(user)
+        if ts[:16] == nth[:16]:
+            minute.add(user)
+    info = {}
+    if history and len(first_seen) >= threshold:
+        if person not in first_seen:
+            raise ValueError('请在同一份稳定的导出上执行统计。')
+        mine_day = first_seen[person]
+        early = sum(day < mine_day for day in first_seen.values())
+        late = sum(day > mine_day for day in first_seen.values())
+        info.update(historySize=len(first_seen), earlier=early, joinedAfter=late,
+                    sameDay=len(first_seen)-early-late)
+    if len(daily) < threshold:
+        return info
+    if person not in daily or person not in minute:
+        raise ValueError("全员导出在两次读取间发生变化，请重新导出。")
+    peaks = [0]*4
+    ties = [0]*4
+    lower = [0]*4
+    counts = Counter()
+    for user, days in daily.items():
+        counts.update(days.keys())
+        values = [sum(days.values()), len(days), weekly_run(days)[0], max(days.values())]
+        if user == person and values != mine:
+            raise ValueError('个人和公司样本不一致，请检查导出。')
+        for i, value in enumerate(values):
+            if value > peaks[i]:
+                peaks[i], ties[i] = value, 1
+            elif value == peaks[i]:
+                ties[i] += 1
+            lower[i] += int(value < mine[i])
+    peak = min(counts, key=lambda d:(-counts[d], d))
+    hour = min(hours, key=lambda h:(-len(hours[h]), h))
+    info.update(size=len(daily), maxima=peaks, lower=lower, ties=ties,
+                busiestDay=dict(when=peak.isoformat(), people=counts[peak]),
+                busiestHour=dict(when=hour+':00', people=len(hours[hour])),
+                milestoneMinute=dict(when=nth[:16], people=len(minute)))
+    return info
+
+
+def rate(low, size):
+    # 向下保留一位，避免四舍五入得到“超过 100%”。
+    return (1000*low//size)/10
+
+
+def company_fields(info, mine, threshold, milestone, history):
+    size = info.get('size', 0)
+    eligible = size >= threshold
+    grand = info.get('historySize', 0)
+    show_history = history and grand >= threshold
+    def slot(key):
+        data = info.get(key, {})
+        if not eligible or data.get('people', 0) < threshold:
+            return None, None
+        return data['when'].replace('-', '.'), data['people']
+    busiest_day, day_people = slot('busiestDay')
+    busiest_hour, hour_people = slot('busiestHour')
+    _, minute_count = slot('milestoneMinute')
+    records = None
+    if eligible:
+        records = [dict(value=value, max=highest, participants=size, tiedFirst=tied,
+                        gap=highest-value, percent=rate(low, size))
+                   for value, highest, tied, low in zip(mine, info['maxima'], info['ties'], info['lower'])]
+    return dict(
+        maxima=info.get('maxima') if eligible else None,
+        companySize=size if eligible else None, records=records,
+        busiestDay=busiest_day, busiestPeople=day_people,
+        busiestHour=busiest_hour, busiestHourPeople=hour_people,
+        others=minute_count-1 if minute_count and milestone>1 else None,
+        grandTotal=grand if show_history else None,
+        earlier=info['earlier'] if show_history else None,
+        sameDay=info['sameDay'] if show_history else None,
+        joinedAfter=info['joinedAfter'] if show_history else None,
+        earlyPercent=rate(info['joinedAfter'], grand) if show_history else None,
+    )
+
+
+def safe_text(source, chat):
+    """只转发已审核的摘要字段。不得在 extra 中放入用户原话或自由文本草稿。"""
+    if not source:
+        return {}
+    number = lambda n: type(n) is int and n >= 0
+    n = source.get('coverage')
+    if not number(n) or n > chat:
+        raise ValueError('正文覆盖数超出可用网页 Chat 消息数。')
+    if not n:
+        return {}
+    result = dict(coverage=n)
+    def label(v):
+        return isinstance(v, str) and re.fullmatch(r'[\w .+#-]{1,24}', v) and v.strip()
+    def pair(v):
+        return isinstance(v,list) and len(v)==2 and label(v[0]) and number(v[1])
+    for k in ('characters','longest','short','long','english','shorter','detail','polite','thanks'):
+        if number(source.get(k)):
+            result[k] = source[k]
+    for k in ('starter','phrase','format','months','annualChar'):
+        if pair(source.get(k)):
+            result[k] = source[k]
+    for k in ('terms','topics'):
+        values = [v for v in source.get(k, []) if pair(v)][:3]
+        if values:
+            result[k] = values
+    verbs = [v for v in source.get('verbs', []) if label(v)][:3]
+    if verbs:
+        result['verbs'] = verbs
+    t = source.get('together')
+    if isinstance(t,list) and len(t)==3 and label(t[0]) and label(t[1]) and number(t[2]):
+        result['together'] = t
+    for k, cap in [('oneLine',90), ('topicChange',90), ('letter',200)]:
+        v = source.get(k)
+        if isinstance(v,str) and v.strip() and len(v)<=cap and not re.search(
+                r'[<>@\x00-\x09\x0b-\x1f]|https?://|\d{7,}',v):
+            result[k] = v.strip()
+    for k in ('short','long','english','shorter','detail','polite','thanks'):
+        if result.get(k, 0) > n:
+            raise ValueError('网页消息分类条数超出正文覆盖数。')
+    if (result.get('short', 0) + result.get('long', 0) > n
+            or any(result.get(k, [None, 0])[1] > n for k in ('starter','phrase','format'))
+            or result.get('months', ['',0])[1] > min(12, n)
+            or result.get('together', ['','',0])[2] > n
+            or sum(v for _,v in result.get('topics', [])) > n
+            or any(v > n for _,v in result.get('terms', []))):
+        raise ValueError('网页话题、短句或关键词的数量超出可分析范围。')
+    if 'characters' in result and max(result.get('longest', 0), result.get('annualChar', ['',0])[1]) > result['characters']:
+        raise ValueError('网页字数统计不一致。')
+    return result
+
+
+def scoped_text(source, chat):
+    """正文只覆盖部分网页消息时，保留样本计数，不外推全年或上下半年。"""
+    result = safe_text(source, chat)
+    if not result or result['coverage'] == chat:
+        return result
+    result.pop('topicChange', None)
+    for field in ('letter', 'oneLine'):
+        result.pop(field, None)
+    topics = result.get('topics', [])
+    terms = result.get('terms', [])
+    phrase = result.get('phrase')
+    if topics:
+        name, count = topics[0]
+        result['oneLine'] = f'这几页里，有 {count} 条消息聊到了「{name}」。'
+        notes = [f'翻开这几页，我先想起咱们聊过的「{name}」。']
+    elif terms:
+        name, days = terms[0]
+        result['oneLine'] = f'这几页里，有 {days} 天都提到了「{name}」。'
+        notes = [f'翻开这几页，我好几次看到了「{name}」。']
+    elif phrase:
+        result['oneLine'] = f'这几页里，我记住了你说的「{phrase[0]}」。'
+        notes = [f'翻开这几页，「{phrase[0]}」这句话我还记得。']
+    else:
+        return result
+    if phrase and (topics or terms):
+        notes.append(f'你说过几次「{phrase[0]}」，我也把它抄在了页边。')
+    elif len(topics) > 1:
+        notes.append(f'再翻一页，还能看到「{topics[1][0]}」。')
+    notes.append('下回有事，来敲敲船舱的门。也盼你有空的时候，能吹一会儿海风。')
+    result['letter'] = '\n'.join(notes)
+    return result
+
+
+def day(value):
+    return value.strftime('%Y.%m.%d')
+
+
+def moment(e):
+    return e['ts'][:16].replace('-', '.')
+
+
+def settings(calendar, end, threshold):
+    if date.fromisoformat(end).isoformat()!=end or not end.startswith('2026-'):
+        raise ValueError('截止日期须在 2026 年内。')
+    if type(threshold) is not int or threshold < 1:
+        raise ValueError('展示人数下限须为正整数。')
+    cal = read(calendar or ROOT/'calendar_2026.json')
+    if not all(isinstance(name,str) and re.fullmatch(r'[\w ·]{1,24}', name)
+               for name in cal['holidays'].values()):
+        raise ValueError('请使用简短的节假日名称。')
+    return cal
+
+
+def make_data(events=None, user=None, extra=None, company=False, full_history=False,
+              calendar=None, end=DEFAULT_END, threshold=5, demo=False, include_web_regenerations=False):
+    if demo:
+        if any(x is not None for x in (events, user, extra, calendar)) or company or full_history or include_web_regenerations or end != DEFAULT_END:
+            raise ValueError('--demo 仅用于独立模拟，不能混入其他输入。')
+        events = ROOT/'fixtures/events.json'
+        extra = ROOT/'fixtures/extra.json'
+        user = 'demo'
+        full_history = True
+    if not events or not isinstance(user,str) or not user.strip():
+        raise ValueError('请同时提供 --events 和 --user，或单独使用 --demo。')
+    cal = settings(calendar, end, threshold)
+    personal = list(events_of(events,user,end,full_history,include_web_regenerations))
+    attrs = read(extra) if extra else None
+    # 手动传入随包样本也沿用模拟标记，不自动开启历史或公司统计。
+    is_sample = demo or any(ROOT/'fixtures' in Path(p).resolve().parents
+                            for p in (events, extra) if p is not None)
+    return profile_from_rows(personal, user, cal, end, full_history, attrs, is_sample,
+                             threshold, company_path=events if company else None, demo=demo,
+                             include_web_regenerations=include_web_regenerations)
+
+
+def profile_from_rows(personal, user, cal, end, full_history, attrs, is_sample,
+                      threshold, company_path=None, demo=False, include_web_regenerations=False):
+    s = aggregate(personal, user, cal, end=end)
+    if s is None:
+        raise ValueError('该用户在统计期内没有有效消息。')
+    if attrs is not None:
+        if not isinstance(attrs, dict) or attrs.get('user') != user or attrs.get('end') != end:
+            raise ValueError('附加汇总与当前用户或统计截止日期不符。')
+        if not isinstance(attrs.get('webText'), dict):
+            raise ValueError('正文汇总缺少 webText。')
+        if not demo:
+            supplied = attrs.get('webProof')
+            expected = attrs['webText'].get('coverage', 0)
+            actual = {proof(row) for row in personal if row['client']=='web_chat' and not row.get('is_regeneration') and row['ts'][:10]>=START}
+            if (not isinstance(supplied,list) or type(expected) is not int or len(supplied)!=expected
+                    or not all(isinstance(v,str) for v in supplied)
+                    or len(set(supplied))!=expected or not set(supplied)<=actual):
+                raise ValueError('网页正文与消息元数据未对齐，请用本批数据重新生成含 webProof 的汇总。')
+    else:
+        attrs = {}
+    first, jan, nth = s['first'], s['yearFirst'], s['nth']
+    run_len, start, finish = s['dailyRun']
+    weeks, week_start, week_finish = s['weeklyRun']
+    mine = [s['total'], s['days'], weeks, s['count']]
+    group = attrs['community'] if demo else {}
+    if company_path is not None:
+        group = company_stats(company_path, user, end, full_history, threshold, mine, nth['ts'], include_web_regenerations)
+    bn, bt, et = s['burst']
+    rest, weekend, holiday = (s['calendar'][k] for k in ('rest', 'regular', 'holiday'))
+    labels = s['labels']
+    gap = s['gap'][0] if s['gap'] else 0
+    previous = sum('2025-01-01' <= e['ts'][:10] <= '2025'+end[4:]
+                   and e['client']=='web_chat' and not e.get('is_regeneration') for e in personal) if full_history else None
+    return dict(
+        demo=is_sample, start=day(s['start']), end=day(s['end']), days=s['days'], total=s['total'],
+        web=labels['网页端'], lark=labels['飞书端'], desktop=labels['桌面端'],
+        chat=s['chat'], previousChat=previous,
+        run=run_len, runStart=day(start), runEnd=day(finish),
+        first=moment(first) if full_history else None,
+        firstPort=CLIENTS[first['client']] if full_history else None,
+        met=(s['end'] - dateof(first)).days + 1 if full_history else None,
+        yearFirst=moment(jan), yearPort=CLIENTS[jan['client']],
+        first100=s['first100'], last100=s['last100'], monthCounts=s['monthCounts'],
+        gapDays=gap, returnTime=s['returnTime'] if gap else None,
+        month=s['month'][0], monthCount=s['month'][1], months=s['months'],
+        daysTen=s['daysTen'], weeks=weeks, weekdays=s['weekdayDays'],
+        weekStart=day(max(week_start, s['start'])),
+        weekEnd=day(min(week_finish+timedelta(days=6), s['end'])),
+        peakWeekStart=day(s['peakWeek'][0]),peakWeekEnd=day(s['peakWeek'][1]),
+        peakWeekCount=s['peakWeek'][2],
+        avgFirst=s['avgFirst'], avgLast=s['avgLast'], early=moment(s['early']), late=moment(s['late']),
+        sameTime=s['sameTime'][0], sameDays=s['sameTime'][1],
+        beforeNine=s['beforeNine'], twice=s['twice'], peakHour='%02d:00'%s['peakHour'][0],
+        peakHourDays=s['peakHour'][1], hourCounts=s['hourCounts'], bandCounts=s['bandCounts'],
+        restDays=rest[0], restMessages=rest[1], weekends=s['calendar']['weekends'],
+        weekendDays=weekend[0], weekendMessages=weekend[1], holidayNames=list(s['calendar']['names']),
+        holidayDays=holiday[0], holidayMessages=holiday[1],
+        restPeak=s['calendar']['restPeak'], holidayPeak=s['calendar']['holidayPeak'],
+        peakDay=day(s['most']), peakCount=s['count'],
+        burstCount=bn, burstStart=bt.strftime('%Y.%m.%d %H:%M'),
+        burstEnd=et.strftime('%H:%M') if bt.date() == et.date() else '24:00',
+        milestone=s['milestone'], moment=moment(nth),
+        momentPort=None if s['tied'] else CLIENTS[nth['client']],
+        webText=scoped_text(attrs.get('webText'),s['chat']),
+        **company_fields(group,mine,threshold,s['milestone'],full_history)
+    )
+
+
+def main():
+    import os
+    from scan_io import reject_aliases, write_json
+    os.umask(0o077)
+    p = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    p.add_argument('--events',help='JSON 数组或 JSONL 消息元数据')
+    p.add_argument('--user',help='归并后的个人代号')
+    p.add_argument('--extra',help='同一用户同一时段的正文分析结果')
+    p.add_argument('--calendar',help='公司日历 JSON')
+    p.add_argument('--end',default=DEFAULT_END,help='截止日期，含当天')
+    p.add_argument('--threshold',type=int,default=5,help='公司汇总的最低展示人数')
+    p.add_argument('--include-web-regenerations',action='store_true',help='将明确标记的网页手动重新生成计入元数据，不重复统计输入正文')
+    p.add_argument('--company',action='store_true',help='确认输入为公司全员数据')
+    p.add_argument('--full-history',action='store_true',help='确认输入包含完整历史')
+    p.add_argument('--demo',action='store_true',help='单独使用内置模拟数据')
+    p.add_argument('--output',type=Path,required=True,help='个人报告 JSON')
+    a = vars(p.parse_args())
+    target = a.pop('output')
+    try:
+        inputs = [a['events'], a['extra'], a['calendar'] or ROOT/'calendar_2026.json']
+        if a['demo']:
+            inputs.extend([ROOT/'fixtures/events.json', ROOT/'fixtures/extra.json'])
+        reject_aliases(inputs, [target])
+        data = make_data(**a)
+        write_json(target, data)
+        print(f"网页 Chat 正文覆盖 {data['webText'].get('coverage',0)}/{data['chat']} 条。")
+        if a['company'] and data['records'] is None:
+            print("当前人数未达到公司展示门槛，已省略同期纪录。")
+    except (ValueError, OSError) as e:
+        p.error(str(e))
+    except (TypeError, AttributeError, KeyError):
+        p.error('输入文件结构错误，请核对消息、附加汇总和日历格式。')
+
+
+if __name__ == '__main__':
+    main()

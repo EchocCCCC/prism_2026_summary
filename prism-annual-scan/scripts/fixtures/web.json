@@ -1,0 +1,130 @@
+[
+  {
+    "ts": "2026-01-16 16:34:00",
+    "client": "web_chat",
+    "id": "demo-0001",
+    "user": "demo",
+    "role": "user",
+    "text": "帮我把这两份 Excel 表格合并。"
+  },
+  {
+    "ts": "2026-01-16 16:45:00",
+    "client": "web_chat",
+    "id": "demo-0002",
+    "user": "demo",
+    "role": "user",
+    "text": "帮我把 Excel 报表去重。"
+  },
+  {
+    "ts": "2026-01-16 17:16:00",
+    "client": "web_chat",
+    "id": "demo-0003",
+    "user": "demo",
+    "role": "user",
+    "text": "谢谢！"
+  },
+  {
+    "ts": "2026-01-18 18:28:00",
+    "client": "web_chat",
+    "id": "demo-0005",
+    "user": "demo",
+    "role": "user",
+    "text": "帮我写一份周报。"
+  },
+  {
+    "ts": "2026-01-18 19:04:00",
+    "client": "web_chat",
+    "id": "demo-0006",
+    "user": "demo",
+    "role": "user",
+    "text": "再短一点，再短一点。"
+  },
+  {
+    "ts": "2026-02-03 09:08:00",
+    "client": "web_chat",
+    "id": "demo-0007",
+    "user": "demo",
+    "role": "user",
+    "text": "帮我整理 Excel 表格。"
+  },
+  {
+    "ts": "2026-02-03 13:24:00",
+    "client": "web_chat",
+    "id": "demo-0008",
+    "user": "demo",
+    "role": "user",
+    "text": "帮我润色周报。"
+  },
+  {
+    "ts": "2026-02-03 13:31:00",
+    "client": "web_chat",
+    "id": "demo-0009",
+    "user": "demo",
+    "role": "user",
+    "text": "再短一点。"
+  },
+  {
+    "ts": "2026-02-03 17:35:00",
+    "client": "web_chat",
+    "id": "demo-0011",
+    "user": "demo",
+    "role": "user",
+    "text": "谢谢。"
+  },
+  {
+    "ts": "2026-02-17 10:24:00",
+    "client": "web_chat",
+    "id": "demo-0012",
+    "user": "demo",
+    "role": "user",
+    "text": "排查一下这段 Python 代码的报错。"
+  },
+  {
+    "ts": "2026-02-17 11:12:00",
+    "client": "web_chat",
+    "id": "demo-0013",
+    "user": "demo",
+    "role": "user",
+    "text": "帮我写一封邮件。"
+  },
+  {
+    "ts": "2026-02-17 13:21:00",
+    "client": "web_chat",
+    "id": "demo-0014",
+    "user": "demo",
+    "role": "user",
+    "text": "再短一点，可以吗？"
+  },
+  {
+    "ts": "2026-02-17 14:00:00",
+    "client": "web_chat",
+    "id": "demo-0015",
+    "user": "demo",
+    "role": "user",
+    "text": "谢谢"
+  },
+  {
+    "ts": "2026-02-18 10:24:00",
+    "client": "web_chat",
+    "id": "demo-0017",
+    "user": "demo",
+    "role": "user",
+    "text": "我这段 Python 脚本跑不通。"
+  },
+  {
+    "ts": "2026-02-18 14:22:00",
+    "client": "web_chat",
+    "id": "demo-0019",
+    "user": "demo",
+    "role": "user",
+    "text": "能不能给我换个标题？"
+  },
+  {
+    "ts": "2026-02-18 17:44:00",
+    "client": "web_chat",
+    "id": "demo-0020",
+    "user": "demo",
+    "role": "user",
+    "text": "帮我写周报，再翻译成英文。"
+  }
+]

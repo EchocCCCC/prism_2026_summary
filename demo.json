@@ -1,0 +1,264 @@
+{
+  "demo": true,
+  "start": "2026.01.01",
+  "end": "2026.12.22",
+  "days": 92,
+  "total": 628,
+  "web": 246,
+  "lark": 217,
+  "desktop": 165,
+  "chat": 186,
+  "previousChat": 128,
+  "run": 9,
+  "runStart": "2026.10.12",
+  "runEnd": "2026.10.20",
+  "first": "2025.09.22 10:11",
+  "firstPort": "网页端",
+  "met": 457,
+  "yearFirst": "2026.01.16 16:34",
+  "yearPort": "网页端",
+  "first100": 106,
+  "last100": 21,
+  "monthCounts": [
+    6,
+    26,
+    21,
+    44,
+    20,
+    17,
+    10,
+    23,
+    107,
+    124,
+    178,
+    52
+  ],
+  "gapDays": 18,
+  "returnTime": "2026.08.18 10:10",
+  "month": 11,
+  "monthCount": 178,
+  "months": 12,
+  "daysTen": 11,
+  "weeks": 14,
+  "weekdays": [
+    13,
+    17,
+    12,
+    14,
+    14,
+    11,
+    11
+  ],
+  "weekStart": "2026.09.07",
+  "weekEnd": "2026.12.13",
+  "peakWeekStart": "2026.11.16",
+  "peakWeekEnd": "2026.11.22",
+  "peakWeekCount": 70,
+  "avgFirst": "10:08",
+  "avgLast": "17:35",
+  "early": "2026.05.01 06:41",
+  "late": "2026.09.16 22:01",
+  "sameTime": "08:54",
+  "sameDays": 14,
+  "beforeNine": 16,
+  "twice": 72,
+  "peakHour": "12:00",
+  "peakHourDays": 47,
+  "hourCounts": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    2,
+    0,
+    16,
+    43,
+    52,
+    65,
+    59,
+    68,
+    55,
+    64,
+    62,
+    65,
+    66,
+    10,
+    0,
+    0,
+    1,
+    0
+  ],
+  "bandCounts": [
+    0,
+    2,
+    176,
+    246,
+    203,
+    1
+  ],
+  "restDays": 29,
+  "restMessages": 176,
+  "weekends": 18,
+  "weekendDays": 17,
+  "weekendMessages": 110,
+  "holidayNames": [
+    "春节",
+    "清明节",
+    "劳动节",
+    "端午节",
+    "中秋节",
+    "国庆节"
+  ],
+  "holidayDays": 12,
+  "holidayMessages": 66,
+  "restPeak": {
+    "date": "2026.11.21",
+    "kind": "普通周末",
+    "count": 11,
+    "first": "09:22",
+    "last": "18:59",
+    "minutes": 577
+  },
+  "holidayPeak": {
+    "date": "2026.04.05",
+    "kind": "清明节",
+    "count": 8,
+    "first": "09:22",
+    "last": "19:06",
+    "minutes": 584
+  },
+  "peakDay": "2026.11.19",
+  "peakCount": 36,
+  "burstCount": 21,
+  "burstStart": "2026.11.19 15:53",
+  "burstEnd": "16:23",
+  "milestone": 500,
+  "moment": "2026.11.19 16:08",
+  "momentPort": "飞书端",
+  "webText": {
+    "coverage": 186,
+    "characters": 26408,
+    "longest": 1316,
+    "short": 29,
+    "long": 11,
+    "english": 17,
+    "shorter": 12,
+    "detail": 9,
+    "polite": 52,
+    "thanks": 8,
+    "starter": [
+      "帮我",
+      38
+    ],
+    "phrase": [
+      "再短一点",
+      7
+    ],
+    "format": [
+      "表格",
+      24
+    ],
+    "months": [
+      "周报",
+      8
+    ],
+    "annualChar": [
+      "改",
+      63
+    ],
+    "terms": [
+      [
+        "Excel",
+        19
+      ],
+      [
+        "周报",
+        13
+      ],
+      [
+        "SQL",
+        9
+      ]
+    ],
+    "topics": [
+      [
+        "整理表格",
+        42
+      ],
+      [
+        "写周报",
+        21
+      ],
+      [
+        "排查代码问题",
+        18
+      ]
+    ],
+    "verbs": [
+      "整理",
+      "分析",
+      "翻译"
+    ],
+    "together": [
+      "Excel",
+      "SQL",
+      12
+    ],
+    "oneLine": "你反复琢磨的，是怎么把一件事少做几遍。",
+    "topicChange": "年初常聊表格，下半年又聊起了 Python。",
+    "letter": "翻到年初那几页，我们还在给表格调格式。\n再往后翻，你开始问 Python，想让脚本把重复的步骤接过去。\n\n你说过好几次「再短一点」。\n那我也写短一点。\n\n希望省下来的时间，刚好够你去做一件喜欢的事。"
+  },
+  "maxima": [
+    4206,
+    268,
+    49,
+    191
+  ],
+  "companySize": 3568,
+  "records": [
+    {
+      "value": 628,
+      "max": 4206,
+      "participants": 3568,
+      "tiedFirst": 1,
+      "gap": 3578,
+      "percent": 89.6
+    },
+    {
+      "value": 92,
+      "max": 268,
+      "participants": 3568,
+      "tiedFirst": 1,
+      "gap": 176,
+      "percent": 91.1
+    },
+    {
+      "value": 14,
+      "max": 49,
+      "participants": 3568,
+      "tiedFirst": 2,
+      "gap": 35,
+      "percent": 81.0
+    },
+    {
+      "value": 36,
+      "max": 191,
+      "participants": 3568,
+      "tiedFirst": 1,
+      "gap": 155,
+      "percent": 92.7
+    }
+  ],
+  "busiestDay": "2026.11.19",
+  "busiestPeople": 1286,
+  "busiestHour": "2026.11.19 16:00",
+  "busiestHourPeople": 486,
+  "others": 36,
+  "grandTotal": 4080,
+  "earlier": 325,
+  "sameDay": 3,
+  "joinedAfter": 3752,
+  "earlyPercent": 91.9
+}

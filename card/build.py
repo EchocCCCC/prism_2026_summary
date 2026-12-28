@@ -1,0 +1,433 @@
+"""Render one PRISM report into an interactive Feishu 2.0 card and its local preview."""
+import argparse
+import base64
+import json
+import re
+from pathlib import Path
+from urllib.parse import urlsplit
+
+HERE = Path(__file__).resolve().parent
+URL_PLACEHOLDER = "https://example.invalid/replace-with-private-report"
+IMG_PLACEHOLDER = "img_REPLACE_BANNER"
+TITLE = "PRISM 2026 年度航海日志"
+
+
+def validate_url(url):
+    if not isinstance(url, str) or re.search(r"[\s<>\\#\x00-\x1f\x7f]", url):
+        raise ValueError("请使用无片段的个人报告 HTTPS 地址。")
+    u = urlsplit(url)
+    if u.scheme != 'https' or not u.hostname or u.username is not None or u.password is not None:
+        raise ValueError("请使用无账号密码的个人报告 HTTPS 地址。")
+    if u.hostname == 'example.invalid':
+        raise ValueError("请填写有效的个人报告链接，生成预览模板时可不传地址。")
+    _ = u.port
+    return url
+
+
+def plain(s):
+    """Disallow markup in all variable content sent to Feishu."""
+    if (not isinstance(s, str) or len(s) > 340 or
+            re.search(r"[<>\x00-\x09\x0b-\x1f\x7f\[\]{}*|`@\\]|https?://", s, re.I)):
+        raise ValueError("请检查数据中是否含有未清理的长文本、外部链接或富文本。")
+    return s
+
+
+def validate_data(x):
+    if isinstance(x, dict):
+        for value in x.values():
+            validate_data(value)
+    elif isinstance(x, list):
+        for value in x:
+            validate_data(value)
+    elif isinstance(x, str):
+        plain(x)
+
+
+def dumps(x):
+    return json.dumps(x, ensure_ascii=False, separators=(',', ':'), allow_nan=False)
+
+
+def budget(card):
+    raw = dumps(card)
+    wire = dumps(dict(receive_id='x' * 96, msg_type='interactive', content=raw))
+    sizes = len(wire.encode()), raw.count('"tag":'), raw.count('"tag":"chart"')
+    if sizes[0] >= 30000 or sizes[1] > 200 or sizes[2] > 5:
+        raise ValueError("超过单卡预留大小，请检查报告地址长度或压缩文案。")
+    return sizes
+
+
+def md(content, size='normal', align='left', **kw):
+    obj = dict(tag='markdown', content=content, **kw)
+    if size != 'normal':
+        obj['text_size'] = size
+    if align != 'left':
+        obj['text_align'] = align
+    return obj
+
+
+def emphasis(content, color='blue'):
+    return f"<font color='{color}'>**{content}**</font>"
+
+
+def note(content, align='left', **kw):
+    return md(f"<font color='grey'>{content}</font>", 'notation', align, **kw)
+
+
+def col(*items, weight=1):
+    return dict(tag='column', width='weighted', weight=weight, vertical_spacing='1px',
+                elements=list(items))
+
+
+def grid(*cols, spacing='4px', **kw):
+    return dict(tag='column_set', flex_mode='none', horizontal_spacing=spacing,
+                columns=list(cols), **kw)
+
+
+def kpis(pairs, size='heading-2'):
+    return grid(*(col(md(emphasis(v, color), size, 'center'), note(k, 'center'))
+                  for k, v, color in pairs))
+
+
+def panel(key, label, title, items, color='blue'):
+    return dict(tag='collapsible_panel', element_id='panel_' + key, expanded=False,
+                vertical_spacing='6px',
+                header=dict(title=md(f"<text_tag color='{color}'>{label}</text_tag>  {title}"),
+                            padding='6px 8px',
+                            icon=dict(tag='standard_icon', token='down-small-ccm_outlined')),
+                padding='4px 10px 11px 10px',
+                border=dict(color='grey-100', corner_radius='7px'), elements=items)
+
+
+def link(title, url, primary=False):
+    return dict(tag='button', text=dict(tag='plain_text', content=title), width='fill',
+                type='primary_filled' if primary else 'default',
+                size='medium' if primary else 'small',
+                behaviors=[dict(type='open_url', default_url=url)])
+
+
+def bars(key, category, labels, values, unit='条'):
+    field = '消息数' if unit == '条' else '天数'
+    palette = ['#cc452a' if n == max(values) else '#306db0' for n in values]
+    spec = dict(type='bar', data=dict(values=[{category: k, field: v} for k, v in zip(labels, values)]),
+                xField=category, yField=field, seriesField=category, color=palette,
+                animation=False, legends=dict(visible=False), background='transparent',
+                padding=[4, 0, 0, 0], barMaxWidth=22,
+                axes=[dict(orient='bottom', tick=dict(visible=False), domainLine=dict(visible=False),
+                           label=dict(style=dict(fontSize=11, fill='#516474'), autoHide=False)),
+                      dict(orient='left', visible=False, min=0, nice=False, max=max(1, max(values) * 1.4))],
+                label=dict(visible=len(values) <= 7 and max(values) < 10000,
+                           position='top', style=dict(fontSize=11, fill='#334c60', lineWidth=0)))
+    return dict(tag='chart', element_id='chart_' + key, chart_spec=spec, height='88px', preview=True)
+
+
+def rest_highlight(peak, label):
+    heading = f"{label}\n**{peak['date']}** · {peak['kind']} · **{peak['count']:,} 条**"
+    if peak['count'] == 1:
+        return md(heading + f"\n发送时间　**{peak['first']}**")
+    if peak['minutes'] == 0:
+        return md(heading + f"\n都发在 **{peak['first']}** 这一分钟。")
+    hours, minutes = divmod(peak['minutes'], 60)
+    span = ' '.join(f'{n} {unit}' for n, unit in [(hours, '小时'), (minutes, '分钟')] if n)
+    return md(heading + f"\n**{peak['first']}–{peak['last']}**　首末消息相隔 **{span}**")
+
+
+STORIES = {
+    'holiday': ('工作强度太大了', '希望能多休几天假。', '船长举着打叉的请假单说「我只是个船长，不是董事长。我的也没批。」'),
+    'models': ('公司内 AI 太蠢了。', '希望合理引入 ChatGPT、cl**de。', '船长刚盖完章，海鸥警官就到了。「等一下！我说的是合理，没说合法啊！」'),
+    'token': ('Token 根本不够用', '强烈要求取消额度限制！', '周五 17:59，领导说「帮我搞个 GPT 7 出来。」船长指着「今日额度已用完」问「这个弹窗，能给我留着吗？」'),
+}
+VOWS = [
+    ('你说得非常对！','你说得非常对！我以后一定……\n船长默默捂住了嘴。'),
+    ('这是一个非常好的问题！','这是一个非常好的……\n好，我直接说答案。'),
+    ('我完全理解你的感受。','我完全理解你不想听这句话的感受。\n等一下，让我重来。'),
+    ('如果你愿意，我还可以……','已关闭主动建议。如果你愿意，我还可以……\n算了，我先走了。'),
+    ('明明不会，却说得特别自信。','我保证以后百分之百……\n这次我先查一下。')
+]
+PLACEHOLDERS = {k: 'img_REPLACE_' + k.upper() for k in STORIES}
+
+
+def check_keys(img_key, comic_keys):
+    if comic_keys is not None and (not isinstance(comic_keys, dict) or comic_keys.keys() != STORIES.keys()):
+        raise ValueError('漫画映射需要 holiday、models 和 token 三个键。')
+    keys = ([] if img_key is None else [img_key]) + list((comic_keys or {}).values())
+    if any(not isinstance(key, str) or key.startswith('img_REPLACE_') or
+           not re.fullmatch(r'img_[A-Za-z_0-9-]{1,180}', key) for key in keys) or len(set(keys)) != len(keys):
+        raise ValueError('请检查飞书图片键，每张图应分别上传。')
+    return comic_keys or PLACEHOLDERS
+
+
+def reply(key, title, item):
+    el = panel(key, '', '', [item])
+    el['header'].update(title=md(title), padding='6px 8px')
+    el['padding'] = '2px 4px 6px 4px'
+    return el
+
+
+def voices(images):
+    """Each request expands locally, with the complete comic and caption inside."""
+    requests = []
+    for kind, (title, wish, alt) in STORIES.items():
+        image = dict(tag='img', element_id='voice_' + kind, img_key=images[kind],
+                     scale_type='fit_horizontal', corner_radius='7px', preview=True,
+                     alt=dict(tag='plain_text', content=alt))
+        header = f"**{title}**  <text_tag color='blue'>助力</text_tag>\n{wish}"
+        request = reply('cheer_' + kind, header, image)
+        request['border']['color'] = 'blue-100'
+        requests.append(request)
+    return panel('voice', '用户心声', '哪句说中了你？', requests, 'orange')
+
+
+def holiday_reply(images):
+    image = dict(tag='img', element_id='rest_holiday', img_key=images['holiday'],
+                 scale_type='crop_top', size='68px 68px', corner_radius='6px', preview=True,
+                 alt=dict(tag='plain_text', content='船长，能多放几天假吗？点图看船长的回信。'))
+    picture = dict(tag='column', width='68px', elements=[image])
+    caption = col(md('**船长，能多放几天假吗？**'), note('点左图看船长的回信'))
+    caption.update(vertical_align='center', vertical_spacing='3px')
+    return grid(picture, caption, spacing='10px', margin='4px 0px 0px 0px')
+
+
+def make_card(d, url=None, img_key=None, comic_keys=None):
+    validate_data(d)
+    images = check_keys(img_key, comic_keys)
+    url = validate_url(url) if url is not None else URL_PLACEHOLDER
+    total, days, run, weeks = d['total'], d['days'], d['run'], d['weeks']
+    if (total != d['web'] + d['lark'] + d['desktop'] or not 1 <= run <= days <= total
+            or not 1 <= weeks <= days):
+        raise ValueError('请核对三端总消息数、使用天数、连续天数和连续周数。')
+    subtitle = ' · 模拟数据' if d.get('demo') else ''
+    els = [
+        dict(tag='img', img_key=img_key or IMG_PLACEHOLDER, scale_type='fit_horizontal',
+             alt=dict(tag='plain_text', content=TITLE), margin='0px -12px 3px -12px', preview=True),
+        kpis([('发出消息', f'{total:,} 条', 'red'), ('使用天数', f'{days} 天', 'blue'),
+              ('最长连续使用', f'{weeks} 周', 'blue')], 'heading-1'),
+        grid(*(col(note(label + f' {d[key]:,} 条', 'center'))
+               for label, key in [('网页', 'web'), ('飞书', 'lark'), ('桌面', 'desktop')]),
+             margin='0px 0px 3px 0px'),
+        link('查看完整版', url, True)
+    ]
+    # A dense chronology and month-by-month counts live inside the first drawer.
+    first = d.get('first')
+    trail = [(d['yearFirst'], '今年首条', d['yearPort'])]
+    if first and first != d['yearFirst']:
+        trail.append((first, '初次见面', d['firstPort']))
+    if d.get('returnTime') and (d.get('gapDays') or 0) >= 7:
+        trail.append((d['returnTime'], '再次见面', f"隔了 {d['gapDays']} 天"))
+    if d['milestone'] > 1:
+        trail.append((d['moment'], f"第 {d['milestone']:,} 条", d['momentPort'] or ''))
+    dates = [md('**' + t + '**　' + what + (' · ' + value if value else ''), 'notation')
+             for t, what, value in sorted(trail)]
+    if weeks > 1 and d.get('weekStart') and d.get('weekEnd'):
+        dates.append(md(f"**{d['weekStart']} — {d['weekEnd']}**\n连续 **{weeks} 周**，我们周周见。"))
+    if d.get('first100') and d.get('last100'):
+        dates.append(kpis([('最初 100 条用时', f"{d['first100']} 天", 'blue'),
+                           ('最近 100 条用时', f"{d['last100']} 天", 'blue')], 'heading-3'))
+    if d.get('previousChat') is not None and (d['previousChat'] or d['chat']):
+        dates.append(note(f"网页 Chat 同期　去年 {d['previousChat']:,} 条 → 今年 {d['chat']:,} 条"))
+    counts = d['monthCounts'][:int(d['end'][5:7])]
+    if sum(bool(n) for n in counts) > 1:
+        dates += [md(f"**{d['month']} 月** 发得最多，共 **{d['monthCount']:,} 条**。"),
+                  bars('month', '月份', list(map(str, range(1, len(counts)+1))), counts)]
+    title = f"我们已经认识 **{d['met']:,} 天** 了" if d.get('met') else '今年从哪儿登船？'
+    els.append(panel('first', '足迹', title, dates))
+    times = [md(f"最早一条　**{d['early']}**\n最晚一条　**{d['late']}**", 'notation')]
+    if days > 1:
+        times.insert(0, kpis([('平均每天第一条', d['avgFirst'], 'blue'), ('平均每天最后一条', d['avgLast'], 'blue')]))
+    if d.get('bandCounts') and total > 1:
+        times += [note('各时段的消息数 · 每 4 小时一组'),
+                  bars('clock', '时段', ['0–4', '4–8', '8–12', '12–16', '16–20', '20–24'], d['bandCounts'])]
+    if (d.get('peakHourDays') or 0) > 1:
+        h = int(d['peakHour'][:2])
+        times.append(md(f"有 **{d['peakHourDays']} 天**，你在 **{h:02}:00–{h+1:02}:00** 发过消息。"))
+    if d.get('weekdays') and days > 2:
+        times += [note('一周里，哪天最常来？ · 按天数统计'),
+                  bars('week', '星期', ['周'+v for v in '一二三四五六日'], d['weekdays'], '天')]
+    facts = [name + f" {d[key]} 天" for key, name in [('beforeNine', '09:00 前'), ('twice', '上下午都来'),
+             ('daysTen', '至少发 10 条')] if d.get(key)]
+    if facts:
+        times.append(note(' · '.join(facts)))
+    if d.get('peakWeekCount') and days > 7:
+        times.append(note(f"发得最多的一周 · {d['peakWeekCount']:,} 条\n{d['peakWeekStart']} — {d['peakWeekEnd']}"))
+    title = (f"有 **{d['sameDays']} 天**，你都在 **{d['sameTime']}** 找我"
+             if d.get('sameDays', 0) >= 3 else '每天的第一条消息发在几点？')
+    if total > 1:
+        els.append(panel('clock', '习惯' if days > 1 else '时刻',
+                         title if days > 1 else '第一条和最后一条在几点？', times))
+    if d['restDays']:
+        rows = [md(f"普通周末　**{d['weekendDays']} 天**　{d['weekendMessages']:,} 条消息\n"
+                   f"节假日　　**{d['holidayDays']} 天**　{d['holidayMessages']:,} 条消息")]
+        rest, holiday = d.get('restPeak'), d.get('holidayPeak')
+        if rest:
+            rows.append(rest_highlight(rest, '发消息最多的休息日' if d['restDays'] > 1 else '当天消息'))
+        if holiday and (not rest or rest['date'] != holiday['date']):
+            rows.append(rest_highlight(holiday, '发消息最多的节假日' if d['holidayDays'] > 1 else '节假日消息'))
+        if d.get('holidayNames'):
+            rows.append(note('假期足迹　' + '、'.join(d['holidayNames'])))
+        rows.append(holiday_reply(images))
+        els.append(panel('rest', '假日', f"**{d['restDays']} 个休息日**，你发来 **{d['restMessages']:,} 条**", rows, 'turquoise'))
+    crew = []
+    if d.get('others'):
+        port = '从' + d['momentPort'] if d.get('momentPort') else ''
+        crew.append(md(f"**{d['moment']}**\n你{port}发来今年第 **{d['milestone']:,} 条** 消息。\n同一分钟，还有 **{d['others']:,} 位同事** 给 PRISM 发了消息。"))
+    if d.get('busiestPeople'):
+        crew.append(md(f"发消息人数最多的一天\n**{d.get('busiestDay') or ''}　{d['busiestPeople']:,} 人**"))
+    if d.get('busiestHourPeople'):
+        crew.append(md(f"发消息人数最多的一小时\n**{d['busiestHour']}–{int(d['busiestHour'][11:13])+1:02}:00　{d['busiestHourPeople']:,} 人**"))
+    if d.get('joinedAfter') is not None:
+        crew.append(note(f"你首次登船后，又有 {d['joinedAfter']:,} 人第一次用 PRISM。"
+                         if d['joinedAfter'] else '截至统计日，还没有人比你更晚登船。'))
+    if crew:
+        if d.get('busiestPeople'):
+            title = f"最热闹的一天，**{d['busiestPeople']:,} 人** 发来消息"
+        elif d.get('others'):
+            title = '你发消息时，还有多少人也在用 PRISM？'
+        else:
+            title = '有多少人比你晚认识 PRISM？'
+        els.append(panel('people', '同行', title, crew, 'turquoise'))
+    recap = [md(f"**{d['peakDay']}**　这天发得最多，共 **{d['peakCount']:,} 条**。")]
+    if d['burstCount'] >= 3:
+        interval = '这段时间' if d['burstEnd'] == '24:00' else '这半小时'
+        recap.append(md(f"**{d['burstStart']}–{d['burstEnd']}**\n{interval}，你发来了 **{d['burstCount']:,} 条**。"))
+    title = '你发消息最多的那天'
+    if d.get('maxima'):
+        mine = [total, days, weeks, d['peakCount']]
+        units = ['条', '天', '周', '条']
+        cols = [col(note('纪录'), md('消息总数\n使用天数\n连续周数\n单日最多', 'notation'))]
+        for header, values in [('你', mine), ('公司最高', d['maxima'])]:
+            txt = '\n'.join(f'{v:,} {u}' for v, u in zip(values, units))
+            cols.append(col(note(header, 'right'), md('\n'.join(emphasis(v) for v in txt.splitlines()) if header == '你' else txt, 'notation', 'right')))
+        if d.get('records') and all(r.get('percent') is not None for r in d['records']):
+            cols.append(col(note('超过用户', 'right'),
+                            md('\n'.join(f"{r['percent']:.1f}%" for r in d['records']), 'notation', 'right')))
+        if any(a < b for a, b in zip(d['maxima'], mine)):
+            raise ValueError('公司最高值不应小于个人值。')
+        recap.append(grid(*cols))
+        gap = d['maxima'][2] - weeks
+        title = (f'还差 **{gap} 周** 追平公司连续使用纪录' if gap else
+                 f'连续使用 **{weeks} 周**，你保持着公司纪录')
+        if d.get('companySize'):
+            recap.append(note(f"{d['companySize']:,} 人参与比较"))
+    if d.get('maxima') or total > 1:
+        els.append(panel('record', '纪录', title, recap, 'orange'))
+    text = d.get('webText') or {}
+    if 0 < text.get('coverage', 0) <= d.get('chat', 0):
+        els.extend(writing(text, d['chat']))
+    els.append(voices(images))
+    els.append(note(f"{d['start']} — {d['end']}{subtitle}", 'center', margin='2px 0px 0px 0px'))
+    obj = dict(schema='2.0', config=dict(update_multi=True, enable_forward=False,
+                                        summary=dict(content=TITLE + subtitle)),
+               body=dict(direction='vertical', padding='0px 12px 9px 12px', vertical_spacing='5px', elements=els))
+    budget(obj)
+    return obj
+
+
+def writing(w, chat):
+    result = []
+    partial = w['coverage'] < chat
+    topics = []
+    if w.get('topics'):
+        topics.append(md('**网页 Chat · 各话题的消息数**'))
+        topics.append(md('\n'.join(f"{t}　{emphasis(f'{v:,} 条')}" for t, v in w['topics'][:3])))
+    if w.get('terms'):
+        topics.append(note('关键词出现天数\n' + '　'.join(f'{k} · {v} 天' for k, v in w['terms'][:3])))
+    if w.get('topicChange'):
+        topics.append(md(w['topicChange']))
+    if topics:
+        heading = '你常让我帮忙做什么？'
+        if w.get('terms'):
+            word, times = w['terms'][0]
+            if len(word) <= 10:
+                heading = f'有 **{times} 天**，你提到 **{word}**'
+        result.append(panel('topics', '话题', '这些消息里，你常聊什么？' if partial else heading, topics))
+    words = []
+    heading = ('这些消息有多少字？' if partial else '你在网页 Chat 写了多少字？') if w.get('characters') else '这些消息里常说的话'
+    if w.get('phrase'):
+        term, hits = w['phrase']
+        count = {2: '两', 3: '三', 4: '四', 5: '五', 6: '六', 7: '七', 8: '八'}.get(len(term))
+        prompt = f'哪{count}个字' if count and re.fullmatch(r'[一-鿿]+', term) else '哪句话'
+        heading = f'{prompt}，出现在你的 **{hits:,} 条消息** 里？'
+        words.append(md(emphasis('「'+term+'」', 'red'), 'heading-2', 'center'))
+    if w.get('annualChar'):
+        char, hits = w['annualChar']
+        source = '这些消息' if partial else '网页 Chat'
+        words.append(md(f"{source}里，「**{char}**」出现了 **{hits:,} 次**。"))
+    if w.get('characters'):
+        words.append(kpis([('已分析的消息' if partial else '网页 Chat 输入', f"{w['characters']:,} 字", 'blue'),
+                           ('最长一条', f"{w['longest']:,} 字", 'blue')], 'heading-3')
+                     if w.get('longest') else md(f"共 **{w['characters']:,} 字**。"))
+    if w.get('starter'):
+        words.append(md(f"你有 **{w['starter'][1]:,} 条** 消息以「{w['starter'][0]}」开头。"))
+    if w.get('thanks'):
+        words.append(note(f"还有 {w['thanks']:,} 条消息，只有「谢谢」。"))
+    if words:
+        words.append(md('**换你来选，船长该戒掉哪句话？**'))
+        words.extend(reply('vow'+str(i), title, md(content)) for i, (title, content) in enumerate(VOWS))
+        result.append(panel('words', '口头禅', heading, words, 'orange'))
+    if w.get('letter') or w.get('oneLine'):
+        result.append(panel('letter', '来信', '船长留给你的一封信',
+                            [md(w.get('letter') or w['oneLine']), note('—— PRISM 船长', 'right')], 'red'))
+    if partial:
+        for section in result:
+            section['elements'].insert(0, note(f"网页 Chat 共 {chat:,} 条，仅 {w['coverage']:,} 条可分析。"))
+    return result
+
+
+def local_preview(card):
+    """The only navigation allowed is the adjacent full report."""
+    def local(value):
+        if isinstance(value, list):
+            return [local(item) for item in value]
+        if not isinstance(value, dict):
+            return value
+        if value.get('type') == 'open_url':
+            if urlsplit(value['default_url']).fragment:
+                raise ValueError("卡片互动不能跳转到网页章节。")
+            return dict(type='open_url', default_url='full.html')
+        return {k: local(v) for k, v in value.items()}
+    return local(card)
+
+
+def build(data, url, banner_path, out_dir, img_key=None, comic_keys=None):
+    """Return the native card. Offline previews open the adjacent full.html."""
+    card = make_card(data, url, img_key, comic_keys)
+    root = Path(out_dir)
+    image = Path(banner_path).read_bytes()
+    if image.startswith(b'\xff\xd8\xff'):
+        mime = 'jpeg'
+    elif image.startswith(b'\x89PNG\r\n\x1a\n'):
+        mime = 'png'
+    elif image.startswith(b'RIFF') and image[8:12] == b'WEBP':
+        mime = 'webp'
+    else:
+        raise ValueError("请提供 PNG、JPEG 或 WebP 横幅。")
+    uri = f'data:image/{mime};base64,' + base64.b64encode(image).decode('ascii')
+    images = {img_key or IMG_PLACEHOLDER: uri}
+    for name, key in (comic_keys or PLACEHOLDERS).items():
+        content = (HERE/'images'/(name+'.jpg')).read_bytes()
+        images[key] = 'data:image/jpeg;base64,' + base64.b64encode(content).decode('ascii')
+    text = dumps(card)
+    raw = dumps(local_preview(card)).replace('<', r'\u003c').replace('>', r'\u003e')
+    preview = (HERE/'preview.html').read_text(encoding='utf-8').replace(
+        '@sample@', '模拟数据' if data.get('demo') else '个人预览').replace(
+        '@images@', dumps(images)).replace('@card@', raw)
+    root.mkdir(parents=True, exist_ok=True)
+    (root/'card.json').write_text(text + '\n', encoding='utf-8')
+    (root/'card.html').write_text(preview, encoding='utf-8')
+    return card
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--data', type=Path, required=True)
+    parser.add_argument('--banner', type=Path, required=True)
+    parser.add_argument('--out', type=Path, required=True)
+    parser.add_argument('--url')
+    parser.add_argument('--img-key')
+    parser.add_argument('--comic-keys', type=Path)
+    args = parser.parse_args()
+    card = build(json.loads(args.data.read_text(encoding='utf-8-sig')), args.url,
+                 args.banner, args.out, args.img_key,
+                 json.loads(args.comic_keys.read_text(encoding='utf-8-sig')) if args.comic_keys else None)
+    print("检查通过，消息大小估算 %d 字节，标签 %d 个，图表 %d 张。" % budget(card))
+    if not args.url or not args.img_key or not args.comic_keys:
+        print('预览模板，包含未替换的图片键或链接。')

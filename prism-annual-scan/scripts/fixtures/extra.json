@@ -1,0 +1,123 @@
+{
+  "user": "demo",
+  "end": "2026-12-22",
+  "community": {
+    "size": 3568,
+    "maxima": [
+      4206,
+      268,
+      49,
+      191
+    ],
+    "busiestDay": {
+      "when": "2026-11-19",
+      "people": 1286,
+      "me": true
+    },
+    "busiestHour": {
+      "when": "2026-11-19 16:00",
+      "people": 486,
+      "me": true
+    },
+    "milestoneMinute": {
+      "when": "2026-11-19 16:08",
+      "people": 37,
+      "me": true
+    },
+    "sharedMinute": {
+      "when": "2026-11-19 16:10",
+      "people": 43,
+      "me": true
+    },
+    "earlier": 325,
+    "sameDay": 3,
+    "joinedAfter": 3752,
+    "historySize": 4080,
+    "earlyPercent": 91.9,
+    "ties": [
+      1,
+      1,
+      2,
+      1
+    ],
+    "lower": [
+      3197,
+      3254,
+      2891,
+      3308
+    ]
+  },
+  "webText": {
+    "coverage": 186,
+    "terms": [
+      [
+        "Excel",
+        19
+      ],
+      [
+        "周报",
+        13
+      ],
+      [
+        "SQL",
+        9
+      ]
+    ],
+    "together": [
+      "Excel",
+      "SQL",
+      12
+    ],
+    "months": [
+      "周报",
+      8
+    ],
+    "topics": [
+      [
+        "整理表格",
+        42
+      ],
+      [
+        "写周报",
+        21
+      ],
+      [
+        "排查代码问题",
+        18
+      ]
+    ],
+    "characters": 26408,
+    "longest": 1316,
+    "short": 29,
+    "long": 11,
+    "english": 17,
+    "starter": [
+      "帮我",
+      38
+    ],
+    "verbs": [
+      "整理",
+      "分析",
+      "翻译"
+    ],
+    "shorter": 12,
+    "detail": 9,
+    "format": [
+      "表格",
+      24
+    ],
+    "polite": 52,
+    "thanks": 8,
+    "phrase": [
+      "再短一点",
+      7
+    ],
+    "annualChar": [
+      "改",
+      63
+    ],
+    "topicChange": "年初常聊表格，下半年又聊起了 Python。",
+    "oneLine": "你反复琢磨的，是怎么把一件事少做几遍。",
+    "letter": "翻到年初那几页，我们还在给表格调格式。\n再往后翻，你开始问 Python，想让脚本把重复的步骤接过去。\n\n你说过好几次「再短一点」。\n那我也写短一点。\n\n希望省下来的时间，刚好够你去做一件喜欢的事。"
+  }
+}

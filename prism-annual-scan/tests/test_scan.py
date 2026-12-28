@@ -1,0 +1,234 @@
+"""PRISM 个人事件、群体比较及交叉校验回归。"""
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+TOOLS = Path(__file__).resolve().parents[1] / 'scripts'
+sys.path.insert(0, str(TOOLS))
+from scan import make_data
+from text_scan import proof
+
+
+def row(mid, ts='2026-01-05 12:00:00', client='web_chat', user='private', **kw):
+    return dict(user=user, ts=ts, id=str(mid), client=client, **kw)
+
+
+class Scan(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.work = Path(directory.name)
+
+    def save(self, obj, name='raw.json', jsonl=False):
+        path = self.work/name
+        text = '\n'.join(map(json.dumps,obj)) if jsonl else json.dumps(obj)
+        path.write_text(text, encoding='utf-8-sig')
+        return path
+
+    def data(self, rows, **kw):
+        return make_data(self.save(rows), 'private', **kw)
+
+    def test_demo_cli(self):
+        target = self.work/'out'/'demo.json'
+        subprocess.run([sys.executable, '-B', str(TOOLS/'scan.py'), '--demo',
+                        '--output', str(target)], cwd=self.work, check=True)
+        d = json.loads(target.read_text())
+        self.assertTrue(d['demo'])
+        self.assertEqual((d['total'],d['days'],d['run'],d['others']), (628,92,9,36))
+        self.assertEqual((d['web'],d['lark'],d['desktop']), (246,217,165))
+        self.assertEqual((d['first100'],d['last100'],d['gapDays']), (106,21,18))
+        self.assertEqual((d['met'],d['chat'],d['previousChat']), (457,186,128))
+        self.assertEqual(d['moment'],'2026.11.19 16:08')
+        self.assertEqual((d['restDays'],d['restMessages']), (29,176))
+        self.assertEqual((d['weeks'],d['weekStart'],d['weekEnd']), (14,'2026.09.07','2026.12.13'))
+        self.assertEqual((d['records'][2]['value'],d['records'][2]['gap']), (14,35))
+        self.assertEqual(d['restPeak'], dict(date='2026.11.21', kind='普通周末', count=11,
+                                             first='09:22', last='18:59', minutes=577))
+        self.assertEqual(d['holidayPeak'], dict(date='2026.04.05', kind='清明节', count=8,
+                                                first='09:22', last='19:06', minutes=584))
+        self.assertEqual(d['webText']['annualChar'][0], '改')
+        self.assertEqual(d['records'][0]['gap'], 3578)
+        for label in ['monthCounts','hourCounts','bandCounts']:
+            self.assertEqual(sum(d[label]), d['total'])
+        self.assertEqual(sum(d['weekdays']), d['days'])
+        with self.assertRaises(ValueError):
+            make_data(demo=True,user='private')
+
+    def test_metadata_only(self):
+        sample = row('ghost', text='contact-data')
+        rows = [sample, sample, row(2,'2026-01-06 00:00:00', 'desktop'),
+                row(3,user='other'),row(4,client='desktop',user=None),
+                row(5,client='lark_group',total_turns=0),
+                row(6,role='assistant'),row(7,is_auto=True),
+                row(8,is_regeneration=True),row(9,text='/new'),
+                row(10,'2026-12-23 00:00:00'),row(11,'2025-01-05 13:00:00')]
+        d = make_data(self.save(rows,'f.jsonl',True),'private')
+        self.assertEqual((d['total'],d['days'],d['milestone']), (2,2,1))
+        self.assertEqual(d['avgLast'],'06:00')
+        self.assertEqual(d['webText'],{})
+        for key in ['first','firstPort','previousChat','met','others','grandTotal','restPeak','holidayPeak',
+                    'records','maxima','busiestDay','joinedAfter','companySize']:
+            self.assertIsNone(d[key],key)
+        for text in ['private','contact-data','ghost','webProof']:
+            self.assertNotIn(text,json.dumps(d))
+        h = self.data(rows, full_history=True, end='2026-01-05')
+        self.assertNotIn('anniversary',h)
+        self.assertEqual(h['previousChat'],1)
+        self.assertEqual(h['total'],1)
+        with self.assertRaises(ValueError):
+            self.data([row(1),row(1,client='desktop')])
+        with self.assertRaises(ValueError):
+            self.data([row(1,'2026-12-23 00:00:00')])
+
+    def test_fixture_paths(self):
+        events = TOOLS/'fixtures/events.json'
+        d = make_data(events,'demo')
+        self.assertTrue(d['demo'])
+        self.assertEqual(d['webText'],{})
+        self.assertIsNone(d['records'])
+        self.assertIsNone(d['previousChat'])
+        h = make_data(events,'demo',full_history=True)
+        self.assertTrue(h['demo'])
+        self.assertEqual((h['previousChat'], h['chat']), (128, 186))
+        self.assertIsNone(h['grandTotal'])
+
+    def test_partial_topic_scope(self):
+        rows = [row(i) for i in range(8)]
+        text = dict(coverage=7, topics=[['写周报',4],['翻译',3]],
+                    oneLine='今年常写周报。', topicChange='下半年开始翻译。',
+                    letter='下半年开始翻译。')
+        src = self.save(dict(user='private',end='2026-12-22',webText=text,
+                             webProof=[proof(r) for r in rows[:7]]),'extra.json')
+        partial = self.data(rows,extra=src,full_history=True)['webText']
+        self.assertNotIn('topicChange', partial)
+        self.assertNotRegex(partial['letter']+partial['oneLine'], '半年|这一年|今年')
+        self.assertEqual(partial['topics'],text['topics'])
+        self.assertEqual(self.data(rows[:-1],extra=src)['webText'],text)
+
+    def test_comparisons(self):
+        allrows = [row('x'+str(i),user=name) for name,count in [
+            ('private',10), ('b',10), ('c',8), ('d',2), ('e',1)] for i in range(count)]
+        allrows += [row('prior','2025-12-31 12:00:00',user='b'),
+                    row('onlyprior','2025-12-31 12:00:00',user='z')]
+        d = self.data(allrows,company=True,full_history=True)
+        self.assertEqual(d['records'][0],dict(value=10,max=10,participants=5,tiedFirst=2,gap=0,percent=60.0))
+        self.assertEqual(d['records'][1]['percent'],0)
+        self.assertEqual(d['records'][2]['tiedFirst'],5)
+        self.assertEqual(d['maxima'],[10,1,1,10])
+        self.assertEqual(d['others'],4)
+        self.assertEqual((d['grandTotal'],d['earlier'],d['sameDay'],d['joinedAfter']), (6,2,4,0))
+        self.assertEqual((d['busiestPeople'],d['busiestHourPeople']),(5,5))
+        d = self.data(allrows,company=True)
+        self.assertIsNone(d['grandTotal'])
+        hidden = self.data(allrows,company=True,threshold=6)
+        for key in ('records','others','maxima','busiestDay','companySize'):
+            self.assertIsNone(hidden[key])
+
+    def test_week_boundaries_and_company(self):
+        # 1 月 1、2 日同周，第 3 周空白，后面又连续两周，取最早一段。
+        dates = {'private': [1,2,9,19,30], 'b': [2,6,15], 'c': [5,11,18,19],
+                 'd': [12,13,14,15], 'e': [15,19]}
+        rows = [row(d, f'2026-01-{d:02} 10:00:00', user=u) for u, days in dates.items() for d in days]
+        result = self.data(rows, company=True)
+        self.assertEqual((result['weeks'],result['weekStart'],result['weekEnd']),
+                         (2,'2026.01.01','2026.01.11'))
+        self.assertEqual(result['records'][2], dict(value=2,max=3,participants=5,tiedFirst=2,
+                                                   gap=1,percent=20.0))
+        self.assertEqual(result['maxima'][2],3)
+        clipped = self.data([row(1,'2026-01-09 12:00:00'), row(2,'2026-01-12 09:00:00')],
+                            end='2026-01-13')
+        self.assertEqual((clipped['weeks'],clipped['weekStart'],clipped['weekEnd'],clipped['run']),
+                         (2,'2026.01.05','2026.01.13',1))
+
+    def test_rest_and_holiday_peaks(self):
+        holiday = [row(1,'2026-01-01 08:30:59'), row(2,'2026-01-01 08:31:00','desktop'),
+                   row(3,'2026-01-03 09:00:00'), row(4,'2026-01-03 20:10:00')]
+        makeup = [row(i,'2026-01-04 20:00:00') for i in range(5,10)]
+        regular = [row(10,'2026-01-10 23:59:59','lark_private'),row(11,'2026-01-10 00:00:00'),
+                   row(12,'2026-01-10 11:45:23','desktop')]
+        d = self.data(regular + makeup + holiday)
+        self.assertEqual(d['restPeak'],dict(date='2026.01.10', kind='普通周末', count=3,
+                                            first='00:00', last='23:59', minutes=1439))
+        self.assertEqual(d['holidayPeak'],dict(date='2026.01.01', kind='元旦', count=2,
+                                               first='08:30', last='08:31', minutes=1))
+        equal = self.data(regular[:2] + holiday)
+        self.assertEqual(equal['restPeak'], equal['holidayPeak'])
+        one = self.data(regular[:1] + makeup)
+        self.assertEqual(one['restPeak']['minutes'], 0)
+        self.assertEqual(one['restPeak']['first'], one['restPeak']['last'])
+        self.assertIsNone(one['holidayPeak'])
+        self.assertIsNone(self.data(makeup)['restPeak'])
+        same_minute = self.data([row(1,'2026-01-03 19:00:05'), row(2,'2026-01-03 19:00:47')])
+        self.assertEqual(same_minute['holidayPeak']['minutes'],0)
+
+    def test_timings(self):
+        rows = [row(1,'2026-01-01 00:00:00'),row(2,'2026-01-01 00:29:59'),
+                row(3,'2026-01-01 00:30:00'),row(4,'2026-01-04 23:58:00'),
+                row(5,'2026-01-04 23:59:59'),row(6,'2026-01-05 00:01:00')]
+        d = self.data(rows)
+        self.assertEqual((d['burstCount'],d['burstStart'],d['burstEnd']),(2,'2026.01.01 00:00','00:30'))
+        self.assertEqual(d['restDays'],1)  # 1 月 4 日补班
+        self.assertEqual((d['gapDays'],d['run']),(2,2))
+        self.assertEqual(d['holidayNames'],['元旦'])
+        self.assertEqual(d['weekendDays'],0)
+        midnight = self.data(rows[3:])
+        self.assertEqual((midnight['burstCount'],midnight['burstEnd']),(2,'24:00'))
+
+    def test_text_alignment(self):
+        r = row('m001')
+        text = dict(user='private',end='2026-12-22',webProof=[proof(r)],
+                    webText=dict(coverage=1,characters=45,raw='never show',
+                                 terms=[['Excel',1],['<b>',2]]))
+        def extra():
+            return self.save(text,'extra.json')
+        d = self.data([r],extra=extra())
+        self.assertEqual(d['webText'],dict(coverage=1,characters=45,terms=[['Excel',1]]))
+        self.assertNotIn(proof(r),json.dumps(d))
+        with self.assertRaises(ValueError):
+            self.data([row('m002')],extra=extra())
+        with self.assertRaises(ValueError):
+            self.data([r],extra=extra(),end='2026-12-21')
+        text['user']='other'
+        with self.assertRaises(ValueError):
+            self.data([r],extra=extra())
+
+    def test_require_provenance_and_bounded_counts(self):
+        rows = [row(i) for i in range(3)]
+        extra = dict(user='private', end='2026-12-22', webProof=list(map(proof,rows)),
+                     webText=dict(coverage=3))
+        for key in ('end','webProof','webText'):
+            with self.assertRaises(ValueError):
+                self.data(rows, extra=self.save({k:v for k,v in extra.items() if k!=key},'extra.json'))
+        for field, value in [('phrase',['继续',888]), ('topics',[['翻译',2],['写周报',2]]),
+                             ('terms',[['词',4]]), ('thanks',4), ('long',4)]:
+            with self.assertRaises(ValueError):
+                self.data(rows, extra=self.save(dict(extra, webText={'coverage':3,field:value}),'extra.json'))
+
+    def test_explicit_web_regeneration_policy(self):
+        rows=[row('a'), row('b',is_regeneration=True), row('b',is_regeneration=1),
+              row('c',client='web_coworks',is_regeneration=True),
+              row('d',client='desktop',is_regeneration=True),
+              row('e',is_auto=True,is_regeneration=True),row('f',is_retry=True),
+              row('g',user='other'),row('h',user='other',is_regeneration=True)]
+        self.assertEqual(self.data(rows)['total'],1)
+        result=self.data(rows,include_web_regenerations=True,company=True,threshold=2)
+        self.assertEqual((result['total'],result['web'],result['chat']), (3,3,1))
+        self.assertEqual(result['records'][0]['max'],3)
+        self.assertEqual(result['records'][0]['percent'],50.)
+        with self.assertRaises(ValueError):
+            self.data(rows+[row('b')],include_web_regenerations=True)
+
+    def test_small_milestones(self):
+        for n,goal in [(1,1),(9,1),(12,10),(52,50),(199,100),(498,100),(500,500)]:
+            d = self.data([row(i) for i in range(n)])
+            self.assertEqual(d['milestone'],goal)
+            self.assertEqual(d['first100'],int(n>=200))
+        d = self.data([row(i) for i in range(9)]+[row(9,client='desktop')])
+        self.assertIsNone(d['momentPort'])
+
+
+if __name__ == '__main__':
+    unittest.main()

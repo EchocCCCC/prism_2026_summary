@@ -1,0 +1,4 @@
+interface:
+  display_name: "PRISM 年度报告扫数"
+  short_description: "汇总 PRISM 三端使用记录，核验口头禅、年度话题与船长回信"
+  default_prompt: "用 $prism-annual-scan 从已导出的 PRISM 消息生成年度报告数据。"

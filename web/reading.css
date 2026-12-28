@@ -1,0 +1,118 @@
+/* A single visual emphasis per scene. The rest of the numbers live in the log. */
+.contents .open-ledger{display:flex;width:100%;justify-content:start;color:#15508a;font-weight:620;gap:.88em;font-size:16px;padding:.64em .72em;background:#e3f0fa;border-radius:6px;margin-bottom:.35em}
+.open-ledger svg:first-child{color:#0d5592;width:1.5em;height:1.5em}
+.open-ledger svg:last-child{margin-left:auto}
+.open-ledger:hover,.open-ledger:focus-visible{background:#d4e7f5}
+#stage .story .written{display:table;position:relative;isolation:isolate;padding:0 .2em .64em 0;margin:0 0 .94em}
+#stage .written .figure{position:relative;margin:0;line-height:1;display:flex;align-items:baseline;gap:.57em}
+#stage .written .figure strong{font:italic 800 min(8.6em,13vw,20dvh)/.99 var(--digits);letter-spacing:-.064em;color:#b83118;white-space:nowrap;padding:0 .06em 0 0;text-shadow:none;filter:drop-shadow(0 .014em 0 #fff4dd);background-image:repeating-linear-gradient(125deg,#fff1 0 1px,transparent 1px 2.5px),linear-gradient(currentColor,currentColor);background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+#stage .written .figure em{white-space:nowrap;font:800 2.37em/1.1 var(--serif);color:var(--ink);letter-spacing:.045em}
+#stage .written>svg{position:absolute;bottom:-1%;left:-3%;width:111%;height:1.13em;overflow:visible;color:#155494;transform:rotate(-4deg);z-index:-1}
+#stage .written.wide .figure strong{font-size:min(5em,7vw,13dvh)}
+#stage .written.wide .figure em{font-size:1.85em}
+#stage .story>.caption{font-size:1.03em;font-weight:520;line-height:1.56;letter-spacing:.015em}
+#stage .memory{margin:1.67em 0 0;line-height:1.65;font-size:1.04em}
+#stage .memory span{display:block;color:#144d85;font-size:.95em;font-weight:650}
+#stage .memory div{font:600 1.11em/1.7 var(--serif)}
+#stage .story .moment{color:var(--accent);font-size:1.03em;letter-spacing:.015em;font-weight:580}
+#stage .story .moment+p{margin-top:.68em}
+#stage .story .sync{margin-top:1.68em;font-weight:500;font-size:1.06em}
+[data-page=people] #stage .written .figure em{font-size:1.85em}
+[data-page=people] #stage .written{margin:.24em 0 .88em}
+[data-page=people] #stage .prose h1{font-size:min(2.1em,2.9vw)}
+[data-page=people] #stage .written+p{font-size:1.16em}
+[data-page=rest] #stage .actions{margin-top:1.2em}
+[data-page=rest] #stage .actions button{font-size:1.02em;color:#0e4886;gap:.48em;border-style:none none dashed}
+[data-page=rest] #stage .prose{margin-bottom:0}
+[data-page=rest] #stage .story{margin-top:.64em}
+[data-page=rest] #stage .story p{font-size:1em}
+[data-page=rest] #stage .written .figure strong{font-size:min(9.2em,14vw,21dvh)}
+[data-page=record] #stage .story>.written{padding-bottom:.03em}
+[data-page=record] #stage .story>.written>svg{display:none}
+#stage .course{width:92%;max-width:31em;margin:2.4em 0 1.36em}
+.course .lanes{position:relative;height:.45em;border-radius:5px;background:repeating-linear-gradient(to right,#2961976e 0px 5px,transparent 5px 9px);background-size:100% 2px;background-repeat:no-repeat;background-position:center}
+.lanes i{position:absolute;left:0;top:0;height:100%;width:var(--sail);background:var(--accent);border-radius:5px}
+.lanes span{position:absolute;color:var(--accent);left:var(--sail);bottom:100%;margin-bottom:3px;translate:-50% 0}
+.lanes span svg{height:1.8em;width:1.8em}
+.course .ends{display:flex;justify-content:space-between;align-items:baseline;font-size:.99em;gap:1em;margin-top:.52em;color:var(--muted)}
+.ends b{color:var(--ink)}
+#stage .course+p{font-size:1.05em}
+#stage .penline{font:550 1.38em/1.78 var(--serif);margin-top:1.25em;word-break:keep-all}
+#stage .penline b{font-size:1.3em;font-weight:750;color:var(--accent)}
+#stage .opening{margin-top:1.08em;font-size:1.02em}
+[data-page=habit] #stage .story .chart,[data-page=compass] #stage .story .chart{margin-top:2em}
+[data-page=compass] #stage .story .sticks{height:9em}
+[data-page=topics] #stage .story .scope{margin-top:1.78em}
+[data-page=topics] #stage .story .bars div{padding:.51em 0;font-size:1em}
+[data-page=first] #stage .times{margin-top:1.32em}
+[data-page=voice] .story:empty{display:none}
+@media(max-aspect-ratio:11/10){
+ #stage .written .figure strong,[data-page=rest] #stage .written .figure strong{font-size:min(7.7em,26vw,14.5dvh)}
+ #stage .written.wide .figure strong{font-size:min(4.55em,16vw,11dvh)}
+ #stage .written .figure em{font-size:2em}
+ #stage .story>.caption{font-size:clamp(13px,3.56vw,21px);letter-spacing:.012em}
+ #stage .story .written{margin-bottom:.76em;padding-bottom:.42em}
+ #stage .written>svg{height:.84em}
+ [data-page=rest] #stage .prose{margin:0}
+ [data-page=rest] #stage .actions{margin-top:.96em}
+ #stage .memory{margin-top:1.2em;font-size:1em}
+ #stage .memory div{font-size:1.07em}
+ [data-page=people] #stage .prose h1{font-size:1.6em}
+ #stage .story .sync{margin-top:1.45em}
+ #stage .course{margin:2.3em 0 1.2em;width:96%}
+ #stage .penline{font-size:1.29em}
+ [data-page=compass] #stage .story .sticks{height:6.85em}
+ [data-page=habit] #stage .story .chart,[data-page=compass] #stage .story .chart{margin-top:1.45em}
+}
+@media(max-height:680px){
+ #stage .story>.written{margin-bottom:.52em}
+ #stage .story .sync,#stage .memory{margin-top:.84em}
+ [data-page=rest] #stage .actions{margin-top:.66em}
+ [data-page=rest] #stage .story{margin-top:.12em}
+ #stage .course{margin-top:1.9em;margin-bottom:.84em}
+}
+@media(max-height:545px) and (min-aspect-ratio:11/10){
+ #stage .story .written .figure strong{font-size:18dvh}
+ #stage .story .written.wide .figure strong{font-size:12.2dvh}
+ [data-page=rest] #stage .prose{margin-bottom:0}
+ #stage .story>.caption{font-size:1em}
+ [data-page=compass] #stage .story .sticks{height:6em}
+ [data-page=people] #stage .prose h1{font-size:1.62em}
+ #stage .story .written .figure em{font-size:1.78em}
+}
+/* Only one data label moves along the monthly route. */
+#stage .chart .cap{font-size:1.04em;font-weight:600;color:var(--ink);align-items:baseline}
+#stage .chart output{color:var(--red);font-weight:650}
+#stage .chart .route{height:min(10.6em,18dvh)}
+#stage .route>div:not(.top):after{height:6px;width:6px;background:var(--accent);box-shadow:none}
+#stage .route>div.top:after{width:9px;height:9px;background:var(--red)}
+#stage .route>div.top small{font-weight:800;color:var(--red)}
+#stage .route>div .ship{position:absolute;top:auto;bottom:calc(var(--h) + min(7px,.42em));left:50%;width:1.9em;height:1.9em;translate:-50% 0;color:var(--red)}
+#stage .route>div:not(.top) .ship{visibility:hidden}
+#stage .month-input{position:absolute;inset:0 0 auto;width:100%;height:calc(100% + 1.7em);cursor:ew-resize;margin:0;opacity:0;touch-action:none}
+#stage .route:focus-within{outline:1px dashed var(--accent);outline-offset:5px}
+#stage .route small{font-variant-numeric:tabular-nums}
+#stage .chart .top i{background:var(--accent)}
+#stage .chart .top b{color:var(--accent);font-weight:700}
+#stage .chart .sticks:not(.route) div:not(.top) b{font-size:.84em;font-weight:450}
+[data-page=habit] #stage .chart{margin-top:1.9em}
+[data-page=habit] #stage .prose{margin-bottom:0}
+[data-page=writing] #stage .penline{word-break:normal;font-size:1.32em}
+@media(max-aspect-ratio:11/10){
+ #stage .chart .route{height:min(8.5em,15dvh)}
+ [data-page=habit] #stage .chart{margin-top:1.7em}
+ #stage .chart .cap{font-size:1em}
+ [data-page=writing] #stage .penline{font-size:1.18em}
+}
+@media(max-height:500px){
+ #stage .chart .route{height:7em}
+ [data-page=habit] #stage .chart{margin-top:1.14em}
+}
+@media (max-aspect-ratio:11/10){
+ [data-page=habit] #stage .copy .prose{margin-bottom:0}
+ [data-page=compass] #stage .chart{margin-top:.85em}
+}
+@media(max-aspect-ratio:11/10) and (max-height:680px){
+ [data-page=habit] #stage .chart{margin-top:.85em}
+ #stage .route>div .ship{width:1.43em;height:1.43em}
+}
