@@ -160,7 +160,6 @@ dialog:not(.strip):not(.save),dialog:not(.strip):not(.save) .heading{background:
 [data-page=topics] #stage .stamp .figure strong{letter-spacing:-.045em;line-height:1.22}
 [data-page=topics] .story p{font-size:1em}
 [data-page=topics] .keyline{gap:.5em .89em;font-size:.87em}
-[data-page=topics] .story .bars div{font-size:.92em}
 [data-page=letter] .prose{rotate:-1.1deg}
 [data-page=letter] #stage .chapter{display:none}
 [data-page=letter] .letter{margin-top:.78em;font:500 1.28em/1.87 var(--hand)}

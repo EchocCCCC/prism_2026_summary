@@ -75,6 +75,27 @@ class WebTextTests(unittest.TestCase):
         self.assertEqual(extract(rows[::-1],'u'),text)
         self.assertNotIn('phrase',extract(rows[-2:],'u'))
 
+    def test_top_ten_after_review_and_stable_ties(self):
+        # 11 个话题都跨两天，第 11 个话题多一条，按条数排在最前。
+        labels = ['写周报','整理表格','排查代码问题','做演示文稿','写邮件','整理会议纪要',
+                  '数据分析','写脚本','润色文案','编写公式','翻译']
+        rows = messages(*(labels*2+['翻译']))
+        queue = {}
+        data = extract(rows,'u',review_out=queue)
+        expected = [['翻译',3]] + [[name,2] for name in sorted(labels[:-1])]
+        self.assertEqual(data['topics'],expected[:10])
+        self.assertEqual(extract(rows[::-1],'u')['topics'],expected[:10])
+        self.assertEqual(len(data['terms']),3)
+        self.assertEqual(len(queue['groups']),11)
+        key = next(k for k,v in queue['groups'].items() if v['default']=='翻译')
+        reviewed = extract(rows,'u',review={'topics':{key:None}})
+        self.assertEqual(reviewed['topics'],expected[1:])
+
+    def test_sparse_topics_are_not_filled(self):
+        rows = messages(*(['写周报','写邮件','翻译','整理表格']*2 + ['编写公式']))
+        rows[-2]['ts'] = rows[3]['ts']
+        self.assertEqual(extract(rows,'u')['topics'],[['写周报',2],['写邮件',2],['翻译',2]])
+
     def test_skip_pastes_and_quoted_text(self):
         rows = messages(*(['专案XY77\n> 帮我写周报，再短一点','“谢谢”','「帮我写周报，再短一点」',
                            '```\n帮我写周报，再短一点\n```','帮我写周报，再短一点'+'粘'*500,

@@ -95,8 +95,8 @@ function ledgerContent(activeId) {
   if (records.length) block('record','公司纪录',rankings());
   const scope=W.coverage && W.coverage<P.chat ? '<small>已分析网页 Chat '+n(W.coverage)+' / '+n(P.chat)+' 条消息</small>' : '';
   const terms=items=>items?.length?items:[];
-  const topics=(terms(W.terms).length?subhead('常用词')+lines(W.terms.map(([k,v])=>[k,days(v)])):'')+
-    (terms(W.topics).length?subhead('年度话题')+lines(W.topics.map(([k,v])=>[k,count(v)])):'')+
+  const topics=(terms(W.topics).length?subhead('年度话题')+lines(W.topics.map(([k,v])=>[k,count(v)])):'')+
+    (terms(W.terms).length?subhead('关键词')+lines(W.terms.map(([k,v])=>[k,days(v)])):'')+
     lines([W.topicChange && ['话题变化',W.topicChange],W.together && ['同一条消息提及',join(W.together[0]+' 和 '+W.together[1],count(W.together[2]))],
       ['跨月关键词',pair(W.months,'个月')]]);
   if (topics) block('topics','话题与关键词 · 网页 Chat',scope+topics);

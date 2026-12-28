@@ -102,6 +102,20 @@ class Batch(unittest.TestCase):
         self.assertEqual(profiles['u02']['webText'], {})
         self.assertEqual(profiles['u03']['webText']['coverage'], 4)
 
+    def test_ten_topics_survive_partial_text_coverage(self):
+        topics = ['写周报','整理表格','翻译','写邮件','整理会议纪要','数据分析',
+                  '写脚本','润色文案','编写公式','做演示文稿']
+        for i, label in enumerate(topics*2):
+            r = event('u05',f'topic-{i}',f'2026-02-{i+1:02} 10:00:00')
+            self.rows.append(r)
+            self.texts.append(dict(r, role='user', text=label))
+        self.save(self.events,self.rows)
+        self.save(self.web,self.texts)
+        profile = self.compare(web=True)['u05']
+        self.assertEqual((profile['chat'],profile['webText']['coverage']),(21,20))
+        self.assertEqual(profile['webText']['topics'],[[name,2] for name in sorted(topics)])
+        self.assertEqual(len(profile['webText']['terms']),3)
+
     def test_web_regenerations_and_manifest(self):
         self.rows.append(event('u05','regen','2026-01-19 10:00:30',is_regeneration=True))
         self.save(self.events,self.rows)

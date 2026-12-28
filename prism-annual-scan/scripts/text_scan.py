@@ -14,6 +14,8 @@ from message_flags import excluded, flag
 from scan_io import parse_json, read_json, reject_aliases, write_json
 
 DEFAULT_END = '2026-12-22'
+TOPIC_LIMIT = 10
+TERM_LIMIT = 3
 
 # 只有已确认可公开展示的短语、线索和标签进入汇总及复核表。
 PHRASES = ('再短一点','再短点','再长一点','再来一版','说人话','直接给结论','举个例子','换个说法',
@@ -324,7 +326,7 @@ def make_extra(rows,user,end=DEFAULT_END,*,lexicon=None,review=None,review_out=N
             result[field] = top[0]
     terms = ranked('terms',2,True)
     if terms:
-        result['terms'] = terms[:3]
+        result['terms'] = terms[:TERM_LIMIT]
         spans = sorted(((-len({d[:7] for d in days['terms',t]}),t) for t,_ in terms))
         if spans[0][0]<=-2:
             result['months'] = [spans[0][1],-spans[0][0]]
@@ -336,7 +338,7 @@ def make_extra(rows,user,end=DEFAULT_END,*,lexicon=None,review=None,review_out=N
         result['verbs'] = [w for w,_ in verbs[:3]]
     topics = ranked('topics',2)
     if topics:
-        result['topics'] = topics[:3]
+        result['topics'] = topics[:TOPIC_LIMIT]
     def leader(i):
         top = periods[i].most_common(2)
         if top and (len(top)==1 or top[0][1]>top[1][1]) and len(dated[i][top[0][0]])>=2:

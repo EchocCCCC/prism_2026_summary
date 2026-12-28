@@ -30,6 +30,8 @@ async function run(browser){
    assert(Buffer.from(actual,'base64').equals(original),'wrong art for '+key);
  };
  await p.goto(uri());
+ const demoText=JSON.parse(fs.readFileSync(path.join(base,'profile.json'),'utf8')).webText;
+ assert.equal(demoText.topics.length,10);
  const idx=await p.evaluate(()=>pages.map(e=>e.id));
  assert.equal(idx.length,15);
  assert.deepEqual(idx.slice(10,13),['topics','words','voice']);
@@ -48,6 +50,11 @@ async function run(browser){
       if(btn&&btn.getBoundingClientRect().bottom>innerHeight*.78)problem.push('start');
       if(copy&&parseFloat(getComputedStyle(copy).fontSize)<12)problem.push('tiny');
       if(/undefined|NaN|null/.test(document.body.innerText))problem.push('missing');
+      if(document.body.dataset.page==='topics'){
+        const list=document.querySelector('.topic-list');
+        if(list.scrollWidth>list.clientWidth+1||[...list.children].some(li=>li.scrollWidth>li.clientWidth+1))problem.push('wide topics');
+        if([...list.querySelectorAll('li span')].some(el=>el.offsetHeight>parseFloat(getComputedStyle(el).lineHeight)*1.6))problem.push('wrapped topic');
+      }
       if(document.body.dataset.page==='medal'){
         const totals=document.querySelector('.log-totals');
         if(totals.scrollWidth>totals.clientWidth+1||[...totals.querySelectorAll('strong')].some(x=>x.getClientRects().length>1))problem.push('wrapped total');
@@ -150,7 +157,12 @@ async function run(browser){
     assert(boats.every(Boolean),'boats must sit at personal value / company high');
     for(const text of ['还差','35','49','4,206','3,578','268','176','191','155','92.7%','3,568'])assert(article.includes(text));
   }
-  if(id==='topics')assert(article.includes('年度话题')&&article.includes('整理表格')&&article.includes('19 天提起'));
+  if(id==='topics'){
+   assert(article.includes('年度话题')&&article.includes('19 天提起')&&article.includes('SQL'));
+   assert.equal((article.match(/周报/g)||[]).length,1);
+   const entries=await p.locator('.topic-list li').evaluateAll(rows=>rows.map(li=>[li.querySelector('span').textContent,parseInt(li.querySelector('b').textContent)]));
+   assert.deepEqual(entries,demoText.topics);
+  }
   if(id==='words')assert(article.includes('书写习惯')&&article.includes('帮我'));
   if(id==='words')assert(article.includes('26,408')&&article.includes('63 次')&&article.includes('1,316')&&article.includes('8 次'));
   if(id==='ports')assert(article.includes('网页端同期')&&article.includes('128 条')&&article.includes('246 条')&&!article.includes('Chat')&&article.includes('106 天')&&article.includes('21 天'));
@@ -197,7 +209,10 @@ async function run(browser){
     if(id==='compass')assert(text.includes('09:00')&&text.includes('246'));
     if(id==='clock')assert(text.includes('06:41')&&text.includes('08:54'));
     if(id==='habit')assert(text.includes('2026.11.22')&&text.includes('178'));
-    if(id==='topics')assert(text.includes('SQL')&&text.includes('周报'));
+    if(id==='topics'){
+      for(const [name] of [...demoText.topics,...demoText.terms])assert(text.includes(name));
+      assert(text.includes('13 天'));
+    }
     await closed();await check(id)
   }
   if(id!=='medal')await p.click('.forward')
@@ -220,6 +235,14 @@ async function run(browser){
      await part(id).evaluate(e=>e.scrollIntoView({block:'center'}));
      await part(id).screenshot({path:path.join(qa,key+'.jpg'),type:'jpeg',quality:96});
    };
+   await toggle('topics');
+   const shown=await part('topics').innerText();
+   assert(shown.includes('Excel · 19 天')&&shown.includes('SQL · 9 天')&&!shown.includes('周报 · 13 天'));
+   const columns=await part('topics').locator('.grid .stack .md').allInnerTexts();
+   assert.deepEqual(columns.flatMap(v=>v.split('\n')),demoText.topics.map(([t,c])=>t+' '+c+' 条'));
+   assert(await part('topics').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+   await snap('topics','card-topics-'+w);
+   await toggle('topics');
    await toggle('letter');
    assert((await part('letter').innerText()).includes('再短一点'));
    if(w===390)await snap('letter','card-letter');
@@ -282,6 +305,12 @@ async function run(browser){
    await see('peak');assert.equal(await p.locator('.envelopes .burst').count(),2);
    assert((await p.innerText('.share-label')).includes('全部'));
    if(key==='ten')await capture('ten-peak');
+   await see('topics');
+   assert.equal(await p.locator('.topic-list li').count(),0);
+   assert.equal(await p.innerText('.single-topic'),'整理表格');
+   assert((await p.innerText('#stage h1')).includes('3 条消息'));
+   assert.equal(((await p.innerText('#stage')).match(/整理表格/g)||[]).length,1);
+   if(key==='ten')await capture('ten-topics');
    await see('words');
    const words=await p.innerText('#stage');
    assert(words.includes('常用开场')&&words.includes('帮我')&&words.includes('书写习惯')&&!words.includes('口头禅'));
@@ -352,6 +381,31 @@ async function run(browser){
  await see('topics');assert((await p.innerText('#stage')).includes('先聊代码'));
  await see('letter');assert((await p.innerText('#stage')).includes('再短一点'));
  const sample=JSON.parse(fs.readFileSync(path.join(base,'profile.json'),'utf8'));
+ // An overlap affects the reading view, never the full measurements.
+ await patch({webText:{coverage:186,topics:[['写周报',11],['翻译',11]],terms:[['周报',5],['Excel',3],['EXCEL',2]],
+    phrase:['再改改',5],starter:['再改改',3],annualChar:['改',12],characters:321}});
+ await see('topics');
+ assert.equal(await p.locator('.topic-list .lead').count(),2);
+ assert.equal(await p.innerText('.stamp strong'),'Excel');
+ assert.equal(await p.locator('.also-mentioned').count(),0);
+ await see('words');
+ assert.equal(await p.locator('.pen-notes').count(),0);
+ assert.equal(await p.innerText('.stamp strong'),'再改改');
+ await click('list');await click('ledger');
+ const appendix=await p.innerText('dialog.ledger details[open]');
+ assert(appendix.includes('常用字')&&appendix.includes('12 次')&&appendix.includes('常用开场'));
+ await closed();
+ await patch({webText:{coverage:186,topics:[['写周报',12]],terms:[['周报',4]]}});
+ await see('topics');assert.equal(await p.innerText('.stamp strong'),'写周报');
+ assert.equal(await p.locator('.topic-list').count(),0);
+ // Long custom labels and large numbers need to fit without dropping a topic.
+ await patch({chat:20000,webText:{coverage:18000,
+   topics:Array.from({length:10},(_,i)=>['梳理季度经营情况报'+String.fromCharCode(65+i),1200-i]),
+   terms:[['Python',12],['数据处理',10],['跨行业研究',9]]}});
+ await see('topics');
+ assert.equal(await p.locator('.topic-list li').count(),10);
+ assert(await p.locator('main').evaluate(el=>el.scrollHeight<=el.clientHeight+3));
+ assert((await p.innerText('#stage')).includes('18000 / 20000'));
  await patch({peakCount:48,burstCount:47,total:11230,days:182,weeks:31});
  await see('medal');assert(await p.locator('.log-totals').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
  await see('peak');assert.equal(await p.locator('.envelopes svg').count(),48);

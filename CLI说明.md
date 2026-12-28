@@ -36,6 +36,16 @@ python3 -B make.py --events events.jsonl --user u01 --out work/u01
 - 用 `--end 2026-12-22` 调整截止日，`--calendar company.json` 采用公司日历，`--threshold 5` 调整公司时段和比较人群的最低展示人数。
 - 有同一用户的 [网页 Chat 正文](prism-annual-scan/references/text.md)时，加 `--web web.jsonl`。若已有正文脚本生成的汇总，改用 `--extra extra.json`。文件由本地脚本处理，不会自动调用外部模型。
 
+## 话题数量与旧版数据
+
+年度话题由最多 3 个扩至 10 个，仍要求每个话题至少 2 条消息且跨 2 天。每条消息最多归入一个话题。最常出现的 3 个关键词按天数统计，另选 1 句口头禅和 1 个常用字。旧版的 `--profile` 和 `--extra` 只能显示原先保存的话题。若要取得更多话题，用新版脚本和原先的网页 Chat 正文重新生成，保留原先的用户、日期、公司范围、词表和复核选项。
+
+```sh
+python3 -B make.py --events events.jsonl --user u01 --web web.jsonl --out work/u01-v2
+```
+
+网页和飞书卡片在正文中省略和话题重叠的关键词。口头禅、常用开场和常用字也会去重。个人汇总和网页「数据附页」保留各项计数。
+
 ## 船长来信如何生成
 
 演示版的信取自模拟汇总。使用 `--events` 和 `--web` 时，本地脚本会从个人的网页 Chat 中统计话题、关键词与常说短句。默认写信无需模型，卡片和网页版共用 `profile.json` 里的 `webText.letter`。

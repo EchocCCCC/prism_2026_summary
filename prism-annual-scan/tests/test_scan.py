@@ -253,6 +253,17 @@ class Scan(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.data(rows, extra=self.save(dict(extra, webText={'coverage':3,field:value}),'extra.json'))
 
+    def test_language_limits_and_coverage(self):
+        from scan import safe_text
+        topics = [[f'话题{i}',2] for i in range(11)]
+        terms = [[f'关键词{i}',2] for i in range(4)]
+        text = dict(coverage=22,topics=topics,terms=terms)
+        result = safe_text(text,22)
+        self.assertEqual(result['topics'],topics[:10])
+        self.assertEqual(result['terms'],terms[:3])
+        with self.assertRaises(ValueError):
+            safe_text(dict(text,coverage=19),22)
+
     def test_explicit_web_regeneration_policy(self):
         rows=[row('a'), row('b',is_regeneration=True), row('b',is_regeneration=1),
               row('c',client='web_coworks',is_regeneration=True),

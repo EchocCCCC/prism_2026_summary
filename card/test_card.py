@@ -249,9 +249,53 @@ class FeishuTests(unittest.TestCase):
                             topics=[['改稿', 5]], terms=[['稿件', 2]])
         raw = dumps(make_card(d))
         self.assertIn('哪四个字，出现在你的 **3 条消息** 里？', raw)
-        self.assertIn('「**改**」出现了 **9 次**', raw)
+        self.assertIn('「请再改改」', raw)
+        self.assertNotIn('「**改**」出现了', raw)
+        self.assertEqual(d['webText']['annualChar'], ['改', 9])
         self.assertIn("改稿　<font color='blue'>**5 条**", raw)
         self.assertIn('稿件 · 2 天', raw)
+
+    def test_ten_topics(self):
+        d = data()
+        expected = d['webText']['topics'][:]
+        self.assertEqual(len(expected), 10)
+        d['webText']['topics'].append(['编写公式', 2])
+        topics = panels_in(make_card(d)['body'])['panel_topics']
+        self.assertIn('这一年，你常聊什么？', dumps(topics['header']))
+        grid, = [item for item in topics['elements'] if item['tag'] == 'column_set']
+        self.assertEqual(len(grid['columns']), 2)
+        lines = [line for col in grid['columns'] for line in col['elements'][0]['content'].splitlines()]
+        self.assertEqual(lines, [f"{k} <font color='blue'>**{v} 条**</font>" for k, v in expected])
+        raw = dumps(topics)
+        self.assertNotIn('周报 · 13 天', raw)
+        self.assertEqual(raw.count('Excel'), 1)
+        self.assertIn('SQL · 9 天', raw)
+        self.assertNotIn('编写公式', raw)
+
+    def test_long_topics_use_full_width(self):
+        d = data()
+        d['webText']['topics'][0] = ['核对不同格式的表格', 42]
+        topics = panels_in(make_card(d)['body'])['panel_topics']
+        self.assertNotIn('column_set', dumps(topics))
+        self.assertEqual(len(topics['elements'][1]['content'].splitlines()), 10)
+
+    def test_overlapping_words(self):
+        d = data()
+        d['webText'] = dict(coverage=186, topics=[['排查 SQL 问题', 7]],
+                            terms=[['sql', 4], ['帮我', 3], ['请写', 2]],
+                            starter=['帮我', 8], phrase=['请写', 6], annualChar=['帮', 12])
+        panels = panels_in(make_card(d)['body'])
+        self.assertNotIn('关键词出现天数', dumps(panels['panel_topics']))
+        words = dumps(panels['panel_words'])
+        self.assertIn('「帮我」开头', words)
+        self.assertNotIn('「**帮**」出现了', words)
+        d['webText'] = dict(coverage=186, phrase=['帮我', 8], starter=['帮我', 8],
+                            terms=[['帮我', 4]], annualChar=['改', 63])
+        panels = panels_in(make_card(d)['body'])
+        self.assertNotIn('panel_topics', panels)
+        words = dumps(panels['panel_words'])
+        self.assertEqual(words.count('帮我'), 1)
+        self.assertIn('「**改**」出现了 **63 次**', words)
 
     def test_personal_only(self):
         d = data()

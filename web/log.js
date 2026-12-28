@@ -241,16 +241,44 @@ function rankings(){
 }
 if(records.length)add('record','公司纪录','离公司纪录还差多少？',courses());
 else if(P.days>1)add('record','我的纪录','最长连续使用',writtenFigure(P.weeks,'周')+p(weekRange));
-const topics=W.topics||[],terms=W.terms||[];
-if(topics.length||terms.length||W.topicChange){
- const t=terms[0],q=topics[0],line=W.topicChange||W.oneLine;
- const otherTerms=terms.slice(1,4).map(([word,days])=>esc(word)+' '+n(days)+' 天');
- const subjects=q?bars(topics.slice(t?0:1,3),'条'):'';
- add('topics','年度话题',q?'这一年，我们常聊什么？':t?'你常提到哪些词？':'这一年，聊过什么？',
- (t||q?hero((t||q)[0]):'')+(line?p(esc(line)):'')+subjects+
- (otherTerms.length?brief('还提过　'+otherTerms.join('　')):''));
+// Only the foreground is condensed. The appendix keeps the original labels and counts.
+const foldLabel=s=>(s||'').trim().toLowerCase();
+const phrase=W.phrase;
+const opener=W.starter&&foldLabel(W.starter[0])!==foldLabel(phrase?.[0])?W.starter:null;
+const expressions=[phrase,opener].filter(Boolean).map(([text])=>foldLabel(text));
+const letterChar=W.annualChar&&!expressions.some(text=>text.includes(foldLabel(W.annualChar[0])))?W.annualChar:null;
+const topics=(W.topics||[]).slice(0,10);
+const shownWords=new Set(expressions);
+const terms=(W.terms||[]).slice(0,3).filter(([term])=>{
+ const key=foldLabel(term);
+ if(shownWords.has(key)||topics.some(([topic])=>foldLabel(topic).includes(key)))return false;
+ shownWords.add(key);
+ return true;
+});
+function topicChart(items){
+ if(!items.length)return '';
+ const max=Math.max(1,...topics.map(([,count])=>count));
+ const split=items.length>=6;
+ const columns=split?' split-topics':'';
+ const rows=Math.ceil(items.length/2);
+ const entries=items.map(([label,count])=>`<li class="${count===max?'lead':''}" style="--share:${count/max*100}%">
+  <span>${esc(label)}</span><b>${n(count)} <small>条</small></b><i aria-hidden="true"></i></li>`);
+ return `<ol aria-label="各话题的消息条数" class="topic-list${columns}" style="--rows:${rows}">${entries.join('')}</ol>`;
 }
-const phrase=W.phrase, opener=W.starter, letterChar=W.annualChar;
+if(topics.length||terms.length||W.topicChange){
+ const t=terms[0],q=topics[0];
+ const single=topics.length===1&&t;
+ const line=W.topicChange?`<p class="topic-change">${esc(W.topicChange)}</p>`:'';
+ const rest=terms.slice(1);
+ const caption=rest.length?'<div class="also-mentioned">'+rest.map(([word,days])=>
+  `<span>有 <b>${n(days)} 天</b>提到过 ${esc(word)}</span>`).join('')+'</div>':'';
+ const title=single?`有 <b>${n(q[1])} 条消息</b>聊到了`:
+  q?(W.coverage<P.chat?'这些消息里，常聊什么？':'这一年，我们常聊什么？'):t?'你常提到哪些词？':'这一年，聊过什么？';
+ const subjects=single?`<div class="single-topic"><strong>${esc(q[0])}</strong></div>`+line:
+   line+topicChart(topics.slice(t?0:1));
+ add('topics',q||W.topicChange?'年度话题':'关键词',title,
+  (t||q?hero((t||q)[0]):'')+subjects+caption);
+}
 const writingData=!!(phrase||opener||letterChar||W.characters||W.longest||W.thanks);
 function habits(){
  const numbers=[

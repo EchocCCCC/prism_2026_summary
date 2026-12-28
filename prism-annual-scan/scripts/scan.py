@@ -7,7 +7,7 @@ import re
 
 from annual_stats import CLIENTS, aggregate, dateof, read, weekly_run
 from message_flags import excluded, lark_triggered
-from text_scan import proof, read_rows
+from text_scan import TERM_LIMIT, TOPIC_LIMIT, proof, read_rows
 
 ROOT = Path(__file__).resolve().parent
 START, DEFAULT_END = '2026-01-01', '2026-12-22'
@@ -175,8 +175,8 @@ def safe_text(source, chat):
     for k in ('starter','phrase','format','months','annualChar'):
         if pair(source.get(k)):
             result[k] = source[k]
-    for k in ('terms','topics'):
-        values = [v for v in source.get(k, []) if pair(v)][:3]
+    for k, limit in (('terms', TERM_LIMIT), ('topics', TOPIC_LIMIT)):
+        values = [v for v in source.get(k, []) if pair(v)][:limit]
         if values:
             result[k] = values
     verbs = [v for v in source.get('verbs', []) if label(v)][:3]

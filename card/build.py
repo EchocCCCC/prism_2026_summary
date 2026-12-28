@@ -363,23 +363,42 @@ def make_card(d, url=None, img_key=None, comic_keys=None):
     return obj
 
 
+def topic_rows(items):
+    """Keep labels and counts together, even when a long topic needs a full row."""
+    def lines(rows, separator):
+        return '\n'.join(f"{title}{separator}{emphasis(f'{count:,} 条')}" for title, count in rows)
+
+    if len(items) < 4 or any(len(title) + len(f'{count:,}') > 8 for title, count in items):
+        return md(lines(items, '　'))
+    split = (len(items) + 1) // 2
+    return grid(col(md(lines(items[:split], ' '))), col(md(lines(items[split:], ' '))), spacing='10px')
+
+
 def writing(w, chat):
     result = []
     partial = w['coverage'] < chat
+    subjects = w.get('topics', [])[:10]
+    labels = [name.casefold() for name, _ in subjects]
+    phrase = w['phrase'][0].casefold() if w.get('phrase') else ''
+    starter = w['starter'][0].casefold() if w.get('starter') else ''
+    # Presentation only. All measurements stay in the profile and web appendix.
+    seen = {phrase, starter}
+    terms = []
+    for word, days in w.get('terms', [])[:3]:
+        key = word.casefold()
+        if key not in seen and not any(key in label for label in labels):
+            terms.append(f'{word} · {days} 天')
+            seen.add(key)
     topics = []
-    if w.get('topics'):
+    if subjects:
         topics.append(md('**网页 Chat · 各话题的消息数**'))
-        topics.append(md('\n'.join(f"{t}　{emphasis(f'{v:,} 条')}" for t, v in w['topics'][:3])))
-    if w.get('terms'):
-        topics.append(note('关键词出现天数\n' + '　'.join(f'{k} · {v} 天' for k, v in w['terms'][:3])))
+        topics.append(topic_rows(subjects))
+    if terms:
+        topics.append(note('关键词出现天数\n' + '　'.join(terms)))
     if w.get('topicChange'):
         topics.append(md(w['topicChange']))
     if topics:
-        heading = '你常让我帮忙做什么？'
-        if w.get('terms'):
-            word, times = w['terms'][0]
-            if len(word) <= 10:
-                heading = f'有 **{times} 天**，你提到 **{word}**'
+        heading = '这一年，你常聊什么？' if subjects or w.get('topicChange') else '你常提到哪些词？'
         result.append(panel('topics', '话题', '这些消息里，你常聊什么？' if partial else heading, topics))
     words = []
     heading = ('这些消息有多少字？' if partial else '你在网页 Chat 写了多少字？') if w.get('characters') else '这些消息里常说的话'
@@ -389,7 +408,7 @@ def writing(w, chat):
         prompt = f'哪{count}个字' if count and re.fullmatch(r'[一-鿿]+', term) else '哪句话'
         heading = f'{prompt}，出现在你的 **{hits:,} 条消息** 里？'
         words.append(md(emphasis('「'+term+'」', 'red'), 'heading-2', 'center'))
-    if w.get('annualChar'):
+    if w.get('annualChar') and not any(w['annualChar'][0].casefold() in s for s in (phrase, starter)):
         char, hits = w['annualChar']
         source = '这些消息' if partial else '网页 Chat'
         words.append(md(f"{source}里，「**{char}**」出现了 **{hits:,} 次**。"))
@@ -397,12 +416,12 @@ def writing(w, chat):
         words.append(kpis([('已分析的消息' if partial else '网页 Chat 输入', f"{w['characters']:,} 字", 'blue'),
                            ('最长一条', f"{w['longest']:,} 字", 'blue')], 'heading-3')
                      if w.get('longest') else md(f"共 **{w['characters']:,} 字**。"))
-    if w.get('starter'):
+    if starter and starter != phrase:
         words.append(md(f"你有 **{w['starter'][1]:,} 条** 消息以「{w['starter'][0]}」开头。"))
     if w.get('thanks'):
         words.append(note(f"还有 {w['thanks']:,} 条消息，只有「谢谢」。"))
     if words:
-        result.append(panel('words', '口头禅', heading, words, 'orange'))
+        result.append(panel('words', '口头禅' if phrase else '书写习惯', heading, words, 'orange'))
     if w.get('letter') or w.get('oneLine'):
         result.append(panel('letter', '来信', '船长留给你的一封信',
                             [md(w.get('letter') or w['oneLine']), note('—— PRISM 船长', 'right')], 'red'))

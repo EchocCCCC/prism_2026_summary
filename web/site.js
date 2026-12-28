@@ -44,7 +44,7 @@ function hang(item){
   compass:[69.7,65.9,19,15,0,'',''],
   clock:afterHours?[50,24,76,24,0,'','']:[69.7,66,20,15,0,'',''],
   peak:[71.5,68.8,31,29,-1,'单日最多',P.peakDay],
-  topics:[78.6,40.3,29.8,43,0,terms[0]?'常用词':'常聊的话题',terms[0]?n(terms[0][1])+' 天提起':n(topics[0]?.[1])+' 条消息'],
+  topics:[78.6,40.3,29.8,43,0,terms[0]?'关键词':'常聊的话题',terms[0]?n(terms[0][1])+' 天提起':n(topics[0]?.[1])+' 条消息'],
   words:[68.6,22.5,42,26,-1,'','']
  };
  const slot=slots[id];if(!slot)return;
