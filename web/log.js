@@ -268,14 +268,11 @@ const terms=(W.terms||[]).slice(0,3).filter(([term])=>{
  return true;
 });
 function topicChart(items){
- if(!items.length)return '';
- const max=Math.max(1,...topics.map(([,count])=>count));
- const split=items.length>=6;
- const columns=split?' split-topics':'';
- const rows=Math.ceil(items.length/2);
- const entries=items.map(([label,count])=>`<li class="${count===max?'lead':''}" style="--share:${count/max*100}%">
-  <span>${esc(label)}</span><b>${n(count)} <small>条</small></b><i aria-hidden="true"></i></li>`);
- return `<ol aria-label="各话题的消息条数" class="topic-list${columns}" style="--rows:${rows}">${entries.join('')}</ol>`;
+ if(items.length<2)return '';
+ const max=Math.max(...items.map(([,count])=>count));
+ const entries=items.map(([label,count])=>`<li class="${count===max?'lead':''}">
+  <button aria-pressed="false" aria-label="放大查看${esc(label)}，${n(count)} 条消息"><span>${esc(label)}</span><b>${n(count)} <small>条</small></b></button></li>`);
+ return `<ol aria-label="各话题的消息条数" class="topic-list topic-cloud" style="--depth:${.43+.048*items.length}">${entries.join('')}</ol>`;
 }
 if(topics.length||terms.length||W.topicChange){
  const t=terms[0],q=topics[0];
@@ -287,9 +284,35 @@ if(topics.length||terms.length||W.topicChange){
  const title=single?`有 <b>${n(q[1])} 条消息</b>聊到了`:
   q?(W.coverage<P.chat?'这些消息里，常聊什么？':'这一年，我们常聊什么？'):t?'你常提到哪些词？':'这一年，聊过什么？';
  const subjects=single?`<div class="single-topic"><strong>${esc(q[0])}</strong></div>`+line:
-   line+topicChart(topics.slice(t?0:1));
+   line+topicChart(topics);
+ const lens=t?t[0]:topics.length>1?topics.length:q?.[0];
  add('topics',q||W.topicChange?'年度话题':'关键词',title,
-  (t||q?hero((t||q)[0]):'')+subjects+caption);
+  (lens?hero(lens):'')+subjects+caption);
+}
+// The public cloud contains aggregate labels and unique-person counts only.
+const shared=P.companyLanguage;
+const sharedKinds={topics:'年度话题',phrases:'年度口头禅'};
+const sharedWords=Object.keys(sharedKinds).flatMap(kind=>
+ (shared?.[kind]||[]).map(([text,people])=>({kind,text,people}))).sort((a,b)=>b.people-a.people);
+if(sharedWords.length){
+ const tabs=Object.entries(sharedKinds).filter(([kind])=>shared[kind]?.length).map(([kind,title])=>
+   `<button type="button" data-kind="${kind}" aria-controls="shared-cloud">${title}</button>`).join('');
+ add('company','公司词云',`<em>${n(shared.people)}</em> 人的年度词云`,
+   `<div class="company-tabs" role="group" aria-label="切换词云">${tabs}</div>
+    <div class="cloud-stage">
+     <svg class="spoken-cloud" preserveAspectRatio="none" viewBox="0 0 460 256" aria-hidden="true">
+      <defs>
+       <pattern id="weave" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(19)">
+        <rect width="4" height="4" fill="#fffdf4"/><path d="M0 .5H4 M.5 0V4" stroke="#c4a987" stroke-opacity=".17"/>
+       </pattern>
+       <path id="puff" d="M85 225C-4 224 -15 109 59 97 Q60 34 151 50 C189 -16 303 -8 324 52 Q393 42 401 105 C474 126 453 227 370 221 Q324 257 252 235 Q190 264 133 229 Q102 238 85 225Z"/>
+      </defs>
+      <use href="#puff" fill="url(#weave)" stroke="#6898b0" stroke-width="3"/>
+      <use href="#puff" transform="translate(10 6) scale(.956 .947)" fill="none" stroke="#92b6ca" stroke-width="1.8" stroke-dasharray="6 5"/>
+     </svg>
+     <div class="company-cloud" id="shared-cloud" role="group" aria-label="点词查看人数"></div>
+     <output class="company-choice" aria-live="polite"></output>
+    </div>`);
 }
 const writingData=!!(phrase||opener||letterChar||W.characters||W.longest||W.thanks);
 function habits(){

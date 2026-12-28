@@ -100,6 +100,14 @@ function ledgerContent(activeId) {
     lines([W.topicChange && ['话题变化',W.topicChange],W.together && ['同一条消息提及',join(W.together[0]+' 和 '+W.together[1],count(W.together[2]))],
       ['跨月关键词',pair(W.months,'个月')]]);
   if (topics) block('topics','话题与关键词 · 网页 Chat',scope+topics);
+  if(sharedWords.length){
+    const categories=Object.entries(sharedKinds).map(([kind,title])=>{
+      const entries=shared[kind]||[];
+      return entries.length?subhead(title)+lines(entries.map(([label,total])=>[label,people(total)])):'';
+    });
+    block('company','公司词云 · 网页 Chat',
+      '<small>汇总了 '+people(shared.people)+' 的网页 Chat。话题按入选个人年度话题的人数统计，口头禅合并相近说法，每人每组只计一次。</small>'+categories.join(''));
+  }
   const sayings=lines(phrases.map((entry,i)=>[i?'口头禅':'年度口头禅',pair(entry)]));
   const writing=lines([
     ...allChars.map(entry=>['常用字',pair(entry,'次')]), [scope?'样本输入':'累计输入',count(W.characters,'字')],

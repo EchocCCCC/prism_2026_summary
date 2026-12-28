@@ -37,6 +37,20 @@ PRIVATE = re.compile(r'姓名|名叫|经理|同事|客户|供应商|项目|部�
                      r'(?:找|问问|问下|查)[一-鿿]{2,3}$|(?:给|让|请|叫|催|拜托)[一-鿿]{2,3}(?:回|签|看|确认|检查|审批|提交|处理|跟进|对接|负责|审核|完成)|@\w|[一二三四五六七八九零〇]{3,}')
 STYLE = re.compile(r'^(?:再|先|就|只|还是|尽量|直接|给我|麻烦|请|能不能|能否|可以|换|来|说|写|改|按|把|用|保留|稍微|最好|继续|重新|少|多|更|简单|帮我|别|咱们|我要|我想)|'
                    r'(?:一点|一些|一遍|一版|一下|出来|看看|点儿|点|些|吧|呢|就行|为主|好吗|行吗|可以吗|一点儿|为止|就好|不变|清楚|明白|一下子|试试)$')
+# 只把直接反馈当作说话习惯。转述或要求改写、翻译一句话时，整条消息不参与短句候选。
+INDIRECT = re.compile(
+    r'比如|例如|举例|示例|举个例子[,:]|例句|原文|这句|那句|这段话|台词|转述|引用|表情包|什么梗|别人的话|骂人|'
+    r'(?<!不要)翻译|译成|翻成|英[文语]怎么说|用[一-鿿]语说|什么意思|是否礼貌|'
+    r'(?:别人|[我他她]|有人|对方|不[能要]?|别)(?:刚才|曾经|对我|再|这么|这样|这么跟我)?(?:说过?|讲|骂)|'
+    r'说过?你|说的|没说|没觉得|不觉得|假如|如果|假设|[:：]|'
+    r'^[一-鿿]{2,3},\s*你|(?:让|请|问|给)(?!帮我|你|我)[一-鿿]{2,3}(?:再|去|改|说|写|用|帮)|'
+    r'^(?!你|这也|真的)[一-鿿]{2,3}(?:太|真|好)(?:笨|蠢|傻)'
+)
+# 不限定具体形容词或完整说法。保留完整原句，语义归组由下游按去重人数复核。
+FEEDBACK = re.compile(r'^(?:你(?:也|又|怎么|咋|真|太|好|可|是不是|这|没|别|在|到底|能|理解|还是|简直|有点|搞反|蠢|傻|笨)|'
+                      r'(?:太|真|好|又|再|别)[一-鿿]|简直|能不能|这也太|怎么又|举一个|精简|简短)')
+# “不要再改格式”本身是一句明确的要求，不能按否定转述丢掉。
+PRESERVE_FORMAT = re.compile(r'(?:别|不要)(?:再)?(?:改|改变|动|修改)(?:原来的|原有的|原)?格式')
 # 优先单义规则。额外线索仅用于提出候选，需在复核步骤明确选择。
 TOPICS = {
     '写周报': r'(?:写|改|优化|整理|更新|生成|润色|汇总).{0,12}周报|周报.{0,8}(?:润色|修改|优化)',
@@ -152,12 +166,18 @@ def _has_phrase(phrase, text, clauses):
     return False
 
 
+def direct_phrase(part):
+    return STYLE.search(part) or FEEDBACK.search(part) or PRESERVE_FORMAT.fullmatch(part)
+
+
 def personal_phrases(clean, vocab):
     """发现完整分句，绝不跨越被去掉的引文、链接或分句边界拼接新说法。"""
     for raw in CLAUSE.split(clean):
         part = raw.strip()
-        if (not re.fullmatch('[一-鿿]{3,12}',part)
-                or NEGATIVE.search(part) or PRIVATE.search(part) or part in vocab['starters']
+        if (not re.fullmatch('[一-鿿]{2,12}',part) or len(set(part))<2
+                or (len(part)==2 and not FEEDBACK.search(part))
+                or (NEGATIVE.search(part) and not PRESERVE_FORMAT.fullmatch(part))
+                or PRIVATE.search(part) or part in vocab['starters']
                 or part in ('可以吗','这样吧','谢谢你','辛苦了','麻烦了','可以的')
                 or any(p.search(part) for p in vocab['terms'].values())
                 or any(re.search(pattern,part,re.I) for pattern in TOPICS.values())):
@@ -279,11 +299,12 @@ def _story(data):
         data['letter'] = '\n'.join(notes)
 
 
-def make_extra(rows,user,end=DEFAULT_END,*,lexicon=None,review=None,review_out=None):
+def make_extra(rows,user,end=DEFAULT_END,*,lexicon=None,review=None,review_out=None,phrase_sink=None):
     vocab = vocabulary(lexicon)
     counts, days, facts = Counter(), defaultdict(set), Counter()
     # 记录独立发出的短句和语境有变化的分句，避免反复引用同一份模板。
     surroundings, varied, standalone = {}, set(), set()
+    company_phrases = set()
     proofs, groups, group_days = [], {}, defaultdict(Counter)
     review = {} if review is None else review
     if not isinstance(review,dict) or set(review)-{'topics','annualChar','phrase'} or not isinstance(review.get('topics',{}),dict):
@@ -329,11 +350,19 @@ def make_extra(rows,user,end=DEFAULT_END,*,lexicon=None,review=None,review_out=N
             if text.startswith(s):
                 hit('starter',s,day)
                 break
-        clauses = re.split(r'[,。.;!?、]+',text) if denied else (text,)
-        known = {p for p in vocab['phrases'] if p in text and _has_phrase(p,text,clauses)}
-        for p in set(personal_phrases(marked,vocab)).difference(vocab['phrases']):
+        known, discovered = set(), set()
+        if '\x00' not in marked and not (PRIVATE.search(text) or INDIRECT.search(text)):
+            clauses = CLAUSE.split(text) if denied else (text,)
+            known = {p for p in vocab['phrases'] if p in text and _has_phrase(p,text,clauses)}
+            discovered = set(personal_phrases(marked,vocab)).difference(vocab['phrases'])
+            if phrase_sink is not None:
+                # 只传每人的短句集合。一次反馈也可以入选，不向全员复核传上下文、个人频次或时间。
+                company_phrases.update(p for p in known if re.fullmatch('[一-鿿]{2,12}',p))
+                company_phrases.update(p for p in discovered
+                                       if direct_phrase(p) and not any(k in p for k in known))
+        for p in discovered:
             # 无需匹配预设语气也可入选，例如多次单独发出的「言简意赅」。
-            if not STYLE.search(p) and p not in varied:
+            if not direct_phrase(p) and p not in varied:
                 if len(p)>=4 and len(set(p))>=3 and ''.join(CLAUSE.split(marked)).strip()==p:
                     standalone.add(p)
                 context = ''.join(CLAUSE.split(text.replace(p,''))).strip()
@@ -384,7 +413,11 @@ def make_extra(rows,user,end=DEFAULT_END,*,lexicon=None,review=None,review_out=N
         if top:
             result[field] = top[0]
     styles = ranked('phrase') + [pair for pair in ranked('discovered')
-                                 if STYLE.search(pair[0]) or pair[0] in varied or pair[0] in standalone]
+                                 if direct_phrase(pair[0]) or pair[0] in varied or pair[0] in standalone]
+    if phrase_sink is not None:
+        # 缺少直接语气的短句仅在有跨日复现证据时加入，仍保留个人前三名之外的候选。
+        company_phrases.update(p for p,_ in styles if (p in varied or p in standalone)
+                               and not any(k in p for k in vocab['phrases']))
     # 同频时优先保留有上下文的完整说法，避免长短版本同时入选。
     styles.sort(key=lambda item:(-item[1],-len(item[0]),item[0]))
     expressions = select_expressions(styles,'phrase',review,candidates)
@@ -422,6 +455,8 @@ def make_extra(rows,user,end=DEFAULT_END,*,lexicon=None,review=None,review_out=N
     if review_out is not None:
         review_out.update(candidates)
         review_out['groups'] = {k:{**v,'messages':sum(group_days[k].values())} for k,v in sorted(groups.items())}
+    if phrase_sink is not None:
+        phrase_sink(user,company_phrases)
     return dict(user=user,end=end,webText=result,webProof=sorted(proofs))
 
 

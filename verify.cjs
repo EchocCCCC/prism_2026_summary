@@ -16,6 +16,125 @@ async function run(browser){
  const check=async id=>assert.equal(await p.getAttribute('body','data-page'),id);
  const click=async t=>p.click('[data-act="'+t+'"]');
  const closed=async()=>{await p.keyboard.press('Escape');await p.waitForSelector('dialog',{state:'hidden'})};
+ const assertTopicCloud=async expected=>{
+   const rows=await p.locator('ol.topic-list.topic-cloud').evaluate(async cloud=>{
+     await document.fonts.ready;
+     await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+     const box=cloud.getBoundingClientRect();
+     const inside=(a,b)=>a.left>=b.left-1&&a.top>=b.top-1&&a.right<=b.right+1&&a.bottom<=b.bottom+1;
+     const screen={left:0,top:0,right:innerWidth,bottom:innerHeight};
+     return [...cloud.querySelectorAll(':scope > li')].map(li=>{
+       const rect=li.getBoundingClientRect(),title=li.querySelector('span'),count=li.querySelector('b');
+       // A name can occupy multiple lines. Check the ink on each line, not the line count.
+       const fits=node=>{
+         const range=document.createRange();
+         range.selectNodeContents(node);
+         const lines=[...range.getClientRects()].filter(r=>r.width>0&&r.height>0);
+         return lines.length>0&&lines.every(r=>inside(r,rect));
+       };
+       return {label:title.textContent.trim(),count:parseInt(count.textContent.replaceAll(',',''),10),
+         lead:li.classList.contains('lead'),d:rect.width,h:rect.height,x:rect.left+rect.width/2,y:rect.top+rect.height/2,
+         inside:inside(rect,box)&&inside(rect,screen),fits:fits(title)&&fits(count)};
+     });
+   });
+   assert.deepEqual(rows.map(r=>[r.label,r.count]),expected);
+   const max=Math.max(...expected.map(([,count])=>count));
+   for(const [i,a] of rows.entries()){
+     const where=p.viewportSize().width+'px '+a.label;
+     assert(a.d>0&&Math.abs(a.d-a.h)<=1,where+' must be circular');
+     assert(a.inside&&a.fits,where+' clipped bubble or text');
+     assert.equal(a.lead,a.count===max,where+' highlight');
+     for(const b of rows.slice(i+1)){
+       const pair=where+' / '+b.label;
+       assert(Math.hypot(a.x-b.x,a.y-b.y)+1>=(a.d+b.d)/2,pair+' overlap');
+       if(a.count===b.count)assert(Math.abs(a.d-b.d)<=1,pair+' tie');
+       else{
+         // Nearly equal four-digit totals can round to the same subpixel diameter.
+         const delta=(a.d-b.d)*Math.sign(a.count-b.count);
+         assert(Math.abs(a.count-b.count)<max*.01?delta>=0:delta>0,pair+' size order');
+       }
+     }
+   }
+ };
+ const companyEntries=data=>['topics','phrases'].flatMap(kind=>
+   (data[kind]||[]).map(([label,people])=>({kind,label,people})));
+ const peopleText=value=>value.toLocaleString('en-US')+' 人';
+ const companyKinds=data=>['topics','phrases'].filter(kind=>data[kind]?.length);
+ const companyTab=kind=>p.locator('.company-tabs button[data-kind="'+kind+'"]');
+ const companyWord=label=>p.locator('.company-cloud button').filter({hasText:label});
+ const assertCompanyCloud=async(data,kind=companyKinds(data)[0],label)=>{
+   const expected=companyEntries(data).filter(item=>item.kind===kind),width=p.viewportSize().width;
+   const tabs=await p.locator('.company-tabs button:visible').evaluateAll(items=>items.map(b=>b.dataset.kind));
+   assert.deepEqual(tabs.sort(),companyKinds(data).sort(),'tabs match available categories');
+   assert.deepEqual(await p.locator('.company-tabs button[aria-pressed=true]').evaluateAll(items=>items.map(b=>b.dataset.kind)),[kind]);
+   const {words,note,aligned}=await p.locator('.company-cloud').evaluate(async cloud=>{
+     await document.fonts.ready;
+     await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+     const bounds=cloud.getBoundingClientRect(),screen={left:0,top:0,right:innerWidth,bottom:innerHeight};
+     const inside=(r,b)=>r.left>=b.left-1&&r.right<=b.right+1&&r.top>=b.top-1&&r.bottom<=b.bottom+1;
+     // A different selection can move every word. Re-measure the actual lines, including the count.
+     const measure=el=>{
+       const box=el.getBoundingClientRect(),lines=[];
+       const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
+       for(let node=walker.nextNode();node;node=walker.nextNode()){
+         if(!node.textContent.trim())continue;
+         const range=document.createRange();
+         range.selectNodeContents(node);
+         for(const r of range.getClientRects())if(r.width&&r.height)lines.push(r.toJSON());
+       }
+       return {box:box.toJSON(),label:el.textContent.trim(),lines,
+         fits:inside(box,screen)&&lines.length>0&&lines.every(r=>inside(r,box))};
+     };
+     const words=[...cloud.querySelectorAll('button')].map(el=>{
+       const row=measure(el);
+       return {...row,kind:el.dataset.kind,people:el.dataset.people,pressed:el.getAttribute('aria-pressed'),
+         fits:row.fits&&inside(row.box,bounds)};
+     });
+     const note=measure(document.querySelector('.company-choice'));
+     const active=words.find(r=>r.pressed==='true');
+     const centered=lines=>Math.abs((Math.min(...lines.map(r=>r.left))+Math.max(...lines.map(r=>r.right)))/2-
+       (bounds.left+bounds.right)/2)<=Math.max(4,bounds.width*.04);
+     const aligned=active&&centered(active.lines)&&centered(note.lines)&&
+       active.box.top+active.box.height/2<note.box.top+note.box.height/2&&inside(note.box,bounds);
+     return {words,note,aligned};
+   });
+   assert.equal(words.length,expected.length);
+   for(const item of expected){
+     const button=words.find(r=>r.kind===kind&&r.label===item.label);
+     assert(button,'missing '+kind+' / '+item.label);
+     assert.equal(button.people,String(item.people));
+     assert(['true','false'].includes(button.pressed));
+   }
+   const selected=words.filter(r=>r.pressed==='true');
+   assert.equal(selected.length,1);
+   const active=selected[0];
+   if(label!==undefined)assert.equal(active.label,label);
+   else assert.equal(Number(active.people),Math.max(...expected.map(r=>r.people)),'highest first in '+kind);
+   const text=note.label.replace(/\s/g,'');
+   assert(text.startsWith(peopleText(Number(active.people)).replace(' ',''))&&!text.includes(active.label),text);
+   if(kind==='phrases')assert(text.includes('相近'),text);
+   assert(aligned,width+'px selected company word and count must be centered');
+   const overlap=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;
+   const blocks=[...words,note];
+   for(const [i,a] of blocks.entries()){
+     assert(a.fits,width+'px clipped company text '+a.label);
+     for(const b of blocks.slice(i+1)){
+       assert(!a.lines.some(r=>b.lines.some(s=>overlap(r,s))),width+'px company text overlap '+a.label+' / '+b.label);
+     }
+   }
+   assert(await p.locator('main').evaluate(el=>el.scrollHeight<=el.clientHeight+3&&el.scrollWidth<=el.clientWidth+2));
+ };
+ const switchCompanyTabs=async(data,selectPhrase,shot)=>{
+   await companyTab('phrases').click();
+   await assertCompanyCloud(data,'phrases');
+   if(selectPhrase){
+     await companyWord(selectPhrase).click();
+     await assertCompanyCloud(data,'phrases',selectPhrase);
+     if(shot)await capture(shot);
+   }
+   await companyTab('topics').click();
+   await assertCompanyCloud(data,'topics');
+ };
  const assertComic=async(selector,key)=>{
    const detail=await p.locator(selector).evaluate(async im=>{
      await im.decode();
@@ -30,7 +149,12 @@ async function run(browser){
    assert(Buffer.from(actual,'base64').equals(original),'wrong art for '+key);
  };
  await p.goto(uri());
- const demoText=JSON.parse(fs.readFileSync(path.join(base,'profile.json'),'utf8')).webText;
+ const {webText:demoText,companyLanguage:demoCompany}=JSON.parse(fs.readFileSync(path.join(base,'profile.json'),'utf8'));
+ assert(demoCompany.people>=demoCompany.threshold);
+ for(const items of [demoCompany.topics,demoCompany.phrases]){
+   assert(items.length>0&&items.length<=10);
+   assert(items.every(([,v])=>v>=demoCompany.threshold&&v<=demoCompany.people));
+ }
  assert.equal(demoText.topics.length,10);
  assert.equal(demoText.phrases.length,3);assert.equal(demoText.annualChars.length,3);
  const verifyExpressions=text=>{
@@ -38,8 +162,8 @@ async function run(browser){
    for(const [ch,n] of demoText.annualChars)assert(text.includes(ch)&&text.includes(n+' 次'),ch);
  };
  const idx=await p.evaluate(()=>pages.map(e=>e.id));
- assert.equal(idx.length,15);
- assert.deepEqual(idx.slice(10,13),['topics','words','voice']);
+ assert.equal(idx.length,16);
+ assert.deepEqual(idx.slice(10,14),['topics','company','words','voice']);
  assert(!idx.includes('writing'));
  await p.goto(uri()+'#writing');await check('words');
  assert.equal(await p.locator('.habits').count(),1);
@@ -47,6 +171,12 @@ async function run(browser){
   await view(w,h);
   for(const id of idx){
    await see(id);
+   if(id==='topics')await assertTopicCloud(demoText.topics);
+   if(id==='company'){
+     await assertCompanyCloud(demoCompany);
+     await capture(w+'-company');
+     await switchCompanyTabs(demoCompany,'你太蠢了',[390,1366].includes(w)?w+'-company-react':null);
+   }
    const res=await p.evaluate(()=>{
       const main=document.querySelector('main'), btn=document.querySelector('.start'), copy=document.querySelector('.copy');
       const problem=[];
@@ -55,11 +185,6 @@ async function run(browser){
       if(btn&&btn.getBoundingClientRect().bottom>innerHeight*.78)problem.push('start');
       if(copy&&parseFloat(getComputedStyle(copy).fontSize)<12)problem.push('tiny');
       if(/undefined|NaN|null/.test(document.body.innerText))problem.push('missing');
-      if(document.body.dataset.page==='topics'){
-        const list=document.querySelector('.topic-list');
-        if(list.scrollWidth>list.clientWidth+1||[...list.children].some(li=>li.scrollWidth>li.clientWidth+1))problem.push('wide topics');
-        if([...list.querySelectorAll('li span')].some(el=>el.offsetHeight>parseFloat(getComputedStyle(el).lineHeight)*1.6))problem.push('wrapped topic');
-      }
       if(document.body.dataset.page==='medal'){
         const totals=document.querySelector('.log-totals');
         if(totals.scrollWidth>totals.clientWidth+1||[...totals.querySelectorAll('strong')].some(x=>x.getClientRects().length>1))problem.push('wrapped total');
@@ -74,10 +199,10 @@ async function run(browser){
       return problem
    });
    if(res.length){console.log(w,id,res);errors.push([w,id,res])}
-   if(w===390||w===1366||([320,844].includes(w)&&['cover','first','letter','voice','rest','words','peak','medal','people','topics','record','compass','habit','clock'].includes(id)))await capture(w+'-'+id);
+   if(id!=='company'&&(id==='topics'||w===390||w===1366||([320,844].includes(w)&&['cover','first','letter','voice','rest','words','peak','medal','people','record','compass','habit','clock'].includes(id))))await capture(w+'-'+id);
   }
  }
- console.log('15 pages x 9 sizes');
+ console.log('16 pages x 9 sizes');
  for(const [w,h] of [[390,844],[1366,820],[320,568]]){
    await view(w,h);await p.keyboard.press('Enter');await check('first');
    await see('cover');await click('ride');await check('first');
@@ -165,8 +290,30 @@ async function run(browser){
   if(id==='topics'){
    assert(article.includes('年度话题')&&article.includes('19 天提起')&&article.includes('SQL'));
    assert.equal((article.match(/周报/g)||[]).length,1);
-   const entries=await p.locator('.topic-list li').evaluateAll(rows=>rows.map(li=>[li.querySelector('span').textContent,parseInt(li.querySelector('b').textContent)]));
-   assert.deepEqual(entries,demoText.topics);
+   await assertTopicCloud(demoText.topics);
+   const top=p.locator('.topic-cloud button').first();
+   const [label,hits]=demoText.topics[0];
+   assert.equal(await p.innerText('.stamp strong'),'Excel');
+   await top.click();
+   assert.equal(await top.getAttribute('aria-pressed'),'true');
+   assert.equal(await p.textContent('.stamp strong'),label);
+   assert((await p.innerText('.stamp')).includes(hits+' 条消息'));
+   await capture('topic-magnified');
+   await top.click();
+   assert.equal(await top.getAttribute('aria-pressed'),'false');
+   assert.equal(await p.innerText('.stamp strong'),'Excel');
+   assert((await p.innerText('.stamp')).includes('19 天提起'));
+  }
+  if(id==='company'){
+    await assertCompanyCloud(demoCompany);
+    await switchCompanyTabs(demoCompany,'你太蠢了','company-phrase');
+    await companyWord('翻译').click();
+    await assertCompanyCloud(demoCompany,'topics','翻译');
+    // Each tab should keep its own selection through a round trip.
+    await companyTab('phrases').click();
+    await assertCompanyCloud(demoCompany,'phrases','你太蠢了');
+    await companyTab('topics').click();
+    await assertCompanyCloud(demoCompany,'topics','翻译');
   }
   if(id==='words')assert(article.includes('书写习惯')&&article.includes('帮我'));
   if(id==='words')assert(article.includes('26,408')&&article.includes('63 次')&&article.includes('1,316')&&article.includes('8 次'));
@@ -197,7 +344,7 @@ async function run(browser){
    assert(await p.locator('.plea img').nth(j).evaluate(i=>i.src.startsWith('data:image/webp;')));
    await click('comic'+j);assert.equal(await p.locator('.reply').count(),1);if(j===2)assert((await p.getAttribute('.reply','alt')).includes('GPT 7'));await assertComic('.reply',['holiday','models','token'][j]);await capture('v'+j);await closed()
   }
-  if(['rest','record','words','people','first','compass','clock','habit','topics'].includes(id)){
+  if(['rest','record','words','people','first','compass','clock','habit','topics','company'].includes(id)){
     await click('list');if(id==='rest')await capture('contents');
     await click('ledger');
     const opened=p.locator('dialog.ledger details[open]');
@@ -220,6 +367,17 @@ async function run(browser){
     if(id==='topics'){
       for(const [name] of [...demoText.topics,...demoText.terms])assert(text.includes(name));
       assert(text.includes('13 天'));
+    }
+    if(id==='company'){
+      assert(text.includes('公司词云')&&text.includes('网页 Chat'));
+      const headings=await opened.locator('h3').allTextContents();
+      assert(headings.some(s=>s.includes('话题'))&&headings.some(s=>s.includes('口头禅')));
+      const rows=await opened.locator('dl > div').evaluateAll(items=>items.map(row=>
+        [row.querySelector('dt').textContent,row.querySelector('dd').textContent]));
+      for(const {label,people} of companyEntries(demoCompany)){
+        assert(rows.some(([k,v])=>k===label&&v===peopleText(people)),label+' in company appendix');
+      }
+      await capture('appendix-company');
     }
     await closed();await check(id)
   }
@@ -356,11 +514,14 @@ async function run(browser){
      for (const [width,height] of [[320,568],[390,844],[1366,820]]) {
        await p.setViewportSize({width,height});
        await see(id);
-       const status=await p.evaluate(()=>{
-         let el=document.querySelector('.stamp'),box=document.querySelector('.print');
-         return [el.offsetWidth-box.clientWidth,el.offsetHeight-box.clientHeight,el.innerText]
-       });
-       assert(status[0]<4&&status[1]<4,JSON.stringify(status));
+       if(id==='topics')await assertTopicCloud([['整理表格',3],['写周报',2],['排查代码问题',2]]);
+       if(id!=='topics'||await p.locator('.stamp').count()){
+         const status=await p.evaluate(()=>{
+           let el=document.querySelector('.stamp'),box=document.querySelector('.print');
+           return [el.offsetWidth-box.clientWidth,el.offsetHeight-box.clientHeight,el.innerText]
+         });
+         assert(status[0]<4&&status[1]<4,JSON.stringify(status));
+       }
        if(width===390)await capture('alt-'+id);
      }
     }
@@ -406,8 +567,9 @@ async function run(browser){
  await patch({webText:{coverage:186,topics:[['写周报',11],['翻译',11]],terms:[['周报',5],['Excel',3],['EXCEL',2]],
     phrase:['再改改',5],starter:['再改改',3],annualChar:['改',12],characters:321}});
  await see('topics');
+ await assertTopicCloud([['写周报',11],['翻译',11]]);
  assert.equal(await p.locator('.topic-list .lead').count(),2);
- assert.equal(await p.innerText('.stamp strong'),'Excel');
+ assert((await p.innerText('#stage')).includes('Excel'));
  assert.equal(await p.locator('.also-mentioned').count(),0);
  await see('words');
  assert.equal(await p.locator('.pen-notes').count(),0);
@@ -419,14 +581,49 @@ async function run(browser){
  await patch({webText:{coverage:186,topics:[['写周报',12]],terms:[['周报',4]]}});
  await see('topics');assert.equal(await p.innerText('.stamp strong'),'写周报');
  assert.equal(await p.locator('.topic-list').count(),0);
+ // Without a separate keyword the leading topic must stay in the cloud.
+ const tiedTopics=[['整理表格',21],['排查代码问题',21],['做演示文稿',13],['翻译',6],['写周报',6]];
+ await patch({webText:{coverage:186,topics:tiedTopics}});
+ await see('topics');await assertTopicCloud(tiedTopics);
  // Long custom labels and large numbers need to fit without dropping a topic.
+ const longTopics=Array.from({length:10},(_,i)=>['梳理季度经营情况报'+String.fromCharCode(65+i),1200-i]);
  await patch({chat:20000,webText:{coverage:18000,
-   topics:Array.from({length:10},(_,i)=>['梳理季度经营情况报'+String.fromCharCode(65+i),1200-i]),
+   topics:longTopics,
    terms:[['Python',12],['数据处理',10],['跨行业研究',9]]}});
  await see('topics');
- assert.equal(await p.locator('.topic-list li').count(),10);
+ await assertTopicCloud(longTopics);
  assert(await p.locator('main').evaluate(el=>el.scrollHeight<=el.clientHeight+3));
  assert((await p.innerText('#stage')).includes('18000 / 20000'));
+ // Company aggregates are independent of whether the recipient has any personal chat text.
+ const companyBase={people:2946,threshold:5};
+ const ordinals=Array.from('一二三四五六七八九十');
+ for(const companyLanguage of [undefined,{...companyBase,topics:[],phrases:[]}]){
+   await patch({companyLanguage});
+   assert.deepEqual(await p.evaluate(()=>pages.map(item=>item.id)),idx.filter(id=>id!=='company'));
+   await see('topics');await click('list');await click('ledger');
+   assert.equal(await p.locator('.ledger details[data-chapter=company]').count(),0);
+   await closed();
+ }
+ for(const companyLanguage of [
+   {...companyBase,topics:[['写周报',83]]},
+   {...companyBase,topics:[['翻译',6]],phrases:[['继续',8],['展开',5]]},
+   {...companyBase,topics:[],phrases:[['再短一点',1240],['说人话',746]]},
+   {...companyBase,topics:ordinals.map((k,i)=>['梳理第'+k+'季度经营情况',1200-i]),
+    phrases:ordinals.map((k,i)=>['请帮我把第'+k+'段再精简一点',1428-i])}
+ ]){
+   await patch({webText:undefined,companyLanguage});
+   const chapters=await p.evaluate(()=>pages.map(item=>item.id));
+   assert(!chapters.includes('topics')&&!chapters.includes('words')&&chapters.includes('company'));
+   await see('company');await assertCompanyCloud(companyLanguage);
+   if(companyKinds(companyLanguage).length===2){
+     const long=companyLanguage.phrases.length===10;
+     if(long)await capture('company-long');
+     await switchCompanyTabs(companyLanguage,companyLanguage.phrases.at(-1)[0],long?'company-long-phrase':null);
+   }else if(companyLanguage.phrases?.length){
+     await companyWord('说人话').click();
+     await assertCompanyCloud(companyLanguage,'phrases','说人话');
+   }
+ }
  await patch({peakCount:48,burstCount:47,total:11230,days:182,weeks:31});
  await see('medal');assert(await p.locator('.log-totals').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
  await see('peak');assert.equal(await p.locator('.envelopes svg').count(),48);
@@ -468,7 +665,7 @@ async function run(browser){
  assert.deepEqual(errors,[]);
  const grid=await browser.newPage({viewport:{width:1460,height:850}});
  const tiles=idx.map(id=>'390-'+id);
- for(const [k,g,w,cols] of [['new-look',['390-first','390-peak','390-medal'],350,3],['pair',['390-words','390-voice'],350,2],['voice-options',['cheer_holiday','cheer_models','cheer_token'],316,3],['preview',tiles,244,3],['island-record',['390-rest','390-record'],350,2],['language',['390-topics','390-words'],350,2],['moments',['390-people','390-words',...tenTiles],316,2],['update',['390-people','390-words',...tenTiles.slice(0,1)],318,tenTiles.length?3:2],['triptych',['390-rest','390-people','390-record','390-words'],296,4],['stitch-day',['390-cover','390-ports','390-peak','390-clock'],296,4],['desktop',['1366-rest','1366-habit','1366-people','1366-record'],666,2],['overview',idx.map(id=>'1366-'+id),442,3]]){
+ for(const [k,g,w,cols] of [['new-look',['390-first','390-peak','390-medal'],350,3],['pair',['390-words','390-voice'],350,2],['voice-options',['cheer_holiday','cheer_models','cheer_token'],316,3],['preview',tiles,244,4],['island-record',['390-rest','390-record'],350,2],['language',['390-topics','390-company','390-words'],350,3],['moments',['390-people','390-words',...tenTiles],316,2],['update',['390-people','390-words',...tenTiles.slice(0,1)],318,tenTiles.length?3:2],['triptych',['390-rest','390-people','390-record','390-words'],296,4],['stitch-day',['390-cover','390-ports','390-peak','390-clock'],296,4],['desktop',['1366-rest','1366-habit','1366-people','1366-record'],666,2],['overview',idx.map(id=>'1366-'+id),442,3]]){
   const s=g.map(name=>'<img src="data:image/jpeg;base64,'+fs.readFileSync(path.join(qa,name+'.jpg')).toString('base64')+'">').join('');
   await grid.setContent('<body style="margin:0;"><main style="padding:16px;width:max-content;display:grid;grid-template-columns:repeat('+cols+','+w+'px);gap:16px;background:#dae3ed"><style>img{width:100%;border-radius:3px}</style>'+s+'</main>');
   await grid.locator('main').screenshot({path:path.join(qa,k+'.jpg'),type:'jpeg',quality:95});

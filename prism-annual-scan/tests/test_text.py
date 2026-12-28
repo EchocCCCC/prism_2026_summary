@@ -94,7 +94,10 @@ class WebTextTests(unittest.TestCase):
 
     def test_varied_context_and_sparse_styles(self):
         rows = messages('直奔主题，整理表格','写一封邮件。直奔主题','编写公式，直奔主题')
-        self.assertEqual(extract(rows,'u')['phrases'],[['直奔主题',3]])
+        heard = set()
+        personal = extract(rows,'u',phrase_sink=lambda _, phrases: heard.update(phrases))
+        self.assertEqual(personal['phrases'],[['直奔主题',3]])
+        self.assertIn('直奔主题',heard)
         self.assertNotIn('phrases',extract(rows[:2],'u'))
         for row in rows:
             row['ts']='2026-03-01 01:00:00'
@@ -104,6 +107,46 @@ class WebTextTests(unittest.TestCase):
             self.assertNotIn('phrases',d,part)
         self.assertNotIn('phrases',extract([dict(r,is_paste=True) for r in messages(*['留白多点']*3)],'u'))
         self.assertNotIn('annualChars',extract(messages('我的你我','的的我','你你我'),'u'))
+
+    def test_company_phrases_are_per_person_not_personal_rankings(self):
+        phrases = {'你太蠢了','你怎么这么笨','你也太笨了吧','再短一点','你又理解错了',
+                   '你又把顺序搞反了','先把顺序倒过来','继续','真笨','你有点蠢了','别再动格式','不要再改格式'}
+        rows = messages(*sorted(phrases),'你太蠢了！你太蠢了。','请再短一点吧','请帮我再短一点')
+        for row in rows:
+            row['ts'] = rows[0]['ts']
+        out=[]
+        personal = make_extra(rows,'u',phrase_sink=lambda user, words: out.append((user,words)))
+        self.assertNotIn('phrases',personal['webText'])
+        self.assertEqual(out,[('u',phrases)])
+        self.assertEqual(personal,make_extra(rows,'u'))
+        self.assertNotIn('你太蠢了',json.dumps(personal,ensure_ascii=False))
+
+    def test_only_feedback_to_prism_not_examples_or_other_speakers(self):
+        filtered = ('比如，你太蠢了','他对我说，你太蠢了','你太蠢了，翻译成英文。',
+                    '帮我翻译，你怎么这么笨','我不是说你太蠢了','这句“你太蠢了”怎么改',
+                    '你太蠢了 这句话怎么说','举个例子：你太蠢了','别说，你太蠢了',
+                    '王经理，你太蠢了','张三，你太蠢了','请让王明再短一点',
+                    '李四太蠢了','王五说你太蠢了','你太蠢了，是王五说的','请联系王经理','不要再短一点','把再短一点翻成英语',
+                    '“再短一点”','> 你太蠢了','`你也太笨了吧`','https://example.com/再短一点',
+                    '你太蠢了，https://example.com','邮件原文：你太蠢了','你的工号是多少')
+        rows = messages(*filtered)
+        for change in ({'is_paste':True},{'is_auto':True},{'role':'assistant'},
+                       {'client':'lark'},{'user':'v'},{'client':'desktop'}):
+            rows.append(dict(rows[0],id=str(len(rows)),text='你太蠢了',**change))
+        out = []
+        make_extra(rows,'u',phrase_sink=lambda user, words:out.append((user, words)))
+        self.assertEqual(out,[('u',set())])
+        for sample in filtered:
+            with self.subTest(sample=sample):
+                self.assertNotIn('phrases', extract(messages(*[sample]*3),'u'))
+
+    def test_personal_feedback_requires_independent_days(self):
+        rows=messages(*['你太蠢了，重新算']*3)
+        self.assertIn(['你太蠢了',3],extract(rows,'u')['phrases'])
+        self.assertNotIn('phrases',extract(rows[:2],'u'))
+        for row in rows:
+            row['ts']=rows[0]['ts']
+        self.assertNotIn('phrases',extract(rows,'u'))
 
     def test_standalone_discovery_and_near_duplicates(self):
         rows = messages('言简意赅','言简意赅!','言简意赅。','再短点','再短点','再短点','再短一点','再短一点','再短一点')

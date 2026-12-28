@@ -1,5 +1,6 @@
 """以逐人扫描为基准，检查批量命令的分组、公司统计和输出边界。"""
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -8,6 +9,7 @@ import unittest
 
 TOOLS = Path(__file__).resolve().parents[1] / 'scripts'
 sys.path.insert(0, str(TOOLS))
+from batch import company_language
 from scan import DEFAULT_END, make_data
 from text_scan import make_extra
 
@@ -54,6 +56,122 @@ class Batch(unittest.TestCase):
         return subprocess.run([sys.executable, '-B', TOOLS/'batch.py', '--events', self.events,
                                '--company', '--out', self.out, *args], cwd=self.work,
                               capture_output=True, text=True)
+
+    def rebuild(self, source, target, *args):
+        return subprocess.run([sys.executable, '-B', TOOLS/'batch.py', '--from-manifest', source,
+                               '--company', '--out', target, *args], cwd=self.work,
+                              capture_output=True, text=True)
+
+    def language_sample(self, *args):
+        rows, texts = [], []
+        for i,user in enumerate(self.users):
+            words = ['再短一点']*3 + ['帮我整理 Excel 表格']*2
+            if i<2:
+                words += ['翻译']*2
+            for day,word in enumerate(words,1):
+                row = event(user,day,f'2026-01-{day:02} 10:00:05')
+                rows.append(row)
+                if i<3 or (i==3 and day==1):
+                    texts.append(dict(row,role='user',text=word))
+        self.save(self.events,rows)
+        self.save(self.web,texts)
+        result = self.invoke('--web',self.web,'--threshold','3','--end','2026-01-12',
+                             '--full-history','--include-web-regenerations',*args)
+        self.assertEqual(result.returncode,0,result.stderr)
+        return json.loads((self.out/'manifest.json').read_text(encoding='utf-8'))
+
+    def test_company_language_counts_people_and_filters_each_topic(self):
+        review = self.work/'review.json'
+        source = self.language_sample('--phrase-review-out',review)
+        self.assertTrue(review.is_file())
+        expected = dict(people=4,threshold=3,topics=[['整理表格',3]],phrases=[['再短一点',4]])
+        for relative in source['profiles'].values():
+            p = json.loads((self.out/relative).read_text(encoding='utf-8'))
+            self.assertEqual(p['companyLanguage'],expected)
+            self.assertEqual(list(p)[-1],'companyLanguage')
+        self.assertEqual(p['webText'],{})
+
+    def test_topic_ties_duplicates_and_empty_groups(self):
+        names = ['写周报','整理表格','翻译','写邮件','整理会议纪要','数据分析',
+                 '写脚本','润色文案','编写公式','做演示文稿','排查代码问题']
+        profiles = {i:dict(webText=dict(coverage=30,topics=[[s,2] for s in names if s!=names[i]]))
+                    for i in range(len(names))}
+        words = company_language(profiles,10,[])
+        self.assertEqual(words['topics'],[[s,10] for s in sorted(names)[:10]])
+        self.assertFalse(words['phrases'])
+        self.assertIsNone(company_language(profiles,11,[]))
+        profiles = {1:dict(webText=dict(coverage=9,topics=[['翻译',2],[' 翻译 ',2],['项目经理',3]])),
+                    2:dict(webText=dict(coverage=1,terms=[['Excel',1]]))}
+        self.assertIsNone(company_language(profiles,2,[]))
+        self.assertEqual(company_language(profiles,1,[])['topics'],[['翻译',1]])
+
+    def test_rebuild_without_raw_text_uses_only_saved_expressions(self):
+        manifest = self.language_sample()
+        self.events.unlink()
+        self.web.unlink()
+        original = {}
+        for user,relative in manifest['profiles'].items():
+            path = self.out/relative
+            p = json.loads(path.read_text(encoding='utf-8'))
+            del p['companyLanguage']
+            if user=='u01':
+                del p['webText']['phrases']  # 旧版单值
+            if user=='u02':
+                del p['webText']['phrase']   # 仅有列表
+            path.write_text(json.dumps(p),encoding='utf-8')
+            original[relative] = p
+        target = self.work/'rebuild'
+        candidates = self.work/'candidates.json'
+        result = self.rebuild(self.out,target,'--phrase-review-out',candidates)
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertEqual(json.loads((target/'manifest.json').read_text(encoding='utf-8')),manifest)
+        for relative,p in original.items():
+            self.assertEqual(json.loads((self.out/relative).read_text(encoding='utf-8')),p)
+            after = json.loads((target/relative).read_text(encoding='utf-8'))
+            self.assertEqual(after.pop('companyLanguage'),dict(
+                people=4,threshold=3,topics=[['整理表格',3]],phrases=[['再短一点',3]]))
+            self.assertEqual(after,p)
+        review = json.loads(candidates.read_text(encoding='utf-8'))
+        decision = self.work/'decision.json'
+        decision.write_text(json.dumps(dict(batch=review['batch'],groups=[
+            dict(label=None,members=[item['id'] for item in review['items']])])),encoding='utf-8')
+        final = self.work/'final'
+        result = self.rebuild(target/'manifest.json',final,'--phrase-review',decision)
+        self.assertEqual(result.returncode,0,result.stderr)
+        p = json.loads((final/manifest['profiles']['u01']).read_text(encoding='utf-8'))
+        self.assertEqual(p['companyLanguage']['phrases'],[])
+        self.assertEqual(p['companyLanguage']['topics'],[['整理表格',3]])
+
+    def test_rebuild_rejects_conflicting_settings_and_mixed_or_repeated_files(self):
+        manifest = self.language_sample()
+        source = self.out/'manifest.json'
+        target = self.work/'new'
+        for args in (['--end',manifest['end']],['--web',self.web],['--threshold','1'],
+                     ['--phrase-review-out',self.out/'review.json'],
+                     ['--phrase-review-out',target/'review.json'],
+                     ['--phrase-review-out',self.events]):
+            with self.subTest(args=args):
+                self.assertNotEqual(self.rebuild(source,target,*args).returncode,0)
+                self.assertFalse(target.exists())
+        self.assertNotEqual(self.rebuild(source,self.out/'nested').returncode,0)
+        self.assertNotEqual(self.rebuild(source,self.out).returncode,0)
+        paths = manifest['profiles']
+        for changed in (dict(end='2026-01-15'),dict(webCoverage=0),dict(fullHistory=False),
+                        dict(profiles=dict(paths,u02=paths['u01'])),
+                        dict(profiles=dict(paths,u01='../outside.json'))):
+            with self.subTest(fields=changed):
+                source.write_text(json.dumps(dict(manifest,**changed)),encoding='utf-8')
+                self.assertNotEqual(self.rebuild(source,target).returncode,0)
+                self.assertFalse(target.exists())
+        source.write_text(json.dumps(manifest),encoding='utf-8')
+        reused = self.out/paths['u02']
+        reused.unlink()
+        reused.symlink_to(self.out/paths['u01'])
+        self.assertNotEqual(self.rebuild(source,target).returncode,0)
+        reused.unlink()
+        os.link(self.out/paths['u01'],reused)
+        self.assertNotEqual(self.rebuild(source,target).returncode,0)
+        self.assertFalse(target.exists())
 
     def compare(self, web=False, history=False, threshold=5, end=DEFAULT_END, calendar=None):
         args = ['--web', self.web] if web else []

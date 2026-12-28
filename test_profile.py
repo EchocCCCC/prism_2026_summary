@@ -25,6 +25,35 @@ class ProfileTests(unittest.TestCase):
             write_json(output, self.demo)
             self.assertEqual(output.read_bytes(), (make.ROOT/'demo.json').read_bytes())
 
+    def test_company_language_optional_and_demo_respects_threshold(self):
+        legacy = self.demo.copy()
+        words = legacy.pop('companyLanguage')
+        make.verify_profile(legacy)
+        self.assertEqual(list(self.demo)[-1],'companyLanguage')
+        self.assertEqual(set(words),{'people','threshold','topics','phrases'})
+        self.assertNotIn('companyLanguage',scan.make_data(demo=True,threshold=words['people']+1))
+        for key in ('topics','phrases'):
+            only = dict(people=5,threshold=5,topics=[],phrases=[])
+            only[key] = [['再短一点',5],['说人话',5]]
+            make.verify_profile(dict(legacy,companyLanguage=only))
+
+    def test_company_language_rejects_invalid_data(self):
+        words = dict(people=7,threshold=5,topics=[['翻译',7]],phrases=[['再短一点',6]])
+        for changes in [
+            dict(people=0),dict(people=True),dict(people=self.demo['companySize']+1),
+            dict(threshold=0),dict(threshold=8),dict(threshold=True),
+            dict(terms=[]),dict(raw='敏感'),dict(topics=[],phrases=[]),
+            dict(topics='翻译'),dict(topics=[['项目经理',5]]),dict(topics=[['字',6]]),
+            dict(topics=[['字'*11,5]]),dict(topics=[['翻译',5],['翻译',5]]),
+            dict(phrases=[['继续',4]]),dict(phrases=[['继续',8]]),dict(phrases=[['继续',5.0]]),
+            dict(phrases=[['继续',5],['再短一点',6]]),dict(phrases=[['继续',6],['再短一点',6]]),
+            dict(phrases=[['继续',5,'附加信息']]),dict(phrases=[['English',5]]),
+            dict(phrases=[['请发给经理',5]]),dict(phrases=[['再'*13,5]]),
+            dict(phrases=[[f'给{chr(0x4e00+i)}',5] for i in range(11)]),
+        ]:
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                make.verify_profile(dict(self.demo,companyLanguage=dict(words,**changes)))
+
     def test_legacy_profile_cannot_reuse_minute_count(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory)/'legacy.json'

@@ -50,6 +50,20 @@ python3 -B make.py --events events.jsonl --user u01 --web web.jsonl --out work/u
 
 网页和飞书卡片在正文中省略和话题重叠的关键词。口头禅、常用开场和常用字也会去重。个人汇总和网页「数据附页」保留各项计数。
 
+## 公司词云与口头禅聚类
+
+单人 `make.py --events … --company` 只做公司纪录等元数据对照。生成全员词云请从项目根目录运行以下命令。`--events` 与 `--web` 均须按归并代号升序排列。
+
+```sh
+python3 -B prism-annual-scan/scripts/batch.py --company --events events.jsonl --web web.jsonl --out work/draft --phrase-review-out work/candidates.json
+python3 -B prism-annual-scan/scripts/batch.py --company --events events.jsonl --web web.jsonl --out work/final --phrase-review work/decisions.json
+python3 -B make.py --profile work/final/000001/profile.json --out preview/000001
+```
+
+第一步会直接生成规则版。需要语义复核时，在获准的内部环境用[公司口头禅聚类步骤](prism-annual-scan/references/phrase-clusters.md)对候选分组，得到 `work/decisions.json`，再运行第二步。第三步只使用最终清单里的个人资料，示例编号按实际文件替换。复核候选含短句原文，须与可发放的报告分开。
+
+已完成全员统计时，两轮可将 `--events events.jsonl --web web.jsonl` 换成 `--from-manifest work/old/manifest.json`。复用旧批次只能统计当时保存下来的口头禅，无法补出未入选个人前三的说法。完整正文扫描还可统计不同人各自只说了一次的相近表达。
+
 ## 船长来信如何生成
 
 演示版的信取自模拟汇总。使用 `--events` 和 `--web` 时，本地脚本会从个人的网页 Chat 中统计话题、关键词与常说短句。默认写信无需模型，卡片和网页版共用 `profile.json` 里的 `webText.letter`。

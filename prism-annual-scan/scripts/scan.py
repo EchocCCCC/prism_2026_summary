@@ -5,14 +5,25 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 import re
 
-from annual_stats import CLIENTS, aggregate, dateof, read, weekly_run
+from annual_stats import CLIENTS, aggregate, dateof, read, week, weekly_run
 from message_flags import excluded, lark_triggered
-from text_scan import EXPRESSION_LIMIT, TERM_LIMIT, TOPIC_LIMIT, proof, read_rows
+from text_scan import EXPRESSION_LIMIT, PRIVATE, TERM_LIMIT, TOPIC_LIMIT, proof, read_rows
 
 ROOT = Path(__file__).resolve().parent
 START, DEFAULT_END = '2026-01-01', '2026-12-22'
 WINDOW_SECONDS = 600
 PORTS = {'web': '网页端', 'desktop': '桌面端', 'lark': '飞书端'}
+COMPANY_WORD_LIMIT = 10
+PROFILE_FIELDS = set("""
+demo start end days total web lark desktop chat previousChat previousWeb firstByPort run runStart runEnd first firstPort
+met yearFirst yearPort first100 last100 monthCounts gapDays returnTime month monthCount
+months daysTen weeks weekStart weekEnd weekdays peakWeekStart peakWeekEnd peakWeekCount avgFirst avgLast early late
+sameTime sameDays beforeNine twice peakHour peakHourDays hourCounts bandCounts restDays restMessages
+weekends weekendDays weekendMessages holidayNames holidayDays holidayMessages restPeak holidayPeak peakDay peakCount
+burstCount burstStart burstEnd milestone moment windowSeconds momentPort webText maxima companySize records
+busiestDay busiestPeople busiestHour busiestHourPeople others grandTotal earlier sameDay
+joinedAfter earlyPercent
+""".split())
 
 
 def events_of(path, person, end, history, include_web_regenerations=False):
@@ -152,6 +163,35 @@ def company_fields(info, mine, threshold, history):
         joinedAfter=info['joinedAfter'] if show_history else None,
         earlyPercent=rate(info['joinedAfter'], grand) if show_history else None,
     )
+
+
+def company_label(category, label):
+    """公司展示仅接受审核后的短标签，个人统计中允许的格式更宽。"""
+    pattern = r'[一-鿿]{2,10}' if category == 'topics' else r'[一-鿿]{2,12}'
+    return isinstance(label,str) and re.fullmatch(pattern,label) and not PRIVATE.search(label)
+
+
+def verify_company_language(group, size):
+    if not isinstance(group,dict) or set(group) != {'people','threshold','topics','phrases'}:
+        raise ValueError('全员词云只接受人数、展示门槛、话题与口头禅。')
+    people, minimum = group['people'], group['threshold']
+    if (any(type(n) is not int for n in (size,people,minimum))
+            or not 1 <= minimum <= people <= size):
+        raise ValueError('全员词云的门槛、正文覆盖人数与公司人数不一致。')
+    for key in ('topics','phrases'):
+        words = group[key]
+        if not isinstance(words,list) or len(words)>COMPANY_WORD_LIMIT:
+            raise ValueError(f'全员词云每类最多 {COMPANY_WORD_LIMIT} 项。')
+        seen = set()
+        for pair in words:
+            if (not isinstance(pair,list) or len(pair)!=2 or not company_label(key,pair[0])
+                    or pair[0] in seen or type(pair[1]) is not int or not minimum<=pair[1]<=people):
+                raise ValueError('请核对全员词云的标签、重复项与人数，勿包含敏感信息。')
+            seen.add(pair[0])
+        if words != sorted(words,key=lambda pair:(-pair[1],pair[0])):
+            raise ValueError('全员词云按人数降序排列，同人数时按标签升序。')
+    if not group['topics'] and not group['phrases']:
+        raise ValueError('无可展示内容时应省略全员词云。')
 
 
 def safe_text(source, chat):
@@ -347,7 +387,7 @@ def profile_from_rows(personal, user, cal, end, full_history, attrs, is_sample,
             previous_web += 1
             if event['client'] == 'web_chat' and not event.get('is_regeneration'):
                 previous_chat += 1
-    return dict(
+    result = dict(
         demo=is_sample, start=day(s['start']), end=day(s['end']), days=s['days'], total=s['total'],
         web=labels['网页端'], lark=labels['飞书端'], desktop=labels['桌面端'],
         chat=s['chat'], previousChat=previous_chat if full_history else None,
@@ -383,6 +423,109 @@ def profile_from_rows(personal, user, cal, end, full_history, attrs, is_sample,
         webText=scoped_text(attrs.get('webText'),s['chat']),
         **company_fields(group,mine,threshold,full_history)
     )
+    if demo and 'companyLanguage' in attrs:
+        language = attrs['companyLanguage']
+        verify_company_language(language, group['size'])
+        filtered = {key:[row for row in language[key] if row[1]>=threshold]
+                    for key in ('topics','phrases')}
+        if any(filtered.values()):
+            result['companyLanguage'] = dict(language,threshold=threshold,**filtered)
+    return result
+
+
+def verify_records(data):
+    """个人指标、公司最高和差值各有展示入口，发布前核对同一组数字。"""
+    records, maxima, size = data['records'], data['maxima'], data['companySize']
+    if records is None:
+        if any(v is not None for v in (maxima, size, data['others'])):
+            raise ValueError('缺少公司纪录时，公司最高值、同期人数和窗口人数应同时为空。')
+        return
+    keys = {'total': '消息总数', 'days': '使用天数', 'weeks': '最长连续使用周数', 'peakCount': '一天最多消息数'}
+    if (not isinstance(records, list) or len(records) != len(keys)
+            or not isinstance(maxima, list) or len(maxima) != len(keys)
+            or type(size) is not int or size < 1):
+        raise ValueError('请核对四项公司纪录、最高值和同期参与人数。')
+    others = data['others']
+    if others is not None and (type(others) is not int or not 0 <= others < size):
+        raise ValueError('这一时刻的同事人数应从同期参与人数中扣除本人。')
+    shape = {'value','max','participants','tiedFirst','gap','percent'}
+    for key, record, highest in zip(keys, records, maxima):
+        value = data[key]
+        if (not isinstance(record, dict) or set(record) != shape
+                or any(type(record[k]) is not int for k in shape - {'percent'})
+                or type(value) is not int or type(highest) is not int or not 1 <= value <= highest
+                or record['value'] != value or record['max'] != highest
+                or record['gap'] != highest-value or record['participants'] != size
+                or not 1 <= record['tiedFirst'] <= size
+                or type(record['percent']) not in (int, float) or not 0 <= record['percent'] < 100):
+            raise ValueError(f'请核对公司纪录「{keys[key]}」的个人值、最高值、差值、人数和百分比。')
+
+
+def verify_profile(data):
+    if (type(data.get('windowSeconds')) is not int or data['windowSeconds'] != WINDOW_SECONDS
+            or not {'firstByPort','previousWeb'} <= data.keys()):
+        raise ValueError('个人资料版本或统计口径不匹配。旧版无法还原三端首次、网页同期和前后各 10 分钟的人数，请用新版 scan.py 或 batch.py 重新扫数。')
+    if type(data.get('demo')) is not bool or set(data) - {'companyLanguage'} != PROFILE_FIELDS:
+        raise ValueError('需要本包 scan.py 生成的完整个人资料，不能加入额外标识或正文。')
+    if safe_text(data['webText'],data['chat']) != data['webText']:
+        raise ValueError('请核对网页 Chat 汇总和回信，去除未审核字段。')
+
+    def parse_day(value):
+        day = datetime.strptime(value, '%Y.%m.%d').date()
+        if value != day.strftime('%Y.%m.%d'):
+            raise ValueError('日期请使用 YYYY.MM.DD。')
+        return day
+
+    begin, end, first, last = (parse_day(data[k]) for k in ('start','end','weekStart','weekEnd'))
+    history = data['first'] is not None
+    ports = data['firstByPort']
+    if not isinstance(ports, dict) or set(ports) != set(PORTS):
+        raise ValueError('三端首次使用时间需分别提供 web、desktop、lark。')
+    for key, value in ports.items():
+        if value is None and data[key] == 0:
+            continue
+        if not isinstance(value, str) or not re.fullmatch(r'\d{4}\.\d{2}\.\d{2} (?:[01]\d|2[0-3]):[0-5]\d', value):
+            raise ValueError('首次使用时间请使用 YYYY.MM.DD HH:mm，没有记录时请填 null。')
+        port_date = parse_day(value[:10])
+        if (port_date > end or (not history and port_date < begin)
+                or (data[key] == 0 and port_date >= begin)):
+            raise ValueError('请核对三端首次使用时间、统计区间和条数。')
+    oldest = min((v for v in ports.values() if v is not None), default=None)
+    if oldest != (data['first'] if history else data['yearFirst']):
+        raise ValueError('三端首次使用时间与最早一条消息不符。')
+    previous = data['previousWeb'], data['previousChat']
+    if ((history and (any(type(n) is not int for n in previous) or not 0 <= previous[1] <= previous[0]))
+            or (not history and previous != (None, None))):
+        raise ValueError('请用同一批完整历史核对去年同期网页和网页 Chat 条数。')
+    if (not begin <= first <= last <= end or (first != begin and first.weekday() != 0)
+            or (last != end and last.weekday() != 6) or type(data['weeks']) is not int
+            or data['weeks'] != (week(last)-week(first)).days//7+1):
+        raise ValueError('请核对连续使用周数和首末周的日期范围。')
+    for key in ('rest','holiday'):
+        peak, count = data[key+'Peak'], data[key+'Messages']
+        if peak is None and count == 0:
+            continue
+        if (not isinstance(peak,dict) or set(peak) != {'date','kind','count','first','last','minutes'}
+                or not begin <= parse_day(peak['date']) <= end
+                or not re.fullmatch(r'[\w ·]{1,24}', peak['kind'])
+                or type(peak['count']) is not int or not 1 <= peak['count'] <= count
+                or type(peak['minutes']) is not int or peak['minutes'] < 0
+                or any(not re.fullmatch(r'(?:[01]\d|2[0-3]):[0-5]\d', peak[t]) for t in ('first','last'))):
+            raise ValueError('请核对休息日和假期中消息最多一天的日期、类别、条数及时间。')
+        start_time, end_time = (datetime.strptime(peak[t], '%H:%M') for t in ('first','last'))
+        if (end_time-start_time).total_seconds() != 60*peak['minutes'] or (
+                peak['count'] == 1 and peak['minutes'] != 0):
+            raise ValueError('休息日和假期的时间跨度须与当天首末消息一致。')
+    verify_records(data)
+    if 'companyLanguage' in data:
+        verify_company_language(data['companyLanguage'], data['companySize'])
+    for k, value in data.items():
+        if k not in ('records','webText','companyLanguage','restPeak','holidayPeak','firstByPort') and (isinstance(value,dict) or
+                isinstance(value,list) and any(isinstance(v,(dict,list)) for v in value)):
+            raise ValueError('请勿把原始消息或其他嵌套对象放入个人资料。')
+    if (len(data['monthCounts']) != 12 or len(data['weekdays']) != 7 or
+            sum(data['monthCounts']) != data['total'] or sum(data['weekdays']) != data['days']):
+        raise ValueError('请核对每月消息总量和每周使用天数。')
 
 
 def main():

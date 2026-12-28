@@ -14,7 +14,7 @@ const afterHours=nightHours;
 const scenes={
  cover:['horizon',0,'sky'],first:['induction',0,'sky'],ports:['devices',0,'sky'],habit:['devices',1,'paper'],
  compass:['tides',1,'paper'],clock:afterHours?['night',0,'midnight']:['tides',1,'paper'],rest:['tides',0,'sky'],
- peak:['summit',1,'paper'],people:['memory',0,'sky'],record:['summit',0,'sky'],topics:['manuscript',0,'mint'],
+ peak:['summit',1,'paper'],people:['memory',0,'sky'],record:['summit',0,'sky'],topics:['manuscript',0,'mint'],company:['broadcast',0,'sky'],
  words:['letters',1,'sky'],voice:['memory',1,'sky'],
  letter:['letters',0,'sand'],medal:['memory',1,'sky']
 };
@@ -24,7 +24,7 @@ function landscape(id){
  function panel(name,slot,extra=''){
    const el=document.createElement('div'),img=new Image();
    el.className='panel tile-'+name+' cell'+slot+extra;
-   if(['horizon','induction','upward','welcome'].includes(name))el.classList.add('full');
+   if(['horizon','induction','upward','welcome','broadcast'].includes(name))el.classList.add('full');
    img.alt='';img.draggable=false;img.src=art[name];el.append(img);frame.append(el)
  }
  panel(file,cell);
@@ -44,7 +44,8 @@ function hang(item){
   compass:[69.7,65.9,19,15,0,'',''],
   clock:afterHours?[50,24,76,24,0,'','']:[69.7,66,20,15,0,'',''],
   peak:[71.5,68.8,31,29,-1,'单日最多',P.peakDay],
-  topics:[78.6,40.3,29.8,43,0,terms[0]?'关键词':'常聊的话题',terms[0]?n(terms[0][1])+' 天提起':n(topics[0]?.[1])+' 条消息'],
+  topics:[78.6,40.3,29.8,43,0,terms[0]?'关键词':topics.length>1?'我们聊过':'常聊的话题',
+     terms[0]?n(terms[0][1])+' 天提起':topics.length>1?'个常见话题':n(topics[0]?.[1])+' 条消息'],
   words:[68.6,22.5,42,26,-1,'','']
  };
  const slot=slots[id];if(!slot)return;
@@ -168,6 +169,175 @@ function bindMonths(){
  };
  pick(Math.max(0,months.indexOf(Math.max(...months))))
 }
+// Pack at most ten circles. Place each beside two neighbours, then try rotations
+// of the cluster to fit the page without stretching the circles on a wide screen.
+function packTopics(radii,width,height){
+ let best;
+ for(const aspect of [1,Math.sqrt(width/height),width/height]){
+   const points=[{x:0,y:0,r:radii[0]},{x:radii[0]+radii[1],y:0,r:radii[1]}];
+   for(const r of radii.slice(2)){
+     let next;
+     function tryPoint(x,y){
+       const cost=(x/aspect)**2+y*y;
+       if(next&&next.cost<=cost)return;
+       if(points.some(p=>(p.x-x)**2+(p.y-y)**2<(r+p.r)**2-1e-7))return;
+       next={x,y,r,cost};
+     }
+     points.forEach((a,i)=>{
+       tryPoint(a.x+a.r+r,a.y);
+       tryPoint(a.x-a.r-r,a.y);
+       for(const b of points.slice(0,i)){
+         const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);
+         if(d>a.r+b.r+2*r)continue;
+         const t=((a.r+r)**2-(b.r+r)**2+d*d)/(2*d*d);
+         const u=Math.sqrt(Math.max(0,((a.r+r)/d)**2-t*t));
+         tryPoint(a.x+dx*t+dy*u,a.y+dy*t-dx*u);
+         tryPoint(a.x+dx*t-dy*u,a.y+dy*t+dx*u);
+       }
+     });
+     points.push(next);
+   }
+   for(let degrees=-90;degrees<90;degrees+=4){
+     const angle=degrees*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
+     const rotated=points.map(({x,y,r})=>({x:x*c-y*s,y:x*s+y*c,r}));
+     const left=Math.min(...rotated.map(p=>p.x-p.r)),right=Math.max(...rotated.map(p=>p.x+p.r));
+     const top=Math.min(...rotated.map(p=>p.y-p.r)),bottom=Math.max(...rotated.map(p=>p.y+p.r));
+     const scale=Math.min(width/(right-left),height/(bottom-top));
+     const cx=(left+right)/2,cy=(top+bottom)/2;
+     const score=scale*(1-.045*Math.hypot(cx,cy));
+     if(!best||best.score<score)best={score,scale,cx,cy,rotated};
+   }
+ }
+ return best;
+}
+function fitTopicCloud(){
+ const cloud=stage.querySelector('.topic-cloud');
+ if(!cloud)return;
+ const width=cloud.clientWidth,height=cloud.clientHeight;
+ if(!width||!height)return;
+ const largest=Math.max(...topics.map(([,count])=>count));
+ // A small base area leaves room for very rare labels. Ties always share a diameter.
+ const base=width<300 ? .30 : .21,gap=.048;
+ const radii=topics.map(([,count])=>Math.sqrt(base+(1-base)*count/largest)+gap);
+ const {scale,cx,cy,rotated}=packTopics(radii,width,height);
+ rotated.forEach(({x,y,r},i)=>{
+   const el=cloud.children[i],d=2*(r-gap)*scale;
+   const [label,count]=topics[i],length=Array.from(label).length;
+   el.style.width=el.style.height=d+'px';
+   el.style.left=(width/2+(x-cx)*scale-d/2)+'px';
+   el.style.top=(height/2+(y-cy)*scale*(rotated[1].y>cy?-1:1)-d/2)+'px';
+   const size=Math.min(36,Math.max(12,d*(el.classList.contains('lead') ? .175 : .16)));
+   const two=length>=6||length>=4&&d*.795/length<10.5;
+   const split=length===6?2:Math.ceil(length/2);
+   const name=el.querySelector('span'),letters=Array.from(label);
+   name.textContent=label;
+   if(two)name.replaceChildren(letters.slice(0,split).join(''),document.createElement('br'),letters.slice(split).join(''));
+   const cols=two?Math.max(split,length-split):length;
+   const font=Math.min(size,d*(two ? .75 : .795)/cols,d*(two ? .197 : .28));
+   el.style.setProperty('--title-size',font+'px');
+   el.style.setProperty('--count-size',Math.min(29,Math.max(11,d*.151),d*.77/(n(count).length*.59+1.2))+'px');
+ });
+}
+function bindTopicCloud(){
+ const cloud=stage.querySelector('.topic-cloud');
+ if(!cloud)return;
+ const stamp=stage.querySelector('.stamp'),initial=stamp.innerHTML;
+ const buttons=[...cloud.querySelectorAll('button')];
+ let selected=-1,shown=-1;
+ function show(i){
+   if(i===shown)return;
+   shown=i;
+   stamp.innerHTML=initial;
+   if(i>=0){
+     const [word,count]=topics[i],letters=Array.from(word);
+     const name=stamp.querySelector('strong');
+     name.textContent=word;
+     if(letters.length>5){
+       const cut=letters.length===6?2:Math.ceil(letters.length/2);
+       name.replaceChildren(letters.slice(0,cut).join(''),document.createElement('br'),letters.slice(cut).join(''));
+     }
+     stamp.firstElementChild.textContent='年度话题';
+     stamp.lastElementChild.textContent=n(count)+' 条消息';
+   }
+   fitStamp();
+   if(effects)stamp.animate([{opacity:.45,scale:'.92'},{opacity:1,scale:'1'}],{duration:210,easing:'ease-out'});
+ }
+ function select(i){
+   selected=i;
+   buttons.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
+   show(i);
+ }
+ buttons.forEach((button,i)=>{
+   button.onpointerenter=e=>{if(e.pointerType==='mouse')show(i)};
+   button.onpointerleave=e=>{if(e.pointerType==='mouse')show(selected)};
+   button.onclick=()=>select(selected===i?-1:i);
+   button.onkeydown=e=>{if(e.key==='Escape')select(-1)};
+ });
+}
+function bindCompanyCloud(){
+ const tabs=[...stage.querySelectorAll('.company-tabs button')];
+ const cloud=stage.querySelector('.company-cloud'),note=stage.querySelector('.company-choice');
+ const picks={topics:0,phrases:0};
+ function choose(kind,animate){
+   tabs.forEach(btn=>btn.setAttribute('aria-pressed',String(kind===btn.dataset.kind)));
+   const words=shared[kind];
+   cloud.innerHTML=words.map(([text,people])=>
+     `<button type="button" data-kind="${kind}" data-people="${people}" aria-label="${esc(text)}${kind==='phrases'?'及相近说法':''}，${n(people)} 人">${esc(text)}</button>`).join('');
+   function focusWord(i,motion){
+     picks[kind]=i;
+     const [text,people]=words[i];
+     [...cloud.children].forEach((b,k)=>b.setAttribute('aria-pressed',String(i===k)));
+     const detail=kind==='phrases'?'说过相近的话':'聊过这个话题';
+     note.setAttribute('aria-label',text+'，'+n(people)+' 人'+detail);
+     note.innerHTML=`<b>${n(people)}</b> 人${detail}`;
+     fitCompanyCloud();
+     if(effects&&motion){
+       [cloud.children[i],note].forEach(el=>el.animate([{opacity:0,scale:'.92'},{opacity:1,scale:'1'}],{duration:260,easing:'ease-out'}));
+     }
+   }
+   [...cloud.children].forEach((b,i)=>b.onclick=()=>focusWord(i,true));
+   focusWord(picks[kind],animate);
+ }
+ tabs.forEach(tab=>tab.onclick=()=>choose(tab.dataset.kind,true));
+ choose(tabs[0].dataset.kind,false);
+}
+// The selected word shares its centre with its count. All other words keep
+// their people-based weights and sit in non-overlapping regions of the sky.
+function fitCompanyCloud(){
+ const cloud=stage.querySelector('.company-cloud');
+ const buttons=[...cloud.children],width=cloud.clientWidth,height=cloud.clientHeight;
+ const note=stage.querySelector('.company-choice');
+ if(!width||!height||!buttons.length)return;
+ const current=buttons.find(btn=>btn.getAttribute('aria-pressed')==='true');
+ const rest=buttons.filter(btn=>btn!==current);
+ const max=Math.max(...buttons.map(btn=>Number(btn.dataset.people)));
+ // Centre x, centre y, maximum width and height, in percent.
+ const slots=[[49,10,36,19],[58,87,35,20],[13,33,25,19],[87.5,71,24.5,18],
+              [23,83,30,19],[83,20,30,18],[10,59,19.5,18],[89,43,21,18],[15,12,25,18]];
+ const order=[[],[0],[0,1],[0,3,4],[0,1,2,3],[0,1,2,3,5],[0,1,2,3,4,5],
+              [0,1,2,3,4,5,6],[0,1,2,3,4,5,6,7],[0,1,2,3,4,5,6,7,8]][rest.length];
+ function place(b,x,y,w,h,goal){
+   const chars=Array.from(b.textContent);
+   const limit=width*w/100,high=height*h/100;
+   const split=chars.length>5&&chars.length*goal>limit*1.25;
+   const cut=split?(chars.length===6?2:Math.ceil(chars.length/2)):0;
+   const font=Math.min(goal,limit/(Math.max(cut,chars.length-cut)+.1),high/(split?2.79:1.5));
+   b.textContent=chars.join('');
+   if(split)b.replaceChildren(chars.slice(0,cut).join(''),document.createElement('br'),chars.slice(cut).join(''));
+   Object.assign(b.style,{left:x+'%',top:y+'%',width:w+'%',height:h+'%',fontSize:font+'px'});
+ }
+ const size=Math.min(width*.065,height*.116,56);
+ place(current,50,43,42,27,Math.min(width*.105,height*.165,108));
+ note.style.top=current.childElementCount?'62%':height>width*.8?'58%':'61%';
+ // Give the longest labels space before assigning the shorter ones.
+ const ranked=rest.slice().sort((a,b)=>b.textContent.length-a.textContent.length);
+ const room=order.slice().sort((a,b)=>slots[b][2]-slots[a][2]);
+ ranked.forEach((b,i)=>{
+   const weight=Math.sqrt(Number(b.dataset.people)/max);
+   place(b,...slots[room[i]],size*(.38+.62*weight));
+   b.style.setProperty('--strength',(.55+.42*weight).toFixed(3));
+ });
+}
 function go(id,instant=false){
  const idx=pages.findIndex(p=>p.id===id);
  if(idx<0)return;
@@ -182,7 +352,7 @@ function go(id,instant=false){
  else{
   stage.innerHTML=`<article class="spread">
    <section class="copy"><div class="mount"></div><div class="prose">
-    <div class="chapter"><i>${pad(at)}</i><span>${item.label}${(id==='topics'||(id==='words'&&writingData))&&W.coverage>=P.chat?' · 网页 Chat':''}</span></div>
+    <div class="chapter"><i>${pad(at)}</i><span>${id==='company'?'全公司':item.label}${id==='company'||(id==='topics'||(id==='words'&&writingData))&&W.coverage>=P.chat?' · 网页 Chat':''}</span></div>
     <h1>${item.title}</h1>
     <div class="story">${item.body}</div>${denoted(item)}
     <div class="actions">${item.actions}</div>
@@ -190,6 +360,8 @@ function go(id,instant=false){
   hang(item)
  }
  if(id==='habit')bindMonths();
+ if(id==='topics')bindTopicCloud();
+ if(id==='company')bindCompanyCloud();
  if(id==='clock'){
   bindHours();
   if(afterHours)stage.insertAdjacentHTML('beforeend','<button class="lamp" data-act="knock" aria-label="敲一敲窗" aria-pressed="false"><span>船长，还在吗？</span></button>');
@@ -203,7 +375,10 @@ function go(id,instant=false){
    [...stage.querySelectorAll('.chapter,h1,.story>*,.actions,.edition,.stamp')].forEach((el,i)=>{
      el.animate([{opacity:0,transform:'translateY('+(rev?-26:26)+'px)'},{opacity:1,transform:'none'}],{...mode,delay:Math.min(i*58,340)})
    });
-   const number=stage.querySelector('.figure strong');
+   stage.querySelectorAll('.topic-cloud li').forEach((el,i)=>{
+     el.animate([{opacity:0,scale:'.72'},{opacity:1,scale:'1'}],{...mode,duration:410,delay:170+i*31});
+   });
+   const number=id==='topics'?null:stage.querySelector('.figure strong');
    if(number&&/^[0-9,]+$/.test(number.textContent)){
      const final=number.textContent,value=Number(final.replaceAll(',','')),start=performance.now();
      function count(t){
@@ -226,7 +401,7 @@ function fit(){
  const voice=id==='voice',clock=id==='clock'&&afterHours;
  const speech=port&&id==='words';
  if(speech)sizing.setProperty('--ph','0px');
- const extent=port?(voice?h*.86:clock?h*.50:id==='first'?h*.345:h*.53):h*(id==='letter'?.82:.76);
+ const extent=port?(id==='company'?h*.58:voice?h*.86:clock?h*.50:id==='first'?h*.345:h*.53):h*(id==='letter'?.82:.76);
  for (const c of ['snug','crisp','tiny']){
    if(prose.offsetHeight<=extent)break;
    root.classList.add(c)
@@ -234,7 +409,7 @@ function fit(){
  // Leave the entire dynamic illustration visible even on a 320px-wide phone.
  if(port){
    const available=h-prose.offsetHeight-Math.max(59,h*.09)-(speech?h*.05:0);
-   const ratio={first:.99,words:1.04,letter:.85,ports:.80,peak:.86,record:.80,people:.97,topics:.87,rest:.97,habit:.79,compass:.96,medal:.98};
+   const ratio={first:.99,words:1.04,letter:.85,ports:.80,peak:.86,record:.80,people:.97,topics:.87,company:.8,rest:.97,habit:.79,compass:.96,medal:.98};
    const wanted=clock?.53*h:Math.min(w*(ratio[id]||.9),h*.534);
    const low=Math.min(w*.56,h*(['record','rest'].includes(id)?.24:.32));
    sizing.setProperty('--ph',Math.round(Math.max(low,Math.min(available,wanted)))+'px');
@@ -243,11 +418,14 @@ function fit(){
     sizing.setProperty('--quote-y',(prose.offsetTop+space.offsetTop)+'px');
    }
  }
+ if(id==='topics')fitTopicCloud();
+ if(id==='company')fitCompanyCloud();
+ fitStamp();
+}
+function fitStamp(){
  const box=stage.querySelector('.print'),mark=box?.firstElementChild;
  if(mark){
    mark.style.fontSize='100px';
-   
-   
    const approx=Math.min(box.clientWidth/Math.max(mark.scrollWidth,1),box.clientHeight/Math.max(mark.scrollHeight,1));
    let v=Math.min(320,Math.max(10,100*approx));
    mark.style.fontSize=v+'px';

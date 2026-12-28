@@ -7,10 +7,14 @@ from itertools import groupby
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unicodedata import normalize
 
 from annual_stats import best
-from scan import DEFAULT_END, ROOT, START, WINDOW_SECONDS, company_fields, filter_events, profile_from_rows, settings
-from scan_io import read_json, write_json
+from phrase_clusters import PhraseClusters
+from scan import (COMPANY_WORD_LIMIT, DEFAULT_END, ROOT, START, WINDOW_SECONDS, company_fields,
+                  company_label, filter_events, profile_from_rows, settings,
+                  verify_company_language, verify_profile)
+from scan_io import read_json, reject_aliases, write_json
 from text_scan import make_extra, read_rows, vocabulary
 
 
@@ -68,7 +72,29 @@ def audience(centers, changes):
     return result
 
 
-def compile_profiles(a):
+def company_language(profiles, threshold, phrases):
+    """按人计票。话题来自个人摘要，口头禅只来自通过审核的聚类结果。"""
+    counts, people = Counter(), 0
+    for p in profiles.values():
+        text = p['webText']
+        if not text.get('coverage'):
+            continue
+        people += 1
+        labels = {normalize('NFKC',name).strip() for name,n in text.get('topics',[]) if n>0}
+        counts.update(label for label in labels if company_label('topics',label))
+    if people < threshold:
+        return None
+    topics = [[name,n] for name,n in counts.items() if n>=threshold]
+    if not topics and not phrases:
+        return None
+    def ranked(words):
+        return sorted(words,key=lambda pair:(-pair[1],pair[0]))[:COMPANY_WORD_LIMIT]
+    language = dict(people=people,threshold=threshold,topics=ranked(topics),phrases=ranked(phrases))
+    verify_company_language(language,len(profiles))
+    return language
+
+
+def compile_profiles(a, clusters):
     cal = settings(a.calendar, a.end, a.threshold)
     lex = read_json(a.lexicon) if a.lexicon else None
     vocabulary(lex)
@@ -84,7 +110,7 @@ def compile_profiles(a):
         rows = list(filter_events(group,user,a.end,a.full_history,a.include_web_regenerations))
         extra = None
         if web_user == user:
-            extra = make_extra(texts,user,a.end,lexicon=lex)
+            extra = make_extra(texts,user,a.end,lexicon=lex,phrase_sink=clusters.add)
             web_user, texts = next(web_groups,(None,None))
         if a.full_history and rows:
             first.append(min(x['ts'][:10] for x in rows))
@@ -122,10 +148,79 @@ def compile_profiles(a):
     return profiles
 
 
+def from_manifest(a, clusters):
+    """仅复用本工具的完整批次。原清单和个人资料均保持只读。"""
+    source = a.from_manifest
+    path = source/'manifest.json' if source.is_dir() else source
+    if source.is_symlink() or path.is_symlink() or not path.is_file():
+        raise ValueError('请提供原批次目录或普通清单文件。')
+    folder = path.resolve().parent
+    for output in (a.out, a.phrase_review_out):
+        if output and (output.resolve() == folder or folder in output.resolve().parents):
+            raise ValueError('新批次和复核文件需保存在原批次目录之外。')
+    manifest = read_json(path)
+    flags = ('demo','fullHistory','includeWebRegenerations')
+    totals = ('webChat','webCoverage')
+    if (not isinstance(manifest,dict)
+            or set(manifest) != {*flags,*totals,'end','threshold','profiles'}
+            or any(type(manifest[k]) is not bool for k in flags)
+            or any(type(manifest[k]) is not int or manifest[k]<0 for k in totals)
+            or not isinstance(manifest['profiles'],dict) or not manifest['profiles']):
+        raise ValueError('请提供 batch.py 生成的完整清单。')
+    a.end, a.threshold = manifest['end'], manifest['threshold']
+    a.full_history = manifest['fullHistory']
+    a.include_web_regenerations = manifest['includeWebRegenerations']
+    settings(None,a.end,a.threshold)
+    entries = manifest['profiles']
+    size = len(entries) if len(entries)>=a.threshold else None
+    profiles, seen = {}, set()
+    for index,(user,relative) in enumerate(sorted(entries.items()),1):
+        if not user or user.strip()!=user or relative!=f'{index:06d}/profile.json':
+            raise ValueError('清单中的用户或编号路径不符合原批次顺序。')
+        file = folder/relative
+        if file.parent.is_symlink() or file.is_symlink() or not file.is_file():
+            raise ValueError('清单中的资料文件缺失或使用了符号链接。')
+        info = file.stat()
+        identity = (info.st_dev,info.st_ino)
+        if identity in seen:
+            raise ValueError('清单重复引用了同一份资料。')
+        seen.add(identity)
+        profile = read_json(file)
+        verify_profile(profile)
+        if (profile['start']!=START.replace('-','.') or profile['end']!=a.end.replace('-','.')
+                or profile['demo']!=manifest['demo'] or (profile['first'] is not None)!=a.full_history
+                or profile['companySize']!=size or type(profile['chat']) is not int
+                or not 0<=profile['chat']<=profile['web']<=profile['total']):
+            raise ValueError('个人资料的统计期、口径或人数与清单不符。')
+        # 原词云绝不作为输入。旧版只有单条口头禅时也只投一票。
+        profile.pop('companyLanguage',None)
+        text = profile['webText']
+        phrases = text.get('phrases',[]) or ([text['phrase']] if 'phrase' in text else [])
+        clusters.add(user,{label for label,_ in phrases})
+        profiles[user] = profile
+    if (sum(p['chat'] for p in profiles.values())!=manifest['webChat']
+            or sum(p['webText'].get('coverage',0) for p in profiles.values())!=manifest['webCoverage']):
+        raise ValueError('清单与个人资料的网页 Chat 条数或覆盖数不符。')
+    return profiles
+
+
 def publish(a):
     if a.out.is_symlink() or a.out.exists():
         raise ValueError('输出目录已存在，请为本次运行指定新目录。')
-    profiles = compile_profiles(a)
+    if a.phrase_review_out:
+        review = a.phrase_review_out
+        reject_aliases([a.events,a.web,a.lexicon,a.calendar,a.from_manifest],[review])
+        if (review.exists() or review.resolve()==a.out.resolve()
+                or a.out.resolve() in review.resolve().parents or review.resolve() in a.out.resolve().parents):
+            raise ValueError('请在批次目录外指定新的口头禅复核文件。')
+    clusters = PhraseClusters() if a.web or a.from_manifest else None
+    profiles = from_manifest(a,clusters) if a.from_manifest else compile_profiles(a,clusters)
+    if clusters is not None:
+        phrases = clusters.finish(a.threshold,review=a.phrase_review,review_out=a.phrase_review_out)
+        language = company_language(profiles,a.threshold,phrases)
+        if language:
+            for profile in profiles.values():
+                profile['companyLanguage'] = language
     a.out.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
     total = sum(p['chat'] for p in profiles.values())
     covered = sum(p['webText'].get('coverage',0) for p in profiles.values())
@@ -143,6 +238,8 @@ def publish(a):
             raise ValueError('本次输出目录被占用，请指定新目录。')
         folder.rename(a.out)
     print(f"已生成 {len(profiles)} 人的统计汇总，网页 Chat 正文覆盖 {covered}/{total} 条。")
+    if a.from_manifest:
+        print('已复用原批次个人摘要。口头禅仅统计个人摘要中保留的说法，人数可能少于完整正文扫描。')
     if len(profiles) < a.threshold:
         print('当前人数未达到公司展示门槛，已省略同期纪录。')
     if a.web and total and not covered:
@@ -152,17 +249,31 @@ def publish(a):
 def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__,allow_abbrev=False)
-    parser.add_argument('--events', type=Path, required=True, help='按 user 升序的元数据 JSONL')
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument('--events', type=Path, help='按 user 升序的元数据 JSONL')
+    source.add_argument('--from-manifest', type=Path, help='原批次目录或 manifest.json，沿用原口径汇总词云')
+    review = parser.add_mutually_exclusive_group()
+    review.add_argument('--phrase-review',type=Path,help='采用已审核的全员口头禅分组')
+    review.add_argument('--phrase-review-out',type=Path,help='将待复核的口头禅候选写入独立新文件')
     parser.add_argument('--include-web-regenerations',action='store_true',help='计入网页手动重新生成')
     parser.add_argument('--company', action='store_true', required=True, help='确认使用同期全员导出')
     parser.add_argument('--web',type=Path,help='按 user 升序的网页 Chat 正文 JSONL')
     parser.add_argument('--lexicon', type=Path,help='已审核的本地扩展词表')
     parser.add_argument('--calendar',type=Path,help='公司放假及补班日历')
-    parser.add_argument('--end',default=DEFAULT_END)
-    parser.add_argument('--threshold',type=int,default=5)
+    parser.add_argument('--end',help=f'统计截止日期，默认 {DEFAULT_END}')
+    parser.add_argument('--threshold',type=int,help='公司汇总的最低展示人数，默认 5')
     parser.add_argument('--full-history',action='store_true',help='确认包含全员完整历史')
     parser.add_argument('--out',type=Path,required=True,help='本次运行的新目录')
     a = parser.parse_args()
+    if a.from_manifest:
+        if (a.web or a.lexicon or a.calendar or a.full_history or a.include_web_regenerations
+                or a.end is not None or a.threshold is not None):
+            parser.error('--from-manifest 沿用原批次统计口径，不能混用其他数据源或统计参数。')
+    else:
+        a.end = DEFAULT_END if a.end is None else a.end
+        a.threshold = 5 if a.threshold is None else a.threshold
+        if (a.phrase_review or a.phrase_review_out) and not a.web:
+            parser.error('口头禅复核需要 --web 或 --from-manifest。')
     if a.lexicon and not a.web:
         parser.error('--lexicon 需要 --web。')
     try:

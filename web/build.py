@@ -10,6 +10,8 @@ def render(data):
         return 'data:image/'+fmt+';base64,'+base64.b64encode(path.read_bytes()).decode('ascii')
     art={name:encoded(HERE/'silk'/(name+'.webp'))
          for name in ('night','horizon','upward','induction','welcome','devices','tides','memory','letters','manuscript','summit','title')}
+    if data.get('companyLanguage'):
+        art['broadcast']=encoded(HERE/'silk'/'broadcast.webp')
     names=('holiday','models','token')
     art['covers']=[encoded(HERE/'silk'/('cover-'+name+'.webp')) for name in names]
     art['replies']=[encoded(HERE.parent/'card'/'images'/(name+'.jpg'),'jpeg') for name in names]
