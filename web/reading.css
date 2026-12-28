@@ -12,18 +12,11 @@
 #stage .written.wide .figure em{font-size:1.85em}
 #stage .story .moment{color:var(--accent);font-size:1.03em;letter-spacing:.015em;font-weight:580}
 #stage .story .moment+p{margin-top:.68em}
-#stage .story .sync{margin-top:1.68em;font-weight:500;font-size:1.06em}
-[data-page=people] #stage .written .figure em{font-size:1.85em}
-[data-page=people] #stage .written{margin:.24em 0 .88em}
 [data-page=people] #stage .prose h1{font-size:min(2.1em,2.9vw)}
-[data-page=people] #stage .written+p{font-size:1.16em}
 [data-page=rest] #stage .actions button{font-size:1.02em;color:#0e4886;gap:.48em;border-style:none none dashed}
 [data-page=rest] #stage .prose{margin-bottom:0}
 [data-page=record] #stage .story>.written{padding-bottom:.03em}
 [data-page=record] #stage .story>.written>svg{display:none}
-#stage .penline{font:550 1.38em/1.78 var(--serif);margin-top:1.25em;word-break:keep-all}
-#stage .penline b{font-size:1.3em;font-weight:750;color:var(--accent)}
-#stage .opening{margin-top:1.08em;font-size:1.02em}
 [data-page=habit] #stage .story .chart,[data-page=compass] #stage .story .chart{margin-top:2em}
 [data-page=compass] #stage .story .sticks{height:9em}
 [data-page=topics] #stage .story .scope{margin-top:1.78em}
@@ -37,14 +30,11 @@
  #stage .written>svg{height:.84em}
  [data-page=rest] #stage .prose{margin:0}
  [data-page=people] #stage .prose h1{font-size:1.6em}
- #stage .story .sync{margin-top:1.45em}
- #stage .penline{font-size:1.29em}
  [data-page=compass] #stage .story .sticks{height:6.85em}
  [data-page=habit] #stage .story .chart,[data-page=compass] #stage .story .chart{margin-top:1.45em}
 }
 @media(max-height:680px){
  #stage .story>.written{margin-bottom:.52em}
- #stage .story .sync{margin-top:.84em}
 }
 @media(max-height:545px) and (min-aspect-ratio:11/10){
  #stage .story .written .figure strong{font-size:18dvh}
@@ -71,12 +61,10 @@
 #stage .chart .sticks:not(.route) div:not(.top) b{font-size:.84em;font-weight:450}
 [data-page=habit] #stage .chart{margin-top:1.9em}
 [data-page=habit] #stage .prose{margin-bottom:0}
-[data-page=writing] #stage .penline{word-break:normal;font-size:1.32em}
 @media(max-aspect-ratio:11/10){
  #stage .chart .route{height:min(8.5em,15dvh)}
  [data-page=habit] #stage .chart{margin-top:1.7em}
  #stage .chart .cap{font-size:1em}
- [data-page=writing] #stage .penline{font-size:1.18em}
 }
 @media(max-height:500px){
  #stage .chart .route{height:7em}
@@ -101,26 +89,18 @@
 #stage .brief+.brief{margin-top:.22em}
 #stage .brief b{color:var(--accent);font-weight:720}
 [data-page=habit] #stage .chart+.brief{margin-top:1.8em}
-[data-page=people] #stage .story .sync{margin-top:.92em}
-[data-page=people] #stage .story .brief{font-size:.86em}
-[data-page=people] #stage .written .figure strong{font-size:min(7em,12vw,16dvh)}
 @media(max-aspect-ratio:11/10){
  #stage .brief{font-size:max(.88em,12px)}
  [data-page=first] #stage h1{font-size:1.55em}
  [data-page=first] #stage .visits{font-size:.96em}
  [data-page=first] #stage .brief{margin-top:.25em}
- [data-page=people] #stage .written .figure strong{font-size:min(6.7em,22vw,10dvh)}
- [data-page=people] #stage .story .brief{font-size:max(.84em,12px)}
 }
 @media(max-height:680px){
  #stage .visits>div{line-height:1.65}
- [data-page=people] #stage .story .sync{margin-top:.55em}
- [data-page=people] #stage .written .figure strong{font-size:min(5.3em,10dvh)}
 }
 @media (min-aspect-ratio:11/10) and (max-height:535px){
  #stage .brief{margin-top:.48em;line-height:1.42}
  [data-page=rest] #stage .actions button{padding-block:.22em}
- [data-page=people] #stage .story .brief{font-size:.94em}
 }
 
 [data-page=compass] #stage .minis{display:flex;gap:0;margin-top:.92em;font-size:.8em}
@@ -229,4 +209,81 @@
 @media (max-aspect-ratio:11/10){
  #stage .island-total.three-digit .figure strong{font-size:min(4em,14.6vw)}
  #stage .island-total.three-digit .island-split{column-gap:.5em}
+}
+
+/* A personal moment and the two company peaks use different visual scales. */
+[data-page=people] #stage .story{margin-top:.42em}
+[data-page=people] #stage .moment{font-size:1em;font-weight:500;color:var(--muted)}
+#stage .crew-total{display:flex;align-items:center;gap:1.25em;margin:1.35em 0 1.66em}
+#stage .crew-total .written{flex:none;margin:0;padding-bottom:.47em}
+#stage .crew-total .figure strong{font-size:min(6.85em,9.5vw,15dvh)}
+#stage .crew-total .wide .figure strong{font-size:min(4.02em,5.2vw,10dvh)}
+#stage .crew-total>div:last-child{display:grid;gap:.36em;line-height:1.46}
+#stage .crew-total>div:last-child strong{font:800 1.89em/1.2 var(--serif)}
+#stage .crew-total span{font-size:.95em;text-wrap:balance}
+#stage .crew-peaks{display:grid;grid-auto-columns:minmax(0,1fr);grid-auto-flow:column;border-top:1px dashed var(--line);padding-top:1.28em}
+#stage .crew-peaks section+section{padding-left:1.4em;border-left:1px solid var(--line)}
+#stage .crew-peaks h2{font:600 .92em/1.5 var(--sans);color:var(--muted)}
+#stage .crew-peaks b{display:block;color:var(--accent);font:700 2.13em/1.28 var(--digits);margin:.04em 0}
+#stage .crew-peaks small{font:650 .48em var(--sans)}
+#stage .crew-peaks time{display:block;color:var(--muted);font-size:.86em;text-wrap:balance}
+#stage .later{margin-top:1.4em;font-size:.93em;line-height:1.58}
+#stage .later b{color:var(--accent);font-weight:700;white-space:nowrap}
+
+/* The quote stays on the loudspeaker illustration. Its supporting figures follow. */
+#stage .habits{margin-top:2.1em}
+#stage .habits h2{display:flex;align-items:center;gap:.78em;font:650 .94em/1.35 var(--sans);letter-spacing:.11em;color:var(--accent)}
+#stage .habits h2:after{content:"";flex:1;border-top:1px dashed var(--line)}
+#stage .habits dl{display:flex;margin:.88em 0 0;font-size:1em}
+#stage .habits dl>div{display:flex;flex:1;flex-direction:column-reverse;gap:.18em;padding:0 .5em;align-items:center;border:none}
+#stage .habits dl>div+div{border-left:1px solid var(--line)}
+#stage .habits dl>div:only-child{padding-left:0;align-items:flex-start}
+#stage .habits dl>div:first-child:not(:only-child){flex-grow:1.26;padding-left:0}
+#stage .habits dl>div:last-child{padding-right:0}
+#stage .habits dt{font:500 .85em/1.42 var(--sans)}
+#stage .habits dd{font:700 1.76em/1.17 var(--digits);white-space:nowrap;max-width:none}
+#stage .habits dd small{font:600 .53em var(--sans)}
+#stage .pen-notes{display:flex;flex-wrap:wrap;gap:.4em 1.3em;margin-top:1.14em;font-size:.92em}
+#stage .pen-notes b{color:var(--accent)}
+[data-page=words] #stage .actions{margin-top:1.36em}
+[data-page=words] #stage .actions button{color:var(--accent);font-weight:650}
+@media(min-aspect-ratio:11/10){
+ body[data-page=words] #stage h1{font-size:min(1.91em,2.69vw)}
+ body[data-page=words] .prose{margin-bottom:5dvh}
+}
+@media(max-aspect-ratio:11/10){
+ #stage .crew-total{gap:1em;margin:1.35em 0 1.52em}
+ #stage .crew-total .figure strong{font-size:min(6.2em,22vw,12.5dvh)}
+ #stage .crew-total .wide .figure strong{font-size:min(3.5em,12vw,9dvh)}
+ #stage .crew-total>div:last-child strong{font-size:1.64em}
+ #stage .crew-total span{font-size:max(12px,.88em)}
+ #stage .crew-peaks{padding-top:1.15em}
+ #stage .crew-peaks b{font-size:1.95em}
+ #stage .later{margin-top:1.15em;font-size:max(12px,.89em)}
+ body[data-page=words]{--cloth:#c5e4fe;--aw:158vw;--off:0px}
+ body[data-page=words] #stage .spread .copy{padding-bottom:3.5dvh}
+ body[data-page=words] #stage .copy .prose{padding:0}
+ body[data-page=words] #stage .story{margin-top:.63em}
+ body[data-page=words] #stage .chapter{margin-bottom:.52em}
+ body[data-page=words] #stage h1{font-size:1.52em;line-height:1.32}
+ body[data-page=words] #stage .quote-space{height:var(--ph)}
+ body[data-page=words] #stage .mount,body[data-page=words] #world .land{top:var(--quote-y);bottom:auto}
+ body[data-page=words]:not(.cover) #world .land.scene-words{mask-image:linear-gradient(transparent 0%,black 8%,black 80%,transparent 100%)}
+ body[data-page=words] #stage .habits{margin-top:.64em}
+ body[data-page=words] #stage .habits dl{margin-top:.66em}
+ body[data-page=words] #stage .habits dd{font-size:1.61em}
+ body[data-page=words] #stage .pen-notes{margin-top:.89em;gap:.32em 1em;font-size:max(12px,.88em)}
+ body[data-page=words] #stage .actions{margin-top:1.05em}
+}
+@media(max-height:680px){
+ #stage .crew-total{margin:.88em 0 1.15em}
+ #stage .crew-peaks{padding-top:.87em}
+ #stage .later{margin-top:.9em}
+ #stage .habits{margin-top:1.15em}
+ [data-page=words] #stage .actions{margin-top:.77em}
+}
+@media(max-height:610px) and (max-aspect-ratio:11/10){
+ body[data-page=words] #stage .habits dl{margin-top:.48em}
+ body[data-page=words] #stage .pen-notes,body[data-page=words] #stage .actions{margin-top:.65em}
+ body[data-page=words] #stage .actions button{padding-block:.28em}
 }

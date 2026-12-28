@@ -32,7 +32,7 @@ body[data-page=ports]{--space:31.5vw;--gutter:5.1vw}
 body[data-page=habit]{--aw:82vw;--space:33vw;--gutter:5.1vw}
 body[data-page=habit] #world .land{mask-image:linear-gradient(90deg,transparent,#000 19%)}
 body[data-page=habit] #world .land:after{opacity:.12}
-body[data-page=people],body[data-page=topics],body[data-page=writing]{--gutter:4.7vw;--space:31vw}
+body[data-page=people],body[data-page=topics]{--gutter:4.7vw;--space:31vw}
 body[data-page=words]{--gutter:6.6vw;--space:33vw}
 body[data-page=rest]{--gutter:6vw;--space:35vw;--cloth:#d4edfc}
 body[data-page=peak]{--gutter:6vw;--space:31vw}
@@ -45,7 +45,6 @@ body[data-page=first] #world .land:after,body[data-page=rest] #world .land:after
 body[data-page=rest] #world .land:after{background:radial-gradient(ellipse 40% 65% at 20% 50%,#e8f6ffe8 18%,#dff1fdf0 61%,#deeffc00 94%)}
 body[data-page=peak] #world .land:after{opacity:.84}
 body[data-page=compass] #world .land:after{opacity:.58}
-body[data-page=writing] #world .land:after{opacity:.28}
 body[data-page=medal] #world .land:after{opacity:.38}
 body[data-page=clock][data-theme=midnight]{--space:38vw;--aw:min(60vw,89dvh);--cloth:#060e24}
 body[data-theme=midnight] #world .land{mask-image:linear-gradient(to right,transparent,#000 24%)}
@@ -161,7 +160,7 @@ dialog:not(.strip):not(.save),dialog:not(.strip):not(.save) .heading{background:
 [data-page=ports] .stamp,[data-page=habit] .stamp .figure,[data-page=peak] .stamp .figure{color:#b73720}
 [data-page=ports] #stage .stamp .figure em{font-size:.226em;writing-mode:vertical-rl;align-self:center}
 [data-page=ports] .prose{margin-bottom:9dvh}
-[data-page=words] #stage .stamp .figure strong,[data-page=compass] #stage .stamp .figure strong,[data-page=writing] #stage .stamp .figure strong{font-family:var(--hand);font-style:normal;letter-spacing:.04em;line-height:1.18}
+[data-page=words] #stage .stamp .figure strong,[data-page=compass] #stage .stamp .figure strong{font-family:var(--hand);font-style:normal;letter-spacing:.04em;line-height:1.18}
 [data-page=words] #stage .stamp .figure strong{color:#123f79}
 [data-page=topics] .print{color:#075a3d}
 [data-page=topics] .stamp small{font-size:.215em}
@@ -169,8 +168,6 @@ dialog:not(.strip):not(.save),dialog:not(.strip):not(.save) .heading{background:
 [data-page=topics] .story p{font-size:1em}
 [data-page=topics] .keyline{gap:.5em .89em;font-size:.87em}
 [data-page=topics] .story .bars div{font-size:.92em}
-[data-page=writing] .print{color:#0c51ad}
-[data-page=writing] .compact dl{font-size:.89em}
 [data-page=letter] .prose{rotate:-1.1deg}
 [data-page=letter] #stage .chapter{display:none}
 [data-page=letter] .letter{margin-top:.78em;font:500 1.28em/1.87 var(--hand)}
@@ -178,9 +175,6 @@ dialog:not(.strip):not(.save),dialog:not(.strip):not(.save) .heading{background:
 .sign{font-family:var(--hand);margin-top:.82em}
 [data-page=medal] .story .figure strong{font:800 5.04em/1.12 var(--hand);letter-spacing:.04em}
 [data-page=medal] .story .figure{margin:.55em 0 1.1em}
-[data-page=people] .story p b{color:#064385}
-[data-page=people] .story p:nth-child(2){font:700 1.21em/1.7 var(--serif)}
-[data-page=people] .story p:nth-child(2) b{font:800 2.1em/1.25 var(--digits),var(--serif);color:var(--red);white-space:nowrap}
 [data-page=rest] #stage .actions{margin-top:.75em}
 [data-page=rest] .story p b{color:#ac381c;font:800 1.7em/1.1 var(--digits),var(--serif);white-space:nowrap}
 [data-page=rest] .high{font-size:.9em}
@@ -243,7 +237,6 @@ body[data-theme=midnight] #stage .stamp .figure strong{font-style:normal;letter-
  body[data-page=people]{--aw:174vw;--cloth:#c6e4fb}
  body[data-page=record]{--aw:164vw;--cloth:#c5e3ff}
  body[data-page=topics]{--aw:151vw;--cloth:#d5f2d9;--off:0vw}
- body[data-page=writing]{--aw:135vw}
  body[data-page=rest]{--aw:166vw;--cloth:#bfdefa}
  body[data-page=medal]{--aw:164vw;--cloth:#deefff}
  body[data-page=letter]{--aw:203vw;--off:-1vw;--cloth:#fff5e7}
@@ -252,7 +245,7 @@ body[data-theme=midnight] #stage .stamp .figure strong{font-style:normal;letter-
  #world .panel:has(+.vertical){display:none}
  #world .land::after,body:not(.cover) #world .land:after{content:none!important}
  body:not(.cover):not(.ending):not([data-page=voice]) #world .land{mask-image:linear-gradient(transparent 0%,black 18%)}
- body:not(.cover):is([data-page=words],[data-page=topics],[data-page=habit],[data-page=people],[data-page=writing]) #world .land{mask-image:linear-gradient(transparent 0%,black 9%)}
+ body:not(.cover):is([data-page=words],[data-page=topics],[data-page=habit],[data-page=people]) #world .land{mask-image:linear-gradient(transparent 0%,black 9%)}
  body:not(.cover):is([data-page=first],[data-page=record],[data-page=letter]) #world .land{mask-image:linear-gradient(transparent 0%,black 11%)}
  body:not(.cover)[data-page=voice] #world .land{width:100%;height:100%;opacity:.18}
  body[data-page=voice] #stage .copy{padding:10dvh 12vw 4dvh 6vw}
@@ -274,15 +267,12 @@ body[data-theme=midnight] #stage .stamp .figure strong{font-style:normal;letter-
  [data-page=first] .print{left:41%;top:74.6%;width:61%;height:30%;rotate:-.7deg}
  [data-page=ports] #stage h1 br{display:none}
  [data-page=ports] #stage h1{font-size:1.58em}
- [data-page=people] #stage .story p:nth-child(2){font-size:1.1em}
- [data-page=people] #stage .story p:nth-child(2) b{font-size:1.83em}
  [data-page=rest] #stage .story .high{padding:.56em 0}
  [data-page=rest] #stage .story p b{font-size:1.45em}
  [data-page=rest] #stage .actions{margin-top:.58em}
  [data-page=rest] #stage .aside{display:inline}
  [data-page=medal] #stage .story .figure strong{font-size:4.1em}
  [data-page=record] #stage table{font-size:max(12px,.88em)}
- [data-page=writing] .compact dl{column-gap:1em}
  [data-page=letter] #stage .copy .prose{transform:none;rotate:none}
  [data-page=letter] #stage .letter{font-size:1.19em;line-height:1.77}
  .story .sticks{height:5.75em}
@@ -382,12 +372,10 @@ body[data-theme=midnight] #stage .stamp .figure strong{font-style:normal;letter-
 #stage .spread{overflow:clip}
 @media(min-aspect-ratio:11/10){
  body[data-page=ports]{--aw:94vw;--space:32vw}
- body[data-page=writing]{--aw:89vw;--space:31.3vw}
  body[data-page=peak]{--aw:92vw;--space:32.2vw}
  body[data-page=topics]{--aw:95vw;--space:31.7vw}
  body[data-page=people]{--aw:91vw;--space:34vw}
- body:is([data-page=ports],[data-page=writing],[data-page=peak],[data-page=topics],[data-page=people]) #world .land{mask-image:linear-gradient(90deg,transparent,black 21%)}
- body[data-page=writing] .print{left:39%;top:72%;width:14%}
+ body:is([data-page=ports],[data-page=peak],[data-page=topics],[data-page=people]) #world .land{mask-image:linear-gradient(90deg,transparent,black 21%)}
  [data-page=first] #stage .copy{font-size:clamp(14.5px,min(1.46vw,2.6dvh),30px)}
  [data-page=first] .prose h1{font-size:2.06em}
  [data-page=first] .prose{margin-bottom:6dvh}
@@ -426,7 +414,6 @@ body[data-theme=midnight] #stage .stamp .figure strong{font-style:normal;letter-
  [data-page=first] .story .times p + p{margin-top:.64em}
  [data-page=people] #stage .story dl div:nth-child(-n+2){gap:0;display:flex;flex-direction:column}
  [data-page=people] #stage .story dl div:nth-child(-n+2) dd{max-width:100%}
- [data-page=people] .story p b{font-size:1.04em}
  [data-page=people] #stage .chapter{margin-bottom:.55em}
  [data-page=peak] #stage h1{font-size:1.55em}
  [data-page=peak] #stage .story dl div:first-child{flex-direction:column;gap:0}
@@ -472,4 +459,3 @@ body[data-theme=midnight] #stage .stamp .figure strong{font-style:normal;letter-
  [data-page=first] #stage .copy{font-size:clamp(14px,1.5vw,24px)}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-

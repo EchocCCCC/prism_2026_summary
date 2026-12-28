@@ -81,12 +81,12 @@ function ledgerContent(activeId) {
   block('peak','单日消息与密集时段',lines([
     P.peakDay && ['单日最多',join(P.peakDay,count(P.peakCount))],
     P.burstStart && P.burstEnd && ['消息最密集的时段',P.burstStart+'–'+P.burstEnd],
-    ['该时段消息',count(P.burstCount)],
-    P.moment && P.milestone>1 && ['第 '+count(P.milestone)+'消息',join(P.moment,P.momentPort)]
+    ['该时段消息',count(P.burstCount)]
   ]));
   block('people','公司共同记忆',lines([
+    P.moment && (milestone||nearby) && [milestone?'第 '+count(P.milestone)+'消息':'今年第一条消息',join(P.moment,P.momentPort)],
+    nearby && ['这一时刻','另有 '+people(P.others)+' 发消息'],
     ['同期发过消息',people(P.companySize)],
-    P.moment && nearby && [P.moment,'前后各 10 分钟，另有 '+people(P.others)+' 发消息'],
     P.busiestDay && ['发消息人数最多的一天',join(P.busiestDay,people(P.busiestPeople))],
     P.busiestHour && ['发消息人数最多的一小时',join(hourBand(P.busiestHour),people(P.busiestHourPeople))],
     ['累计登船',people(P.grandTotal)], ['更早登船',people(P.earlier)], ['同日登船（含你）',people(P.sameDay)],
@@ -100,7 +100,7 @@ function ledgerContent(activeId) {
     lines([W.topicChange && ['话题变化',W.topicChange],W.together && ['同一条消息提及',join(W.together[0]+' 和 '+W.together[1],count(W.together[2]))],
       ['跨月关键词',pair(W.months,'个月')]]);
   if (topics) block('topics','话题与关键词 · 网页 Chat',scope+topics);
-  if(W.phrase) block('words','年度口头禅 · 网页 Chat',scope+lines([['常说的短句',pair(W.phrase)]]));
+  const sayings=W.phrase?lines([['年度口头禅',pair(W.phrase)]]):'';
   const writing=lines([
     ['常用字',pair(W.annualChar,'次')], [scope?'样本输入':'累计输入',count(W.characters,'字')],
     ['最长提问',count(W.longest,'字')], ['常用开场',pair(W.starter)], ['常用动词',W.verbs?.join('、')],
@@ -108,8 +108,9 @@ function ledgerContent(activeId) {
     ['英文短消息',count(W.english)], ['带礼貌用语',count(W.polite)], ['单独道谢',count(W.thanks)],
     ['请我精简',count(W.shorter)], ['请我展开',count(W.detail)]
   ]);
-  if (writing) block('writing','书写习惯 · 网页 Chat',scope+writing);
-  const current = ({words:W.phrase?'words':'writing',letter:'writing',medal:'record'})[activeId]||activeId;
+  if (sayings||writing) block('words',(sayings?'口头禅与书写习惯':'书写习惯')+' · 网页 Chat',
+    scope+sayings+(sayings&&writing?subhead('书写习惯'):'')+writing);
+  const current = ({writing:'words',letter:'words',medal:'record'})[activeId]||activeId;
   const first = sections.find(s=>s.key===current)||sections[0];
   // Start with the current chapter in view without changing dialog focus or scrolling the page.
   const ordered = first ? [first,...sections.filter(s=>s!==first)] : [];

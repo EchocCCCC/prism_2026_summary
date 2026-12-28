@@ -140,20 +140,30 @@ if(P.total>1)add('peak','瞭望台',P.peakCount===1?'来一次，发一条。':P
 
 const milestone=P.milestone>1;
 const nearby=P.windowSeconds===600&&P.others>0;
+function companyMoments(){
+ const peak=(label,count,date)=>`<section><h2>${label}</h2><b>${n(count)} <small>人</small></b><time>${esc(date)}</time></section>`;
+ const day=P.busiestDay, hour=P.busiestHour;
+ const sameDay=hour&&day===hour.slice(0,10);
+ const peaks=[
+  day&&peak('最热闹的一天',P.busiestPeople,day),
+  hour&&peak('最热闹的一小时',P.busiestHourPeople,hourBand(sameDay?hour.slice(-5):hour))
+ ].filter(Boolean).join('');
+ const later=P.joinedAfter>0?`<div class="later">在你之后，又有 <b>${n(P.joinedAfter)} 人</b> 第一次使用 PRISM。</div>`:'';
+ return (peaks?`<div class="crew-peaks">${peaks}</div>`:'')+later;
+}
+function companyFigure(number,unit,caption){
+ return `<div class="crew-total">${writtenFigure(number,'')}<div><strong>${unit}</strong><span>${caption}</span></div></div>`;
+}
 if(milestone||nearby||P.companySize||P.grandTotal||P.busiestPeople){
- const when=(milestone||nearby)&&P.moment?`<div class="moment">${esc(P.moment)}${P.momentPort?' · '+esc(P.momentPort):''}</div>`:'';
- const what=milestone?'第 '+n(P.milestone)+' 条消息':'今年第一条消息';
- const sameDay=P.busiestHour&&P.busiestDay===P.busiestHour.slice(0,10);
- const crew=brief(
-  P.busiestDay&&`人数最多的一天　${esc(P.busiestDay)} · <b>${n(P.busiestPeople)} 人</b>`,
-  P.busiestHour&&`${sameDay?'当天最多的一小时':'人数最多的一小时'}　${esc(hourBand(sameDay?P.busiestHour.slice(-5):P.busiestHour))} · <b>${n(P.busiestHourPeople)} 人</b>`,
-  P.joinedAfter!=null&&(P.joinedAfter?`在你之后，又有 <b>${n(P.joinedAfter)} 人</b> 第一次使用 PRISM。`:'截至统计日，还没有人比你更晚登船。'));
- if(nearby)add('people','共同记忆','你的'+what,
-  when+'<div class="sync">这一时刻前后各 10 分钟，还有</div>'+writtenFigure(P.others,'位同事')+p('也给 PRISM 发了消息。')+crew);
- else if(milestone)add('people','共同记忆','你的'+what,
-  when+(P.companySize?p(`这一年，公司有 <b>${n(P.companySize)} 人</b>用过 PRISM。`):p('这一刻，记进航海日志。'))+crew);
- else add('people','共同记忆',P.companySize||P.grandTotal?'一起登船的有':'最热闹的一天',
-  writtenFigure(P.companySize||P.grandTotal||P.busiestPeople,'人')+p(P.grandTotal&&!P.companySize?'这是历年来登船的总人数。':'我们都给 PRISM 发过消息。')+crew);
+ const marker=milestone||nearby;
+ const title=milestone?'你的第 '+n(P.milestone)+' 条消息':nearby?'今年第一条消息':'这一年，我们一起登船';
+ const when=marker&&P.moment?`<div class="moment">${esc(P.moment)}${P.momentPort?' · '+esc(P.momentPort):''}</div>`:'';
+ // A suppressed window is not a zero count. Use a clearly labelled total instead.
+ const highlight=nearby?companyFigure(P.others,'位同事','这一时刻也发来了消息。'):
+  P.companySize?companyFigure(P.companySize,'人','今年用过 PRISM。'):
+  P.grandTotal?companyFigure(P.grandTotal,'人','历年来用过 PRISM。'):
+  companyFigure(P.days,'天','今年有你的来信。');
+ add('people','共同记忆',title,when+highlight+companyMoments());
 }
 const measures=['消息总数','使用天数','连续使用周数','单日最多消息'];
 const units=['条','天','周','条'];
@@ -205,18 +215,29 @@ if(topics.length||terms.length||W.topicChange){
  (t||q?hero((t||q)[0]):'')+(line?p(esc(line)):'')+subjects+
  (otherTerms.length?brief('还提过　'+otherTerms.join('　')):''));
 }
-const phrase=W.phrase;
-add('words',phrase?'年度口头禅':'漂流瓶',phrase?'这句话，我记住了。':'轮到你给我提意见了。',
- phrase?hero(phrase[0])+p('你在 <b>'+n(phrase[1])+' 条消息</b>里说过这句话。'):hero('我听着呢！')+p('有些话，我一开口你就知道下一句了。'),
- act('vote','你最想让我戒掉哪句话？'+right,'textLink'));
-if(W.characters||W.annualChar||W.starter||W.longest||W.thanks){
- const c=W.annualChar,partial=W.coverage<P.chat;
- const total=W.characters?(partial?'这些消息共':'你写下了')+' '+n(W.characters)+' 个字':'';
- add('writing','书写习惯',c&&total?total:'你写消息时的小习惯',
- (c?hero(c[0])+`<div class="penline">「${esc(c[0])}」出现了 <b>${n(c[1])} 次</b>。</div>`:W.characters?hero(W.characters,'个字'):'')+
- (W.starter?`<div class="opening">${n(W.starter[1])} 条消息以「${esc(W.starter[0])}」开头。</div>`:'')+
- brief([W.longest&&'最长一条 <b>'+n(W.longest)+' 字</b>',W.thanks&&'单独道谢 <b>'+n(W.thanks)+' 次</b>'].filter(Boolean).join('　')));
+const phrase=W.phrase, opener=W.starter, letterChar=W.annualChar;
+const writingData=!!(phrase||opener||letterChar||W.characters||W.longest||W.thanks);
+function habits(){
+ const numbers=[
+  W.characters&&[W.coverage<P.chat?'已分析字数':'累计输入',W.characters,'字'],
+  W.longest&&['最长一条',W.longest,'字'],
+  W.thanks&&['单独道谢',W.thanks,'次']
+ ].filter(Boolean);
+ const notes=[
+  phrase&&opener&&`<span><b>${n(opener[1])} 条</b>以「${esc(opener[0])}」开头</span>`,
+  (phrase||opener)&&letterChar&&`<span>「${esc(letterChar[0])}」出现 <b>${n(letterChar[1])} 次</b></span>`
+ ].filter(Boolean);
+ if(!numbers.length&&!notes.length)return '';
+ const stats=numbers.map(([label,value,unit])=>`<div><dt>${label}</dt><dd>${n(value)} <small>${unit}</small></dd></div>`).join('');
+ return `<section class="habits"><h2>书写习惯</h2>${stats?'<dl>'+stats+'</dl>':''}${notes.length?'<div class="pen-notes">'+notes.join('')+'</div>':''}</section>`;
 }
+const wordLabel=phrase?'年度口头禅':opener?'常用开场':letterChar?'常用字':writingData?'书写习惯':'漂流瓶';
+const quote=phrase||opener||letterChar;
+const wordTitle=phrase?`你在 <b>${n(phrase[1])} 条消息</b>里说过`:
+ opener?`有 <b>${n(opener[1])} 条消息</b>这样开头`:
+ letterChar?`这个字，你写了 <b>${n(letterChar[1])} 次</b>`:'轮到你给我提意见了。';
+add('words',wordLabel,wordTitle,hero(quote?quote[0]:'我听着呢！')+'<div class="quote-space" aria-hidden="true"></div>'+habits(),
+ act('vote','你最想让我戒掉哪句话？'+right,'textLink'));
 const pleas=['工作强度太大了，希望多休几天假。','公司内 AI 太蠢了。希望合理引入 ChatGPT、cl**de。','Token 根本不够用，强烈要求取消额度限制！'];
 add('voice','用户心声','船长，我有话想说。','',
  pleas.map((q,i)=>act('comic'+i,`<div class="thumb"><img draggable="false" alt="" src="${art.covers[i]}"></div><strong>${['想多休几天','想换个模型','想要无限额度'][i]} ${right}</strong><span>${q}</span>`,'plea')).join(''));

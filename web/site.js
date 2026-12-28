@@ -15,7 +15,7 @@ const scenes={
  cover:['horizon',0,'sky'],first:['induction',0,'sky'],ports:['devices',0,'sky'],habit:['devices',1,'paper'],
  compass:['tides',1,'paper'],clock:afterHours?['night',0,'midnight']:['tides',1,'paper'],rest:['tides',0,'sky'],
  peak:['summit',1,'paper'],people:['memory',0,'sky'],record:['summit',0,'sky'],topics:['manuscript',0,'mint'],
- words:['letters',1,'sky'],writing:['manuscript',1,'paper'],voice:['memory',1,'sky'],
+ words:['letters',1,'sky'],voice:['memory',1,'sky'],
  letter:['letters',0,'sand'],medal:['memory',1,'sky'],leave:['stories',3,'sand'],off:['campus',3,'sand']
 };
 function landscape(id){
@@ -46,8 +46,7 @@ function hang(item){
   clock:afterHours?[50,24,76,24,0,'','']:[69.7,66,20,15,0,'',''],
   peak:[71.5,68.8,31,29,-1,'单日最多',P.peakDay],
   topics:[78.6,40.3,29.8,43,0,terms[0]?'常用词':'常聊的话题',terms[0]?n(terms[0][1])+' 天提起':n(topics[0]?.[1])+' 条消息'],
-  words:[68.6,22.5,42,26,-1,'',''],
-  writing:W.annualChar?[38,70,15,30,-8,'','']:null
+  words:[68.6,22.5,42,26,-1,'','']
  };
  const slot=slots[id];if(!slot)return;
  const [x,y,w,h,angle,pre,post]=slot;
@@ -131,7 +130,7 @@ function pop(title,html,cls=''){
  if(!dialog.open)dialog.showModal();
  dialog.querySelector('.heading button').focus({preventScroll:true})
 }
-const denoted=item=>W.coverage&&W.coverage<P.chat&&['writing','words','topics','letter'].includes(item.id)?
+const denoted=item=>W.coverage&&W.coverage<P.chat&&['words','topics','letter'].includes(item.id)?
  `<small class="scope">网页 Chat · 已分析 ${W.coverage} / ${P.chat} 条</small>`:'';
 
 function bindHours(){
@@ -184,7 +183,7 @@ function go(id,instant=false){
  else{
   stage.innerHTML=`<article class="spread">
    <section class="copy"><div class="mount"></div><div class="prose">
-    <div class="chapter"><i>${pad(at)}</i><span>${item.label}${(id==='writing'||id==='topics'||(id==='words'&&phrase))&&W.coverage>=P.chat?' · 网页 Chat':''}</span></div>
+    <div class="chapter"><i>${pad(at)}</i><span>${item.label}${(id==='topics'||(id==='words'&&writingData))&&W.coverage>=P.chat?' · 网页 Chat':''}</span></div>
     <h1>${item.title}</h1>
     <div class="story">${item.body}</div>${denoted(item)}
     <div class="actions">${item.actions}</div>
@@ -226,6 +225,8 @@ function fit(){
  const sizing=root.style;
  root.classList.remove('snug','crisp','tiny');
  const voice=id==='voice',clock=id==='clock'&&afterHours;
+ const speech=port&&id==='words';
+ if(speech)sizing.setProperty('--ph','0px');
  const extent=port?(voice?h*.86:clock?h*.50:id==='first'?h*.345:h*.53):h*(id==='letter'?.82:.76);
  for (const c of ['snug','crisp','tiny']){
    if(prose.offsetHeight<=extent)break;
@@ -233,11 +234,15 @@ function fit(){
  }
  // Leave the entire dynamic illustration visible even on a 320px-wide phone.
  if(port){
-   const available=h-prose.offsetHeight-Math.max(59,h*.09);
-   const ratio={first:.99,words:.88,letter:.85,ports:.80,peak:.86,record:.80,people:.97,topics:.87,writing:.89,rest:.97,habit:.79,compass:.96,medal:.98};
+   const available=h-prose.offsetHeight-Math.max(59,h*.09)-(speech?h*.05:0);
+   const ratio={first:.99,words:1.04,letter:.85,ports:.80,peak:.86,record:.80,people:.97,topics:.87,rest:.97,habit:.79,compass:.96,medal:.98};
    const wanted=clock?.53*h:Math.min(w*(ratio[id]||.9),h*.534);
    const low=Math.min(w*.56,h*(['record','rest'].includes(id)?.24:.32));
    sizing.setProperty('--ph',Math.round(Math.max(low,Math.min(available,wanted)))+'px');
+   if(speech){
+    const space=prose.querySelector('.quote-space');
+    sizing.setProperty('--quote-y',(prose.offsetTop+space.offsetTop)+'px');
+   }
  }
  const box=stage.querySelector('.print'),mark=box?.firstElementChild;
  if(mark){
@@ -382,7 +387,7 @@ document.addEventListener('wheel',e=>{
 },{passive:true});
 window.addEventListener('resize',()=>{clearLens();fit()});
 function enter(){
- const start=location.hash.slice(1);
+ const start=location.hash==='#writing'?'words':location.hash.slice(1);
  go(byId(start)?start:'cover',true);
 
 }

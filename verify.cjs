@@ -32,7 +32,11 @@ async function run(browser){
  };
  await p.goto(uri());
  const idx=await p.evaluate(()=>pages.map(e=>e.id));
- assert.equal(idx.length,16);
+ assert.equal(idx.length,15);
+ assert.deepEqual(idx.slice(10,13),['topics','words','voice']);
+ assert(!idx.includes('writing'));
+ await p.goto(uri()+'#writing');await check('words');
+ assert.equal(await p.locator('.habits').count(),1);
  for(const [w,h] of [[390,844],[1366,820],[320,568],[375,667],[430,932],[768,1024],[844,390],[1180,695],[1440,900]]){
   await view(w,h);
   for(const id of idx){
@@ -45,13 +49,20 @@ async function run(browser){
       if(btn&&btn.getBoundingClientRect().bottom>innerHeight*.78)problem.push('start');
       if(copy&&parseFloat(getComputedStyle(copy).fontSize)<12)problem.push('tiny');
       if(/undefined|NaN|null/.test(document.body.innerText))problem.push('missing');
+      if(document.body.dataset.page==='words'&&matchMedia('(max-aspect-ratio: 11/10)').matches){
+        const speech=document.querySelector('.stamp').getBoundingClientRect();
+        const frame=document.querySelector('.scene-words').getBoundingClientRect();
+        const title=document.querySelector('.copy h1').getBoundingClientRect();
+        const data=document.querySelector('.habits').getBoundingClientRect();
+        if(speech.top<title.bottom||speech.bottom>data.top||Math.abs(frame.bottom-data.top)>24||Math.abs((speech.top+speech.bottom)/2-frame.top-.225*frame.height)>2)problem.push('speech bubble');
+      }
       return problem
    });
    if(res.length){console.log(w,id,res);errors.push([w,id,res])}
-   if(w===390||w===1366||([320,844].includes(w)&&['cover','first','letter','voice','rest','words','medal','writing','people','topics','record','compass','habit','clock'].includes(id)))await capture(w+'-'+id);
+   if(w===390||w===1366||([320,844].includes(w)&&['cover','first','letter','voice','rest','words','medal','people','topics','record','compass','habit','clock'].includes(id)))await capture(w+'-'+id);
   }
  }
- console.log('16 pages x 9 sizes');
+ console.log('15 pages x 9 sizes');
  for(const [w,h] of [[390,844],[1366,820],[320,568]]){
    await view(w,h);await p.keyboard.press('Enter');await check('first');
    await see('cover');await click('ride');await check('first');
@@ -113,7 +124,11 @@ async function run(browser){
   if(id==='compass')assert(article.includes('17 个周二')&&article.includes('12:00–13:00'));
   if(id==='habit')assert(article.includes('70 条')&&article.includes('2026.11.22'));
   if(id==='clock')assert(article.includes('06:41')&&article.includes('08:54'));
-  if(id==='people')for(const msg of ['这一时刻前后各 10 分钟','125','1,286','486','3,752'])assert(article.includes(msg));
+  if(id==='people'){
+    for(const msg of ['这一时刻','125','1,286','486','3,752','第 500 条消息'])assert(article.includes(msg));
+    assert(!/前后各|10 分钟/.test(article));
+    assert.equal(await p.locator('.crew-peaks section').count(),2)
+  }
   if(id==='record'){
     assert.equal(await p.locator('#stage .course').count(),4);
     assert.equal(await p.locator('#stage table').count(),0);
@@ -127,8 +142,8 @@ async function run(browser){
     for(const text of ['还差','35','49','4,206','3,578','268','176','191','155','92.7%','3,568'])assert(article.includes(text));
   }
   if(id==='topics')assert(article.includes('年度话题')&&article.includes('整理表格')&&article.includes('19 天提起'));
-  if(id==='writing')assert(article.includes('书写习惯')&&article.includes('帮我'));
-  if(id==='writing')assert(article.includes('26,408')&&article.includes('63 次')&&article.includes('1,316')&&article.includes('8 次'));
+  if(id==='words')assert(article.includes('书写习惯')&&article.includes('帮我'));
+  if(id==='words')assert(article.includes('26,408')&&article.includes('63 次')&&article.includes('1,316')&&article.includes('8 次'));
   if(id==='ports')assert(article.includes('网页端同期')&&article.includes('128 条')&&article.includes('246 条')&&!article.includes('Chat')&&article.includes('106 天')&&article.includes('21 天'));
   if(id==='rest'){
     for(const msg of ['2026.04.05','9 小时 37 分','09:22–18:59','09:22–19:06','29','176 条消息','2026.11.21','春节','清明节','劳动节','端午节','中秋节','国庆节'])assert(article.includes(msg));
@@ -147,7 +162,7 @@ async function run(browser){
    assert(await p.locator('.plea img').nth(j).evaluate(i=>i.src.startsWith('data:image/webp;')));
    await click('comic'+j);assert.equal(await p.locator('.reply').count(),1);if(j===2)assert((await p.getAttribute('.reply','alt')).includes('GPT 7'));await assertComic('.reply',['holiday','models','token'][j]);await capture('v'+j);await closed()
   }
-  if(['rest','record','writing','words','people','first','compass','clock','habit','topics'].includes(id)){
+  if(['rest','record','words','people','first','compass','clock','habit','topics'].includes(id)){
     await click('list');if(id==='rest')await capture('contents');
     await click('ledger');
     const opened=p.locator('dialog.ledger details[open]');
@@ -161,8 +176,8 @@ async function run(browser){
      assert.equal(await opened.locator('tbody tr').count(),4);assert(text.includes('3,568'));await capture('appendix-record')
     }
     if(id==='words')assert(text.includes('再短一点')&&text.includes('7 条'));
-    if(id==='writing')assert(!text.includes('再短一点')&&text.includes('指定回复格式')&&text.includes('1,316'));
-    if(id==='people')assert(text.includes('1,286')&&text.includes('4,080'));
+    if(id==='words')assert(text.includes('书写习惯')&&text.includes('再短一点')&&text.includes('指定回复格式')&&text.includes('1,316'));
+    if(id==='people')assert(!text.includes('前后各')&&text.includes('这一时刻')&&text.includes('1,286')&&text.includes('4,080'));
     if(id==='first')assert(text.includes('106 天')&&text.includes('21 天'));
     if(id==='compass')assert(text.includes('09:00')&&text.includes('246'));
     if(id==='clock')assert(text.includes('06:41')&&text.includes('08:54'));
@@ -238,6 +253,25 @@ async function run(browser){
    }
    await p.click('a.primary_filled');await p.waitForSelector('.start');await check('cover')
  }
+ const tenTiles=[];
+ for(const key of ['ten','ten-private']){
+   const dir=path.join(base,key);
+   if(!fs.existsSync(path.join(dir,'full.html')))continue;
+   const data=JSON.parse(fs.readFileSync(path.join(dir,'profile.json'),'utf8'));
+   assert(data.demo&&data.total===10&&data.milestone===10);
+   await p.goto(uri('full',dir));await p.setViewportSize({width:390,height:844});
+   await see('people');
+   const copy=await p.innerText('#stage');
+   assert(copy.includes('第 10 条消息')&&copy.includes(data.moment)&&!copy.includes('前后各'));
+   assert.equal(copy.includes('这一时刻'),key==='ten');
+   if(key==='ten')assert.equal(await p.innerText('.crew-total .figure strong'),'9');
+   else assert(copy.includes('128')&&!copy.includes('位同事'));
+   await capture(key+'-people');
+   await see('words');
+   const words=await p.innerText('#stage');
+   assert(words.includes('常用开场')&&words.includes('帮我')&&words.includes('书写习惯')&&!words.includes('口头禅'));
+   if(key==='ten'){await capture('ten-words');tenTiles.push('ten-people','ten-words')}
+ }
  for(const key of ['small','one']){
   if(!fs.existsSync(path.join(qa,key,'full.html')))continue;
   await p.goto(uri('full',path.join(qa,key)));
@@ -291,7 +325,7 @@ async function run(browser){
    await see('first');
    assert.deepEqual(await p.locator('.visits a').evaluateAll(links=>links.map(a=>a.getAttribute('href'))),
       ['https://biv.uaes.com/customized_service/ai_platform/api/v1/prism-desktop/download/latest','https://applink.feishu.cn/client/bot/open?appId=cli_aac9ae68e538dbea']);
-   await capture('missing-ports');await see('people');assert(!(await p.innerText('#stage')).includes('前后各 10 分钟'));
+   await capture('missing-ports');await see('people');assert(!(await p.innerText('#stage')).includes('这一时刻'));
  }
  await patch({first:null,met:null,previousWeb:null,firstByPort:{web:null,desktop:null,lark:'2026.01.16 16:34'},
    yearPort:'飞书端',milestone:1,webText:{topicChange:'先聊代码，再聊周报。',oneLine:'再短一点。'}});
@@ -333,7 +367,7 @@ async function run(browser){
  assert.deepEqual(errors,[]);
  const grid=await browser.newPage({viewport:{width:1460,height:850}});
  const tiles=idx.map(id=>'390-'+id);
- for(const [k,g,w,cols] of [['voice-options',['cheer_holiday','cheer_models','cheer_token'],316,3],['preview',tiles,244,4],['island-record',['390-rest','390-record'],350,2],['language',['390-topics','390-words','390-writing'],305,3],['triptych',['390-rest','390-people','390-record','390-writing'],296,4],['stitch-day',['390-cover','390-ports','390-peak','390-clock'],296,4],['desktop',['1366-rest','1366-habit','1366-people','1366-record'],666,2],['overview',idx.map(id=>'1366-'+id),442,4]]){
+ for(const [k,g,w,cols] of [['voice-options',['cheer_holiday','cheer_models','cheer_token'],316,3],['preview',tiles,244,3],['island-record',['390-rest','390-record'],350,2],['language',['390-topics','390-words'],350,2],['moments',['390-people','390-words',...tenTiles],316,2],['update',['390-people','390-words',...tenTiles.slice(0,1)],318,tenTiles.length?3:2],['triptych',['390-rest','390-people','390-record','390-words'],296,4],['stitch-day',['390-cover','390-ports','390-peak','390-clock'],296,4],['desktop',['1366-rest','1366-habit','1366-people','1366-record'],666,2],['overview',idx.map(id=>'1366-'+id),442,3]]){
   const s=g.map(name=>'<img src="data:image/jpeg;base64,'+fs.readFileSync(path.join(qa,name+'.jpg')).toString('base64')+'">').join('');
   await grid.setContent('<body style="margin:0;"><main style="padding:16px;width:max-content;display:grid;grid-template-columns:repeat('+cols+','+w+'px);gap:16px;background:#dae3ed"><style>img{width:100%;border-radius:3px}</style>'+s+'</main>');
   await grid.locator('main').screenshot({path:path.join(qa,k+'.jpg'),type:'jpeg',quality:95});
