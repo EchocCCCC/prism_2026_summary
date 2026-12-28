@@ -16,14 +16,14 @@ async function run(browser){
  const check=async id=>assert.equal(await p.getAttribute('body','data-page'),id);
  const click=async t=>p.click('[data-act="'+t+'"]');
  const closed=async()=>{await p.keyboard.press('Escape');await p.waitForSelector('dialog',{state:'hidden'})};
- const sceneArt={cover:'surf',first:'pier',ports:'deck',clock:'watchlight',people:'flotilla',record:'ascent',topics:'loupe',voice:'pinboard',medal:'laurels'};
+ const sceneArt={cover:'surf',first:'pier',ports:'deck',clock:'watchlight',people:'flotilla',record:'ascent',topics:'stargaze',company:'postsea',voice:'pinboard',medal:'laurels'};
  const portraits={surf:'surfup',pier:'pierup',deck:'deckup',pinboard:'postcards'};
  const openingSizes={
-   surf:[1672,941],pier:[1672,941],deck:[1672,941],
+   stargaze:[1672,941],postsea:[1672,941],surf:[1672,941],pier:[1672,941],deck:[1672,941],
    surfup:[862,1825],pierup:[864,1821],deckup:[911,1727]
  };
  // Measured on the original images, independently of the CSS hit areas and text slots.
- const stamps={deck:[.779,.396],deckup:[.65,.709],watchlight:[.5,.168],loupe:[.655,.389],alarms:[.496,.652]};
+ const stamps={deck:[.779,.396],deckup:[.65,.709],watchlight:[.5,.168],alarms:[.496,.652]};
  const targets={
    pier:['.thread-u',.648,.711],pierup:['.thread-u',.458,.836],
    deck:['.helm',.7385,.805],deckup:['.helm',.572,.897],watchlight:['.lamp',.5,.445]
@@ -38,7 +38,7 @@ async function run(browser){
      if(!img||scene.querySelector('.cell0,.cell1'))return 'missing standalone panel';
      await img.decode();
      if(img.currentSrc!==art[name])return 'unexpected source';
-     const panorama=name==='pinboard'||name==='postcards';
+     const panorama=['pinboard','postcards','stargaze','postsea'].includes(name);
      const shape=Math.sign(img.naturalWidth-img.naturalHeight);
      if(size?img.naturalWidth!==size[0]||img.naturalHeight!==size[1]:
         shape!==(name==='pinboard'?1:name==='postcards'?-1:0)||Math.max(img.naturalWidth,img.naturalHeight)<1200)
@@ -47,7 +47,10 @@ async function run(browser){
      const r=img.getBoundingClientRect(),same=b=>['width','height','x','y'].every(k=>Math.abs(r[k]-b[k])<1);
      if(!visible(img)||r.right<=0||r.bottom<=0||r.left>=innerWidth||r.top>=innerHeight)return 'hidden artwork';
      if(size&&[...scene.querySelectorAll('.panel')].filter(visible).length!==1)return 'overlapping orientations';
-     if(!same(panel.getBoundingClientRect()))return 'image offset inside panel';
+     const frame=panel.getBoundingClientRect();
+     if(name==='stargaze'&&!preview){
+       if(Math.abs(r.right-frame.right)>1||Math.abs(r.bottom-frame.bottom)>1)return 'star field not anchored to lower right';
+     }else if(!same(frame))return 'image offset inside panel';
      const fitted=getComputedStyle(img).objectFit;
      if(Math.abs(r.width/r.height-img.naturalWidth/img.naturalHeight)>.002&&
         !((panorama||preview)&&['cover','contain'].includes(fitted)))return 'stretched artwork';
@@ -78,126 +81,136 @@ async function run(browser){
    if(typeof result==='string')assert.fail(where+' '+result);
    return result;
  };
- const assertTopicCloud=async expected=>{
-   const rows=await p.locator('ol.topic-list.topic-cloud').evaluate(async cloud=>{
-     await document.fonts.ready;
-     await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
-     const box=cloud.getBoundingClientRect();
-     const inside=(a,b)=>a.left>=b.left-1&&a.top>=b.top-1&&a.right<=b.right+1&&a.bottom<=b.bottom+1;
-     const screen={left:0,top:0,right:innerWidth,bottom:innerHeight};
-     return [...cloud.querySelectorAll(':scope > li')].map(li=>{
-       const rect=li.getBoundingClientRect(),title=li.querySelector('span'),count=li.querySelector('b');
-       // A name can occupy multiple lines. Check the ink on each line, not the line count.
-       const fits=node=>{
-         const range=document.createRange();
-         range.selectNodeContents(node);
-         const lines=[...range.getClientRects()].filter(r=>r.width>0&&r.height>0);
-         return lines.length>0&&lines.every(r=>inside(r,rect));
-       };
-       return {label:title.textContent.trim(),count:parseInt(count.textContent.replaceAll(',',''),10),
-         lead:li.classList.contains('lead'),d:rect.width,h:rect.height,x:rect.left+rect.width/2,y:rect.top+rect.height/2,
-         inside:inside(rect,box)&&inside(rect,screen),fits:fits(title)&&fits(count)};
-     });
+ // Some phone layouts scroll vertically to keep all labels legible. Measure in
+ // document coordinates so scrolling cannot hide a moved label or button.
+ const printed=async selector=>p.locator(selector).evaluateAll(async buttons=>{
+   await document.fonts.ready;
+   await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+   const main=document.querySelector('#stage');
+   const rect=el=>{
+     const r=el.getBoundingClientRect();
+     return [r.left,r.top+main.scrollTop,r.right,r.bottom+main.scrollTop];
+   };
+   return buttons.map(button=>{
+     const name=button.querySelector('span strong'),count=button.querySelector('span b');
+     const img=button.querySelector('.glass,.polaris');
+     const star=img.matches('.polaris');
+     const ink=[name,count].map(rect);
+     return {label:name.textContent, count:count.textContent.trim(), category:button.dataset.category,
+       box:rect(button),ink,weight:parseFloat((star?button.parentElement:button).style.getPropertyValue(star?'--light':'--s')),
+       size:parseFloat(getComputedStyle(img).width),typeSize:parseFloat(getComputedStyle(name).fontSize),
+       lead:button.parentElement.classList.contains('lead'), lit:button.parentElement.classList.contains('alight'),
+       familiar:button.classList.contains('familiar'),
+       readable:[name,count,img].every(el=>el.checkVisibility({opacityProperty:true,visibilityProperty:true}))&&
+        ink.every(([x,y,r,b])=>x>=-1&&r<=main.clientWidth+1&&y>=-1&&b<=main.scrollHeight+1&&r>x&&b>y)&&
+        img.getBoundingClientRect().width>0&&(star?img.querySelectorAll('path').length>0:
+           getComputedStyle(img).backgroundImage.startsWith('url("data:image/'))};
    });
-   assert.deepEqual(rows.map(r=>[r.label,r.count]),expected);
-   const max=Math.max(...expected.map(([,count])=>count));
-   for(const [i,a] of rows.entries()){
-     const where=p.viewportSize().width+'px '+a.label;
-     assert(a.d>0&&Math.abs(a.d-a.h)<=1,where+' must be circular');
-     assert(a.inside&&a.fits,where+' clipped bubble or text');
-     assert.equal(a.lead,a.count===max,where+' highlight');
-     for(const b of rows.slice(i+1)){
-       const pair=where+' / '+b.label;
-       assert(Math.hypot(a.x-b.x,a.y-b.y)+1>=(a.d+b.d)/2,pair+' overlap');
-       if(a.count===b.count)assert(Math.abs(a.d-b.d)<=1,pair+' tie');
-       else{
-         // Nearly equal four-digit totals can round to the same subpixel diameter.
-         const delta=(a.d-b.d)*Math.sign(a.count-b.count);
-         assert(Math.abs(a.count-b.count)<max*.01?delta>=0:delta>0,pair+' size order');
-       }
+ });
+ const stablePositions=rows=>rows.map(({label,box,ink})=>[label,box,ink]);
+ const checkInk=rows=>{
+   const overlap=([x,y,r,b],[x2,y2,r2,b2])=>Math.min(r,r2)-Math.max(x,x2)>1&&Math.min(b,b2)-Math.max(y,y2)>1;
+   rows.forEach(({label,ink,readable,weight},i)=>{
+     const where=p.viewportSize().width+'px '+label;
+     assert(readable,where+' clipped or missing illustration or text');
+     assert(Number.isFinite(weight)&&weight>0,where+' invalid count weight');
+     assert(!overlap(...ink),where+' name over count');
+     for(const other of rows.slice(i+1))
+       assert(!ink.some(a=>other.ink.some(b=>overlap(a,b))),where+' over '+other.label);
+   });
+ };
+ const checkSizes=(rows,values,exponent)=>{
+   const max=Math.max(...values);
+   for(const [i,row] of rows.entries()){
+     const where=p.viewportSize().width+'px '+row.label;
+     assert(Math.abs(row.weight-(values[i]/max)**exponent)<1e-6,where+' count weight');
+     for(const [j,other] of rows.entries()){
+       if(values[i]===values[j])assert(Math.abs(row.size-other.size)<1,where+' tie');
+       if(values[i]>values[j])assert(row.size>=other.size-.1&&row.typeSize>=other.typeSize-.1,
+           where+' size order vs '+other.label);
      }
    }
+   if(Math.max(...values)>2*Math.min(...values))
+     assert(Math.max(...rows.map(r=>r.size))>Math.min(...rows.map(r=>r.size)),'uniform icons');
+ };
+ const assertStars=async(expected,lit=[])=>{
+   const sorted=[...expected].sort((a,b)=>b[1]-a[1]);
+   const rows=await printed('.sea-chart .harbour button');
+   assert.deepEqual(rows.map(r=>[r.label,r.count]),sorted.map(([s,v])=>[s,v.toLocaleString('en-US')+' 条']));
+   checkInk(rows);
+   checkSizes(rows,sorted.map(([,v])=>v),.85);
+   assert.deepEqual(rows.filter(r=>r.lit).map(r=>r.label),lit.map(i=>sorted[i][0]));
+   assert.deepEqual(rows.map(r=>r.lead),sorted.map(([,v])=>v===sorted[0][1]));
+   // The mask leaves each name and total legible, even on a wrapped label.
+   const connected=await p.locator('.sea-chart').evaluate(chart=>{
+     const frame=chart.getBoundingClientRect(),svg=chart.querySelector('.constellation');
+     const points=(svg.querySelector('path').getAttribute('d')||'').split(/[ML]/).filter(Boolean).map(s=>s.split(' ').map(Number));
+     const gaps=svg.querySelectorAll('mask rect');
+     return gaps.length===chart.querySelectorAll('.polaris').length+1&&[...chart.querySelectorAll('.polaris')].every((el,i)=>{
+       const r=el.getBoundingClientRect(), gap=gaps[i+1].getBBox();
+       const text=el.nextElementSibling.getBoundingClientRect();
+       return points.some(([x,y])=>Math.abs(frame.left+x-r.left-r.width/2)<1&&Math.abs(frame.top+y-r.top-r.height/2)<1)&&
+          gap.width>=text.width-1&&gap.height>=text.height-1;
+     });
+   });
+   assert(connected,'star centres and label mask at '+p.viewportSize().width+'px');
+   return stablePositions(rows);
  };
  const companyEntries=data=>['topics','phrases'].flatMap(kind=>
    (data[kind]||[]).map(([label,people])=>({kind,label,people})));
  const peopleText=value=>value.toLocaleString('en-US')+' 人';
  const companyKinds=data=>['topics','phrases'].filter(kind=>data[kind]?.length);
- const companyTab=kind=>p.locator('.company-tabs button[data-kind="'+kind+'"]');
- const companyWord=label=>p.locator('.company-cloud button').filter({hasText:label});
- const assertCompanyCloud=async(data,kind=companyKinds(data)[0],label)=>{
-   const expected=companyEntries(data).filter(item=>item.kind===kind),width=p.viewportSize().width;
-   const tabs=await p.locator('.company-tabs button:visible').evaluateAll(items=>items.map(b=>b.dataset.kind));
-   assert.deepEqual(tabs.sort(),companyKinds(data).sort(),'tabs match available categories');
-   assert.deepEqual(await p.locator('.company-tabs button[aria-pressed=true]').evaluateAll(items=>items.map(b=>b.dataset.kind)),[kind]);
-   const {words,focus,note,aligned}=await p.locator('.company-cloud').evaluate(async cloud=>{
-     await document.fonts.ready;
-     await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
-     const bounds=cloud.getBoundingClientRect(),screen={left:0,top:0,right:innerWidth,bottom:innerHeight};
-     const inside=(r,b)=>r.left>=b.left-1&&r.right<=b.right+1&&r.top>=b.top-1&&r.bottom<=b.bottom+1;
-     // Measure each line separately so wrapped labels, the centre and the count cannot obscure each other.
-     const measure=el=>{
-       const box=el.getBoundingClientRect(),lines=[];
-       const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
-       for(let node=walker.nextNode();node;node=walker.nextNode()){
-         if(!node.textContent.trim())continue;
-         const range=document.createRange();
-         range.selectNodeContents(node);
-         for(const r of range.getClientRects())if(r.width&&r.height)lines.push(r.toJSON());
-       }
-       return {box:box.toJSON(),label:el.textContent.trim(),lines,
-         fits:inside(box,screen)&&lines.length>0&&lines.every(r=>inside(r,box))};
-     };
-     const words=[...cloud.querySelectorAll('button')].map(el=>{
-       const row=measure(el);
-       return {...row,kind:el.dataset.kind,people:el.dataset.people,pressed:el.getAttribute('aria-pressed'),
-         fits:row.fits&&inside(row.box,bounds)};
-     });
-     const note=measure(document.querySelector('.company-choice'));
-     const focus=measure(document.querySelector('.company-focus'));
-     const centered=lines=>Math.abs((Math.min(...lines.map(r=>r.left))+Math.max(...lines.map(r=>r.right)))/2-
-       (bounds.left+bounds.right)/2)<=Math.max(4,bounds.width*.04);
-     const aligned=centered(focus.lines)&&centered(note.lines)&&inside(focus.box,bounds)&&inside(note.box,bounds)&&
-       focus.box.top+focus.box.height/2<note.box.top+note.box.height/2;
-     return {words,focus,note,aligned};
-   });
-   assert.equal(words.length,expected.length);
-   for(const item of expected){
-     const button=words.find(r=>r.kind===kind&&r.label===item.label);
-     assert(button,'missing '+kind+' / '+item.label);
-     assert.equal(button.people,String(item.people));
-     assert(['true','false'].includes(button.pressed));
+ const assertPost=async data=>{
+   const expected=companyEntries(data), rows=await printed('.post-group .bottle');
+   assert.deepEqual(await p.locator('.post-group:visible h2').allTextContents(),
+     companyKinds(data).map(k=>k==='topics'?'年度话题':'年度口头禅'));
+   assert.equal(await p.locator('.company-tabs').count(),0);
+   assert.deepEqual(rows.map(r=>[r.category,r.label,r.count]),
+     expected.map(r=>[r.kind,r.label,peopleText(r.people)]));
+   checkInk(rows);
+   checkSizes(rows,expected.map(r=>r.people),1.38);
+   const personal=await p.evaluate(()=>({topics,phrases:allPhrases}));
+   for(const row of rows){
+     const mine=personal[row.category].some(([s])=>s===row.label);
+     assert.equal(row.familiar,mine,'personal match '+row.label);
    }
-   const selected=words.filter(r=>r.pressed==='true');
-   assert.equal(selected.length,1);
-   const active=selected[0];
-   assert.equal(focus.label,active.label,'detail matches highlighted button');
-   if(label!==undefined)assert.equal(active.label,label);
-   else assert.equal(Number(active.people),Math.max(...expected.map(r=>r.people)),'highest first in '+kind);
-   const text=note.label.replace(/\s/g,'');
-   assert(text.startsWith(peopleText(Number(active.people)).replace(' ',''))&&!text.includes(active.label),text);
-   if(kind==='phrases')assert(text.includes('相近'),text);
-   assert(aligned,width+'px selected company word and count must be centered');
-   const overlap=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;
-   const blocks=[...words,focus,note];
-   for(const [i,a] of blocks.entries()){
-     assert(a.fits,width+'px clipped company text '+a.label);
-     for(const b of blocks.slice(i+1)){
-       assert(!a.lines.some(r=>b.lines.some(s=>overlap(r,s))),width+'px company text overlap '+a.label+' / '+b.label);
-     }
-   }
-   assert(await p.locator('main').evaluate(el=>el.scrollHeight<=el.clientHeight+3&&el.scrollWidth<=el.clientWidth+2));
-   return words.map(({label,box})=>[label,box.x,box.y,box.width,box.height]);
+   const legend=await p.innerText('.postal-legend');
+   assert.equal(legend.includes('你的榜上也有'),rows.some(row=>row.familiar));
+   if(data.phrases?.length)assert(legend.includes('相近说法'));
+   assert(await p.locator('main').evaluate(el=>el.scrollWidth<=el.clientWidth+2));
+   return stablePositions(rows);
  };
- const switchCompanyTabs=async(data,selectPhrase,shot)=>{
-   await companyTab('phrases').click();
-   const before=await assertCompanyCloud(data,'phrases');
-   if(selectPhrase){
-     await companyWord(selectPhrase).click();
-     assert.deepEqual(await assertCompanyCloud(data,'phrases',selectPhrase),before,'phrase positions must stay fixed');
-     if(shot)await capture(shot);
+ const checkBottle=async(data,kind,label,shot,repeat=1)=>{
+   const i=data[kind].findIndex(([s])=>s===label);
+   assert(i>=0,'unknown bottle '+label);
+   const link=p.locator('.post-group.'+kind+' .bottle').nth(i);
+   const before=await assertPost(data);
+   await link.scrollIntoViewIfNeeded();
+   const box=await link.boundingBox(),familiar=await link.evaluate(el=>el.classList.contains('familiar'));
+   for(let pass=0;pass<repeat;pass++){
+     // Repeat at identical coordinates. A locator would hide a reshuffle.
+     await p.mouse.click(box.x+box.width/2,box.y+box.height/2);
+     const note=p.locator('#paper.mail-dialog[open] .bottle-note');
+     assert.equal(await note.locator('strong').innerText(),kind==='phrases'?'「'+label+'」':label);
+     assert.equal(await note.locator('small').innerText(),peopleText(data[kind][i][1])+
+        (kind==='phrases'?'用过这类说法':'聊过这个话题'));
+     assert.equal(await note.locator('span').count(),Number(familiar));
+     assert((await note.locator('p').innerText()).trim());
+     if(shot&&pass===0)await capture(shot);
+     await closed();
+     assert.deepEqual(await assertPost(data),before,'positions changed after '+label);
    }
-   await companyTab('topics').click();
-   await assertCompanyCloud(data,'topics');
+ };
+ const printedCounts=async(id,values)=>{
+   const monthly=id==='habit',selector=monthly?'.route > div':'.dial-series > div';
+   const counts=await p.locator(selector).evaluateAll(nodes=>nodes.map(el=>{
+     const value=el.querySelector('b'),tick=el.querySelector('small');
+     return [tick.textContent,value.textContent,el.classList.contains('top')||el.classList.contains('high'),
+       [value,tick].every(n=>n.checkVisibility({opacityProperty:true,visibilityProperty:true})&&n.getBoundingClientRect().width>0)];
+   }));
+   assert.equal(await p.locator('.route input,.hours input').count(),0);
+   assert.deepEqual(counts,values.map((v,i)=>[monthly?String(i+1):String(i).padStart(2,'0'),
+      v.toLocaleString('en-US'),v===Math.max(...values),true]),id+' all counts visible without interaction');
  };
  const assertComic=async(selector,key)=>{
    const detail=await p.locator(selector).evaluate(async im=>{
@@ -247,8 +260,8 @@ async function run(browser){
  assert.equal(idx.length,16);
  assert(await p.evaluate(names=>names.every(name=>art[name]?.startsWith('data:image/'))&&
    new Set(names.map(name=>art[name])).size===names.length&&
-   !['devices','night','memory','summit','manuscript'].some(name=>name in art),
-   [...Object.values(sceneArt),...Object.values(portraits),'lamplit']),'standalone illustrations must be unique and replace all five sheets');
+   !['devices','night','memory','summit','manuscript','atlas','water'].some(name=>name in art),
+   [...Object.values(sceneArt),...Object.values(portraits),'lamplit','bottles']),'standalone illustrations must be unique and replace all five sheets');
  assert.deepEqual(idx.slice(10,14),['topics','words','company','voice']);
  const navigationIds=selector=>p.locator(selector+' [data-go]').evaluateAll(items=>items.map(b=>b.dataset.go));
  assert.deepEqual(await navigationIds('.stops'),idx);
@@ -320,26 +333,20 @@ async function run(browser){
      });
      assert(hit,w+'px '+id+' artwork trigger covered');
    }
-   if(id==='topics')await assertTopicCloud(demoText.topics);
+   if(id==='topics')await assertStars(demoText.topics);
+   if(id==='clock'||id==='habit')await printedCounts(id,id==='habit'?demo.monthCounts:demo.hourCounts);
    if(id==='company'){
-     const positions=await assertCompanyCloud(demoCompany);
+     await assertPost(demoCompany);
      await capture(w+'-company');
-     await switchCompanyTabs(demoCompany,'你太蠢了',[390,1366].includes(w)?w+'-company-react':null);
-     // Repeat at the same screen coordinates. A locator would follow a moving button and hide a reshuffle.
-     const button=await companyWord('编写公式').boundingBox();
-     for(let i=0;i<2;i++){
-       await p.mouse.click(button.x+button.width/2,button.y+button.height/2);
-       const current=await assertCompanyCloud(demoCompany,'topics','编写公式');
-       assert.deepEqual(current,positions,w+'px topic positions must stay fixed');
-       assert.equal(await p.textContent('.company-choice b'),'594');
-     }
-     if([390,1366].includes(w))await capture(w+'-company-formula');
+     await checkBottle(demoCompany,'phrases','你太蠢了',[390,1366].includes(w)?w+'-company-react':null);
+     await checkBottle(demoCompany,'topics','编写公式',[390,1366].includes(w)?w+'-company-formula':null,2);
+     await p.evaluate(()=>{stage.scrollTop=0});
    }
    const res=await p.evaluate(()=>{
       const main=document.querySelector('main'), btn=document.querySelector('.start'), copy=document.querySelector('.copy');
       const problem=[];
       if(main.scrollWidth>main.clientWidth+2)problem.push('horizontal');
-      if(main.scrollHeight>main.clientHeight+4){const extra=main.scrollHeight-main.clientHeight; problem.push('scroll '+extra)}
+      if(!main.querySelector(".ocean-page")&&main.scrollHeight>main.clientHeight+4){const extra=main.scrollHeight-main.clientHeight; problem.push('scroll '+extra)}
       if(btn&&btn.getBoundingClientRect().bottom>innerHeight*.78)problem.push('start');
       if(copy&&parseFloat(getComputedStyle(copy).fontSize)<12)problem.push('tiny');
       if(/undefined|NaN|null/.test(document.body.innerText))problem.push('missing');
@@ -387,7 +394,7 @@ async function run(browser){
        await p.click('.thread-u');assert((await p.textContent('#note')).endsWith('1 / 4'))
      }
    }
-   assert.equal(await p.textContent('#note'),'U 都找齐了！');
+   assert.equal(await p.textContent('#note'),'U 都找齐了！去年度留念领「联合寻宝员」勋章吧');
    await see('ports');
    const wheel=p.locator('.helm');
    await assertWheel(0,false);
@@ -413,12 +420,9 @@ async function run(browser){
  assert((await p.innerText('#peek')).includes('夜航船舱'));
  assert(await p.evaluate(()=>{const w=k=>document.querySelector('.stop[data-go='+k+'] i').getBoundingClientRect().width;return w('clock')>w('rest')&&w('rest')>w('habit')}));
  await p.click('.stop[data-go=clock]');await check('clock');
- const slider=p.locator('.wave input');
- const box=await slider.boundingBox();
- await p.mouse.move(box.x+box.width*0.946,box.y+10);
- assert.equal(await p.innerText('.hours output'),'22:00–23:00 · 1 条');
- await slider.press('ArrowLeft');
- await check('clock');assert.equal(await p.innerText('.hours output'),'21:00–22:00 · 0 条');
+ await printedCounts('clock',demo.hourCounts);
+ assert.equal(await p.locator('.dial-series b').nth(22).innerText(),'1');
+ assert.equal(await p.locator('.dial-series b').nth(21).innerText(),'0');
  await p.click('.back');await check('compass');
  await p.mouse.move(0,0);await p.click('.forward');await check('clock');
  await view(390,844);
@@ -432,28 +436,25 @@ async function run(browser){
  for(const id of idx.slice(1)){
   await check(id);
   assert.equal(await p.locator('[data-act=detail]').count(),0);
-  const article=await p.innerText('.copy');
+  const article=await p.innerText('#stage');
   assert(!/周年再会|U 盘|第一版|看看三个入口/.test(article));
   if(id==='clock'){
-   assert.equal(await p.innerText('.hours output'),'13:00–14:00 · 68 条');
-   await slider.evaluate(el=>{el.value=9;el.dispatchEvent(new Event('input',{bubbles:true}))});
-   assert.equal(await p.innerText('.hours output'),'09:00–10:00 · 43 条');
- }
- if(id==='habit'){
-    assert.equal(await p.locator('.route>div').count(),12);
-    const month=p.locator('#month');
-    assert.equal(await p.innerText('.chart output'),'11 月 · 178 条');
-    await month.press('ArrowRight');await check(id);
-    assert.equal(await p.innerText('.chart output'),'12 月 · 52 条');
+    await printedCounts('clock',demo.hourCounts);
+    assert.equal(await p.locator('.dial-series b').nth(13).innerText(),'68');
+    assert.equal(await p.locator('.dial-series b').nth(9).innerText(),'43');
+  }
+  if(id==='habit'){
+    await printedCounts('habit',demo.monthCounts);
     assert.equal(await p.locator('.route .top').count(),1);
-    await month.press('Home');assert.equal(await p.innerText('.chart output'),'1 月 · 6 条');
+    assert.equal(await p.innerText('.route .top b'),'178');
+    assert.equal(await p.locator('.route b').last().innerText(),'52');
+    assert.equal(await p.locator('.route b').first().innerText(),'6');
     const pick=await p.locator('.route .top').evaluate(el=>{
-      const a=el.getBoundingClientRect(),s=el.querySelector('.ship').getBoundingClientRect();
+      const a=el.getBoundingClientRect(),s=el.querySelector('b').getBoundingClientRect();
       return [s.bottom,a.bottom-a.height*parseFloat(el.style.getPropertyValue('--h'))/100];
     });
     assert(pick[1]>pick[0] && pick[1]-pick[0]<16,'month marker '+pick);
     await capture('month-first');
-    await month.evaluate(input=>input.blur());
   }
   if(id==='first'){
     assert.deepEqual(await p.locator('.visits time').allTextContents(),[
@@ -490,33 +491,26 @@ async function run(browser){
    assert.equal(await p.locator('#stage .scope').count(),0);
   }
   if(id==='topics'){
-   assert(article.includes('年度话题')&&article.includes('19 天提起')&&article.includes('SQL'));
+   assert(article.includes('年度话题')&&article.includes('SQL'));
+   const mentions=p.locator('.mention-days span');
+   assert.deepEqual(await mentions.allTextContents(),['Excel · 19 天','SQL · 9 天']);
    assert.equal((article.match(/周报/g)||[]).length,1);
-   await assertTopicCloud(demoText.topics);
-   const top=p.locator('.topic-cloud button').first();
-   const [label,hits]=demoText.topics[0];
-   assert.equal(await p.innerText('.stamp strong'),'Excel');
-   await top.click();
-   assert.equal(await top.getAttribute('aria-pressed'),'true');
+   const positions=await assertStars(demoText.topics);
+   const star=p.locator('.harbour button').nth(1);
+   await star.click();
+   assert.deepEqual(await assertStars(demoText.topics,[1]),positions);
+   assert.equal(await p.locator('.starlight').count(),0,'no meteor with reduced motion');
    await assertScene('topics');
-   assert.equal(await p.textContent('.stamp strong'),label);
-   assert((await p.innerText('.stamp')).includes(hits+' 条消息'));
-   await capture('topic-magnified');
-   await top.click();
-   assert.equal(await top.getAttribute('aria-pressed'),'false');
-   assert.equal(await p.innerText('.stamp strong'),'Excel');
-   assert((await p.innerText('.stamp')).includes('19 天提起'));
+   await capture('topic-lit');
+   await star.click();
+   assert.deepEqual(await assertStars(demoText.topics),positions);
+   assert.deepEqual(await mentions.allTextContents(),['Excel · 19 天','SQL · 9 天']);
   }
   if(id==='company'){
-    await assertCompanyCloud(demoCompany);
-    await switchCompanyTabs(demoCompany,'你太蠢了','company-phrase');
-    await companyWord('翻译').click();
-    await assertCompanyCloud(demoCompany,'topics','翻译');
-    // Each tab should keep its own selection through a round trip.
-    await companyTab('phrases').click();
-    await assertCompanyCloud(demoCompany,'phrases','你太蠢了');
-    await companyTab('topics').click();
-    await assertCompanyCloud(demoCompany,'topics','翻译');
+    await assertPost(demoCompany);
+    await checkBottle(demoCompany,'phrases','你太蠢了','company-phrase');
+    await checkBottle(demoCompany,'topics','翻译');
+    await checkBottle(demoCompany,'phrases','再短一点');
   }
   if(id==='words')assert(article.includes('书写习惯')&&article.includes('帮我'));
   if(id==='words')assert(article.includes('26,408')&&article.includes('17 条消息')&&article.includes('1,316')&&article.includes('8 次'));
@@ -707,9 +701,8 @@ async function run(browser){
    assert((await p.innerText('.share-label')).includes('全部'));
    if(key==='ten')await capture('ten-peak');
    await see('topics');
-   assert.equal(await p.locator('.topic-list li').count(),0);
-   assert.equal(await p.innerText('.single-topic'),'整理表格');
-   assert((await p.innerText('#stage h1')).includes('3 条消息'));
+   await assertStars([['整理表格',3]]);
+   assert.equal(await p.innerText('.mention-days span'),'Excel · 3 天');
    assert.equal(((await p.innerText('#stage')).match(/整理表格/g)||[]).length,1);
    if(key==='ten')await capture('ten-topics');
    await see('words');
@@ -749,7 +742,7 @@ async function run(browser){
      for (const [width,height] of [[320,568],[390,844],[1366,820]]) {
        await p.setViewportSize({width,height});
        await see(id);
-       if(id==='topics')await assertTopicCloud([['整理表格',3],['写周报',2],['排查代码问题',2]]);
+       if(id==='topics')await assertStars([['整理表格',3],['写周报',2],['排查代码问题',2]]);
        if(id==='first'){
          assert((await p.innerText('#stage')).includes('统计期内'));
          assert.equal(await p.locator('.time-together,.print').count(),0);
@@ -852,10 +845,10 @@ async function run(browser){
  await patch({webText:{coverage:sample.textTotal,topics:[['写周报',11],['翻译',11]],terms:[['周报',5],['Excel',3],['EXCEL',2]],
     phrase:['再改改',5],starter:['再改改',3],annualChar:['改',12],characters:321}});
  await see('topics');
- await assertTopicCloud([['写周报',11],['翻译',11]]);
+ await assertStars([['写周报',11],['翻译',11]]);
  assert.equal(await p.locator('.topic-list .lead').count(),2);
  assert((await p.innerText('#stage')).includes('Excel'));
- assert.equal(await p.locator('.also-mentioned').count(),0);
+ assert.deepEqual(await p.locator('.mention-days span').allTextContents(),['Excel · 3 天']);
  await see('words');
  assert.equal(await p.locator('.pen-notes').count(),0);
  assert.equal(await p.innerText('.stamp strong'),'再改改');
@@ -864,20 +857,20 @@ async function run(browser){
  assert(appendix.includes('常用字')&&appendix.includes('12 次')&&appendix.includes('常用开场'));
  await closed();
  await patch({webText:{coverage:sample.textTotal,topics:[['写周报',12]],terms:[['周报',4]]}});
- await see('topics');assert.equal(await p.innerText('.stamp strong'),'写周报');
- assert.equal(await p.locator('.topic-list').count(),0);
- // Without a separate keyword the leading topic must stay in the cloud.
+ await see('topics');await assertStars([['写周报',12]]);
+ assert.equal(await p.locator('.mention-days').count(),0);
+ // Without a separate keyword the leading topic still has its own star.
  const tiedTopics=[['整理表格',21],['排查代码问题',21],['做演示文稿',13],['翻译',6],['写周报',6]];
  await patch({webText:{coverage:sample.textTotal,topics:tiedTopics}});
- await see('topics');await assertTopicCloud(tiedTopics);
+ await see('topics');await assertStars(tiedTopics);
  // Long custom labels and large numbers need to fit without dropping a topic.
  const longTopics=Array.from({length:10},(_,i)=>['梳理季度经营情况报'+String.fromCharCode(65+i),1200-i]);
  await patch({textTotal:20000,webText:{coverage:18000,
    topics:longTopics,
    terms:[['Python',12],['数据处理',10],['跨行业研究',9]]}});
  await see('topics');
- await assertTopicCloud(longTopics);
- assert(await p.locator('main').evaluate(el=>el.scrollHeight<=el.clientHeight+3));
+ await assertStars(longTopics);
+ assert(await p.locator('main').evaluate(el=>el.scrollWidth<=el.clientWidth+2));
  assert((await p.innerText('#stage')).includes('18000 / 20000'));
  // Company aggregates are independent of whether the recipient has any personal chat text.
  const companyBase={people:2946,threshold:5};
@@ -899,14 +892,15 @@ async function run(browser){
    await patch({webText:undefined,companyLanguage});
    const chapters=await p.evaluate(()=>pages.map(item=>item.id));
    assert(!chapters.includes('topics')&&!chapters.includes('words')&&chapters.includes('company'));
-   await see('company');await assertCompanyCloud(companyLanguage);
+   await see('company');await assertPost(companyLanguage);
    if(companyKinds(companyLanguage).length===2){
      const long=companyLanguage.phrases.length===10;
      if(long)await capture('company-long');
-     await switchCompanyTabs(companyLanguage,companyLanguage.phrases.at(-1)[0],long?'company-long-phrase':null);
+     await checkBottle(companyLanguage,'phrases',companyLanguage.phrases.at(-1)[0],long?'company-long-phrase':null);
    }else if(companyLanguage.phrases?.length){
-     await companyWord('说人话').click();
-     await assertCompanyCloud(companyLanguage,'phrases','说人话');
+     await checkBottle(companyLanguage,'phrases','说人话');
+   }else{
+     await checkBottle(companyLanguage,'topics','写周报');
    }
  }
  await patch({peakCount:48,burstCount:47,total:11230,days:182,weeks:31});
@@ -971,6 +965,10 @@ async function run(browser){
    const sail=b.querySelector('svg').getBoundingClientRect();
    return Math.abs(sail.left+sail.width/2-b.querySelector('i').getBoundingClientRect().right)<1;
  })));
+ await see('topics');
+ await p.locator('.harbour button').first().click();
+ await p.waitForSelector('.harbour.alight .starlight',{state:'attached'});
+ await p.waitForSelector('.starlight',{state:'detached'});
  await p.evaluate(()=>go('voice'));await p.waitForTimeout(865);await capture('moving-voice');
  await p.click('#menu');await p.click('.entries [data-go=medal]');await check('medal');
  await p.click('.forward');await check('cover');

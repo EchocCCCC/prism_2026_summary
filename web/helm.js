@@ -1,0 +1,206 @@
+'use strict';
+
+// A mechanical switch, synthesized on the existing music bus so mute also mutes the key.
+function helmKeyTap(ctx,master){
+ const buffer=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*.128),ctx.sampleRate);
+ const samples=buffer.getChannelData(0);
+ for(const [start,level,pitch] of [[0,.17,830],[.069,.086,1270]]){
+  for(let i=Math.round(start*ctx.sampleRate);i<samples.length;i++){
+   const t=i/ctx.sampleRate-start;
+   samples[i]+=level*((Math.random()*2-1)*Math.exp(-365*t)+
+    Math.sin(2*Math.PI*t*pitch)*Math.exp(-157*t)+.5*Math.sin(2130*t)*Math.exp(-124*t));
+  }
+ }
+ const source=ctx.createBufferSource();
+ source.buffer=buffer;
+ source.connect(master);
+ source.start();
+}
+
+function helmLaunch(){
+ const key=stage.querySelector('.start kbd');
+ if(!key)return;
+ VoyageSound.keyTap();
+ if(!effects)return;
+ // The first chapter opens synchronously. Only the cap finishes its stroke above the dissolve.
+ const rect=key.getBoundingClientRect(),cap=document.createElement('kbd');
+ cap.textContent=key.textContent;
+ cap.setAttribute('aria-hidden','true');
+ cap.className='departing-key';
+ Object.assign(cap.style,{left:rect.left+'px',top:rect.top+'px',width:rect.width+'px',
+     height:rect.height+'px',fontSize:getComputedStyle(key).fontSize});
+ root.append(cap);
+ const stroke=cap.animate([
+  {transform:'translateY(0)'},
+  {transform:'translateY(.21em) scale(.97)',offset:.35,boxShadow:'0 .03em #97abc0',opacity:1},
+  {transform:'translateY(-.18em)',opacity:0}
+ ],{duration:230,easing:'ease-out'});
+ stroke.oncancel=stroke.onfinish=()=>cap.remove();
+}
+
+// Scene controls never gate the counts or change the actual value of a meter.
+function bindHelm(id){
+ const mount=stage.querySelector('.mount');
+ function button(cls,title){
+  const b=document.createElement('button');
+  b.type='button';
+  b.className=cls;
+  b.setAttribute('aria-label',title);
+  b.title=title;
+  return b;
+ }
+ if(id==='ports'){
+  const wheel=mount.querySelector('.helm'),screen=mount.querySelector('.stamp');
+  wheel.setAttribute('aria-label','转动船舵，点亮下一行');
+  const rows=[...stage.querySelectorAll('.bars>div')];
+  const ports=[['网页端',P.web,'display'],['飞书端',P.lark,'plane'],['桌面端',P.desktop,'keys'],['全年',P.total]];
+  const cycle=[0,1,2,3].filter(i=>ports[i][1]>0);
+  const label=screen.querySelector('small'),number=screen.querySelector('strong');
+  const total=document.createElement('span');
+  total.className='port-total';
+  total.textContent='全年 '+n(P.total)+' 条';
+  total.hidden=true;
+  screen.append(total);
+  screen.setAttribute('aria-live','polite');
+  let active=3;
+  function highlight(i){
+   active=i;
+   label.textContent=ports[i][0];
+   number.textContent=n(ports[i][1]);
+   total.hidden=i===3;
+   rows.forEach((row,k)=>{
+    row.classList.toggle('current',k===i);
+    row.querySelector('button').setAttribute('aria-pressed',String(k===i));
+    mount.querySelector('.port-'+ports[k][2]).setAttribute('aria-pressed',String(k===i));
+   });
+   fitStamp();
+   if(effects){
+    wheel.classList.remove('turning');
+    void wheel.offsetWidth;
+    wheel.classList.add('turning');
+   }
+   message(label.textContent+' · '+n(ports[i][1])+' 条消息');
+  }
+  rows.forEach((row,i)=>{
+   const [name,count,obj]=ports[i];
+   const desc='点亮'+name+' · '+n(count)+' 条消息';
+   const zone=button('port-zone port-'+obj,desc),line=button('port-row',desc);
+   for(const el of [zone,line]){
+    el.setAttribute('aria-pressed','false');
+    el.onclick=()=>highlight(active===i?3:i);
+   }
+   row.append(line);
+   mount.append(zone);
+  });
+  wheel.onclick=()=>highlight(cycle[(cycle.indexOf(active)+1)%cycle.length]);
+ }
+
+ if(id==='compass'){
+  // A short red indicator in the upper half of the dial never crosses the printed weekday.
+  const night=document.createElement('div');
+  night.className='watch-sky';
+  night.setAttribute('aria-hidden','true');
+  night.innerHTML='<svg viewBox="0 0 100 100"><path transform="translate(3.8 0)" fill="#ffe5a3" stroke="#eba448" stroke-width=".22" d="M13 9.5a5.5 5.5 0 1 0 5.2 7A5.45 5.45 0 0 1 13 9.5Z"/>'+
+  [[13,28,1.3],[23,6,.7],[26,11,1.15],[34,4,.5],[66,6,1.05],[75,9,.5],[84,4,.77],[93,10,1.2],[93,31,.8],[94,59,.84],[13,64,1],[21,82,.7],[84,77,.9]].map(([x,y,size])=>
+   '<path transform="translate('+x+' '+y+') scale('+size+')" stroke="#ffefbb" stroke-linecap="round" stroke-width=".37" d="M0 -1V1M-.75 0H.75"/>').join('')+'</svg>';
+  world.querySelector('.scene-compass:last-child').append(night);
+  const dial=button('sun-dial','拨动红针，切换昼夜');
+  dial.dataset.sceneDrag='';
+  dial.setAttribute('role','slider');
+  dial.setAttribute('aria-valuemin','0');
+  dial.setAttribute('aria-valuemax','100');
+  dial.innerHTML='<i class="sun-pointer"></i><i class="pin-cap"></i>';
+  mount.append(dial);
+  let value=100,drag=null;
+  function turnTo(amount){
+   value=Math.max(0,Math.min(100,Math.round(amount)));
+   dial.setAttribute('aria-valuenow',String(value));
+   dial.setAttribute('aria-valuetext',value<22?'夜晚':value<67?'黄昏':'白天');
+   dial.style.setProperty('--angle',(value*1.66-83)+'deg');
+   root.classList.toggle('watch-night',value<22);
+   root.classList.toggle('watch-dusk',value>=22&&value<67);
+  }
+  turnTo(value);
+  function fromPoint(event){
+   const b=dial.getBoundingClientRect();
+   const a=Math.atan2(event.clientX-b.left-b.width/2,Math.max(0,b.bottom-event.clientY));
+   turnTo(50+a*180/(Math.PI*1.66));
+  }
+  dial.onpointerdown=e=>{
+   if(!e.isPrimary||e.button!==0)return;
+   dial.setPointerCapture(e.pointerId);
+   drag={id:e.pointerId,x:e.clientX,y:e.clientY};
+  };
+  dial.onpointermove=e=>{
+   if(drag?.id!==e.pointerId)return;
+   if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>3)drag.moved=true;
+   if(drag.moved)fromPoint(e);
+  };
+  dial.onpointerup=e=>{
+   if(drag?.id!==e.pointerId)return;
+   if(!drag.moved)turnTo(value>50?0:100);
+   drag=null;
+  };
+  dial.onlostpointercapture=()=>{drag=null};
+  dial.onclick=e=>{if(!e.detail)turnTo(value>50?0:100)};
+  dial.onkeydown=e=>{
+   const next={ArrowLeft:value-10,ArrowDown:value-10,ArrowRight:value+10,ArrowUp:value+10,Home:0,End:100}[e.key];
+   if(next!==undefined){e.preventDefault();turnTo(next)}
+  };
+ }
+
+ if(id==='record')stage.querySelectorAll('.course').forEach(course=>{
+  const lane=course.querySelector('.lanes');
+  const home=parseFloat(course.style.getPropertyValue('--sail'))/100;
+  const nav=button('boat-run',lane.getAttribute('aria-label')+'，让小船试航');
+  nav.dataset.sceneDrag='';
+  nav.innerHTML='<i>'+svg('sail')+'</i>';
+  // Keep the real meter stationary, including its accessible value and blue end marker.
+  const route=document.createElement('div');
+  route.className='boat-trial';
+  lane.replaceWith(route);
+  route.append(lane,nav);
+  const boat=nav.firstElementChild;
+  let pointer=null,flight=null;
+  function reset(){
+   nav.classList.remove('sailing');
+   boat.style.left='';
+  }
+  function point(x){
+   const bounds=lane.getBoundingClientRect();
+   boat.style.left=100*Math.min(1,Math.max(home,(x-bounds.left)/bounds.width))+'%';
+  }
+  function release(){
+   pointer=null;
+   if(!effects){reset();return}
+   const away=boat.style.left;
+   flight=boat.animate([
+     {left:away,transform:'rotate(4deg)'},
+     {left:away,transform:'rotate(-7deg)',offset:.16},
+     {left:'var(--sail)',transform:'rotate(0deg)',offset:.92},
+     {left:'var(--sail)',opacity:0}
+   ],{duration:560,easing:'cubic-bezier(.2,.73,.31,1)'});
+   flight.onfinish=reset;
+  }
+  nav.onpointerdown=e=>{
+   if(!e.isPrimary||e.button!==0)return;
+   flight?.cancel();
+   nav.setPointerCapture(e.pointerId);
+   pointer=e.pointerId;
+   nav.classList.add('sailing');
+   point(e.clientX);
+  };
+  nav.onpointermove=e=>{if(pointer===e.pointerId)point(e.clientX)};
+  nav.onlostpointercapture=nav.onpointerup=e=>{if(pointer===e.pointerId)release()};
+  nav.onclick=e=>{
+   if(e.detail)return;
+   flight?.cancel();
+   nav.classList.add('sailing');
+   boat.style.left='100%';
+   if(effects){
+    flight=boat.animate([{left:'var(--sail)'},{left:'100%'}],{duration:510,easing:'ease-out'});
+    flight.onfinish=release;
+   }else release();
+  };
+ });
+}

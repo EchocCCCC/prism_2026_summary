@@ -19,21 +19,20 @@ function route(months){
  const x=i=>(i+.5)/months.length*100;
  const y=v=>9+v/max*57;
  const path=months.map((v,i)=>`${i?'L':'M'}${x(i)},${100-y(v)}`).join(' ');
- return `<div class="chart"><div class="cap">每月消息数<output for="month"></output></div><div class="sticks route">
+ return `<div class="chart"><div class="cap">每月消息数（条）</div><div class="sticks route">
  <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
  <defs><linearGradient id="wake" x1="0" y1="0" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".34"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>
  <path d="${path} V100 H${x(0)} Z" fill="url(#wake)"/>
  <path class="stroke" d="${path}" pathLength="1" fill="none" stroke="currentColor" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>
- ${months.map((v,i)=>`<div style="--h:${y(v)}%;--lag:${x(i)*9}ms" class="${v===max?'top':''}">${svg('sail').replace('<svg ','<svg class="ship" ')}<small>${i+1}</small></div>`).join('')}
- <input type="range" class="month-input" id="month" aria-label="查看各月消息数" min="0" max="${months.length-1}" value="${months.indexOf(max)}"></div></div>`
+ ${months.map((v,i)=>`<div style="--h:${y(v)}%;--lag:${x(i)*9}ms" class="${v===max?'top':''}"><b>${n(v)}</b><small>${i+1}</small></div>`).join('')}
+ </div></div>`
 }
 function hourPlot(){
  if(P.hourCounts?.length!==24)return '';
- const a=P.hourCounts, max=Math.max(1,...a);
- return `<div class="hours"><div class="cap">滑动查看消息数<output for="hour"></output></div>
- <div class="wave">${a.map(v=>`<i style="height:${Math.max(5,v/max*96)}%"></i>`).join('')}
- <input type="range" id="hour" min="0" max="23" aria-label="查看各小时消息数" value="${a.indexOf(max)}"></div>
- <div class="hourMarks" aria-hidden="true"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div></div>`
+ const all=P.hourCounts, max=Math.max(1,...all);
+ const strips=[0,12].map(start=>'<div class="dial-series">'+all.slice(start,start+12).map((v,i)=>
+   '<div class="'+(v===max?'high':'')+'" style="--q:'+v/max+'"><small>'+pad(start+i)+'</small><b>'+n(v)+'</b></div>').join('')+'</div>');
+ return '<div class="hours"><div class="cap">各小时消息数（条）</div>'+strips.join('')+'</div>';
 }
 function bars(a,suffix){
  let max=Math.max(1,...a.map(r=>r[1]));
@@ -281,28 +280,9 @@ const terms=(W.terms||[]).slice(0,3).filter(([term])=>{
  shownWords.add(key);
  return true;
 });
-function topicChart(items){
- if(items.length<2)return '';
- const max=Math.max(...items.map(([,count])=>count));
- const entries=items.map(([label,count])=>`<li class="${count===max?'lead':''}">
-  <button aria-pressed="false" aria-label="放大查看${esc(label)}，${n(count)} 条消息"><span>${esc(label)}</span><b>${n(count)} <small>条</small></b></button></li>`);
- return `<ol aria-label="各话题的消息条数" class="topic-list topic-cloud" style="--depth:${.43+.048*items.length}">${entries.join('')}</ol>`;
-}
 if(topics.length||terms.length||W.topicChange){
- const t=terms[0],q=topics[0];
- const single=topics.length===1&&t;
- const line=W.topicChange?`<p class="topic-change">${esc(W.topicChange)}</p>`:'';
- const rest=terms.slice(1);
- const caption=rest.length?'<div class="also-mentioned">'+rest.map(([word,days])=>
-  `<span>有 <b>${n(days)} 天</b>提到过 ${esc(word)}</span>`).join('')+'</div>':'';
- const title=single?`有 <b>${n(q[1])} 条消息</b>聊到了`:
-  partialText?(q||!t?'这些消息里，常聊什么？':'这些消息里，常提到哪些词？'):
-  q?'这一年，我们常聊什么？':t?'你常提到哪些词？':'这一年，聊过什么？';
- const subjects=single?`<div class="single-topic"><strong>${esc(q[0])}</strong></div>`+line:
-   line+topicChart(topics);
- const lens=t?t[0]:topics.length>1?topics.length:q?.[0];
- add('topics',q||W.topicChange?topicLabel:'关键词',title,
-  (lens?hero(lens):'')+subjects+caption);
+ add('topics',topics.length||W.topicChange?topicLabel:'关键词',
+   topics.length?(partialText?'这些消息里，常聊什么？':'这一年，我们常聊什么？'):'你常提到哪些词？','');
 }
 const writingData=!!(phrase||opener||firstItem||W.characters||W.longest||W.thanks);
 function habits(){
@@ -343,16 +323,7 @@ if(writingData)add('words',wordLabel,wordTitle,hero(quote?quote[0]:countOnly[1])
 const shared=P.companyLanguage;
 const sharedKinds=Object.entries({topics:'年度话题',phrases:'年度口头禅'}).filter(([kind])=>shared?.[kind]?.length);
 if(sharedKinds.length){
- const tabs=sharedKinds.map(([kind,title])=>
-   `<button type="button" data-kind="${kind}" aria-controls="shared-cloud">${title}</button>`).join('');
- add('company','公司词云',`<em>${n(shared.people)}</em> 人的年度词云`,
-   `<div class="company-tabs" role="group" aria-label="切换词云">${tabs}</div>
-    <div class="cloud-stage">
-     <img class="spoken-cloud" alt="" draggable="false" src="${art.cloud}">
-     <div class="company-cloud" id="shared-cloud" role="group" aria-label="点词查看人数"></div>
-     <div class="company-focus" aria-hidden="true"></div>
-     <output class="company-choice" aria-live="polite"></output>
-    </div>`);
+ add('company','海上邮局','<em>'+n(shared.people)+'</em> 人的漂流瓶','');
 }
 const pleas=[
  ['holiday','想多休几天','工作强度太大了，希望多休几天假'],

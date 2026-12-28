@@ -34,10 +34,10 @@ def render(data):
     if any(words.get(k) for k in ('phrases','phrase','starter','annualWords','annualChars','annualChar','characters','longest','thanks')):
         art['airwaves']=encoded(HERE/'silk/airwaves.webp')
     if words.get('topics') or words.get('terms') or words.get('topicChange'):
-        art['loupe']=encoded(HERE/'silk/loupe.webp')
+        art['stargaze']=encoded(HERE/'silk/stargaze.webp')
     if data.get('companyLanguage'):
-        for name in ('broadcast','cloud'):
-            art[name]=encoded(HERE/'silk'/(name+'.webp'))
+        art['bottles']=encoded(HERE/'silk/bottles.webp')
+        art['postsea']=encoded(HERE/'silk/postsea.webp')
     if data.get('restDays'):
         art['cove']=encoded(HERE/'silk/cove.webp')
     names=('holiday','models','token')
@@ -49,10 +49,10 @@ def render(data):
                                    if k not in ('trendBase', 'topicTrends', 'phraseTrends')})
     parts={'art':js(art),'report':js(data),'style':read('style.css')+'\n'+read('poster.css')+'\n'+read('reading.css')+'\n'+read('appendix.css'),'logo':read('logo.svg')}
     parts['style']+='\n'+read('voice.css')
-    if len(words.get('topics') or [])>1:
-        yarn=encoded(HERE/'silk/yarn.webp')
-        parts['style']+='\n.topic-cloud{--yarn:url("'+yarn+'")}'
-    for page in ('music','voice','log','appendix','site'):
+    scenes=('ocean','stars','play','helm','keepsake')
+    for scene in scenes:
+        parts['style']+='\n'+read(scene+'.css')
+    for page in ('music','voice','log','appendix',*scenes,'site'):
         parts[page]=read(page+'.js')
     return re.sub(r'@@(\w+)@@',lambda m:parts[m[1]],read('index.html'))
 def build(data,out_dir):

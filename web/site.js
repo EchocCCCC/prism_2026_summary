@@ -15,7 +15,7 @@ const afterHours=nightHours;
 const scenes={
  cover:['surf','sky'],first:['pier','sky'],ports:['deck','sky'],habit:['diary','paper'],
  compass:['alarms','paper'],clock:afterHours?['watchlight','midnight']:['alarms','paper'],rest:['cove','sky'],
- peak:['inbox','paper'],people:['flotilla','sky'],record:['ascent','sky'],topics:['loupe','mint'],company:['broadcast','sky'],
+ peak:['inbox','paper'],people:['flotilla','sky'],record:['ascent','sky'],topics:['stargaze','midnight'],company:['postsea','sky'],
  words:['airwaves','sky'],voice:['pinboard','sky'],letter:['letterdesk','sand'],medal:['laurels','sky']
 };
 function landscape(id){
@@ -42,8 +42,6 @@ function hang(item){
   compass:[49.6,65.2,29,14.6,0,'',''],
   clock:afterHours?[50,16.8,70,18.5,0,'','']:[49.6,65.2,30,14.6,0,'',''],
   peak:[52.2,66.2,46,31.8,0,'单日最多',P.peakDay],
-  topics:[65.5,38.9,42,35,0,terms[0]?'关键词':topics.length>1?'我们聊过':'常聊的话题',
-     terms[0]?n(terms[0][1])+' 天提起':topics.length>1?'个常见话题':n(topics[0]?.[1])+' 条消息'],
   words:[47.7,22.6,71,23.7,-1,'','']
  };
  const slot=slots[id];if(!slot)return;
@@ -51,9 +49,9 @@ function hang(item){
  seat.innerHTML=`<div class="print" style="--cx:${x}%;--cy:${y}%;--fw:${w}%;--fh:${h}%;--slant:${angle}deg"><div class="stamp">${pre?'<small>'+esc(pre)+'</small>':''}<div class="inked"></div>${post?'<small>'+esc(post)+'</small>':''}</div></div>`;
  seat.querySelector('.inked').append(fig);
  const word=fig.querySelector('strong');
- if(id==='words'||id==='topics'){
+ if(id==='words'){
    const chars=Array.from(word.textContent);
-   if(chars.length>(id==='words'?8:7)){
+   if(chars.length>8){
      const cut=Math.ceil(chars.length/2);
      word.replaceChildren(chars.slice(0,cut).join(''),document.createElement('br'),chars.slice(cut).join(''));
    }
@@ -127,6 +125,7 @@ function sound(want){
  if(want&&!playing)message('当前浏览器暂时无法播放音乐')
 }
 function pop(title,html,cls=''){
+ dialog.querySelector('.heading .uncork')?.remove();
  dialog.className=cls;$('subject').textContent=title;$('inside').innerHTML=html;dialog.scrollTop=0;
  if(!dialog.open)dialog.showModal();
  dialog.querySelector('.heading button').focus({preventScroll:true})
@@ -134,222 +133,6 @@ function pop(title,html,cls=''){
 const denoted=item=>partialText&&['words','topics','letter'].includes(item.id)?
  `<small class="scope">${textScope} · 已分析 ${esc(W.coverage)} / ${esc(textTotal)} 条</small>`:'';
 
-function bindHours(){
- const slider=$('hour');
- if(!slider)return;
- const plot=slider.parentElement,output=stage.querySelector('.hours output');
- const bars=[...plot.querySelectorAll('i')];
- function show(hour){
-   const label=pad(hour)+':00–'+pad(hour+1)+':00 · '+n(P.hourCounts[hour])+' 条';
-   output.textContent=label;slider.value=hour;slider.setAttribute('aria-valuetext',label);
-   bars.forEach((bar,i)=>bar.classList.toggle('current',i===hour))
- }
- slider.oninput=()=>show(+slider.value);
- slider.onpointermove=e=>{
-   if(e.pointerType==='mouse'&&!e.buttons){
-     const bounds=plot.getBoundingClientRect();
-     show(Math.max(0,Math.min(23,Math.floor((e.clientX-bounds.left)*24/bounds.width))))
-   }
- };
- show(+slider.value)
-}
-function bindMonths(){
- const input=$('month');
- if(!input)return;
- const route=input.parentNode, label=stage.querySelector('.chart output'), points=[...route.querySelectorAll(':scope>div')];
- function pick(idx){
-   const txt=(idx+1)+' 月 · '+n(months[idx])+' 条';
-   input.value=idx;input.setAttribute('aria-valuetext',txt);label.textContent=txt;
-   points.forEach((el,i)=>el.classList.toggle('top',i===idx));
- }
- input.oninput=()=>pick(+input.value);
- input.onpointermove=e=>{
-  if(e.pointerType!=='mouse'||e.buttons)return;
-  const bounds=input.getBoundingClientRect();
-  pick(Math.min(months.length-1,Math.max(0,Math.floor((e.clientX-bounds.left)*months.length/bounds.width))));
- };
- pick(Math.max(0,months.indexOf(Math.max(...months))))
-}
-// Pack at most ten circles. Place each beside two neighbours, then try rotations
-// of the cluster to fit the page without stretching the circles on a wide screen.
-function packTopics(radii,width,height){
- let best;
- for(const aspect of [1,Math.sqrt(width/height),width/height]){
-   const points=[{x:0,y:0,r:radii[0]},{x:radii[0]+radii[1],y:0,r:radii[1]}];
-   for(const r of radii.slice(2)){
-     let next;
-     function tryPoint(x,y){
-       const cost=(x/aspect)**2+y*y;
-       if(next&&next.cost<=cost)return;
-       if(points.some(p=>(p.x-x)**2+(p.y-y)**2<(r+p.r)**2-1e-7))return;
-       next={x,y,r,cost};
-     }
-     points.forEach((a,i)=>{
-       tryPoint(a.x+a.r+r,a.y);
-       tryPoint(a.x-a.r-r,a.y);
-       for(const b of points.slice(0,i)){
-         const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);
-         if(d>a.r+b.r+2*r)continue;
-         const t=((a.r+r)**2-(b.r+r)**2+d*d)/(2*d*d);
-         const u=Math.sqrt(Math.max(0,((a.r+r)/d)**2-t*t));
-         tryPoint(a.x+dx*t+dy*u,a.y+dy*t-dx*u);
-         tryPoint(a.x+dx*t-dy*u,a.y+dy*t+dx*u);
-       }
-     });
-     points.push(next);
-   }
-   for(let degrees=-90;degrees<90;degrees+=4){
-     const angle=degrees*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
-     const rotated=points.map(({x,y,r})=>({x:x*c-y*s,y:x*s+y*c,r}));
-     const left=Math.min(...rotated.map(p=>p.x-p.r)),right=Math.max(...rotated.map(p=>p.x+p.r));
-     const top=Math.min(...rotated.map(p=>p.y-p.r)),bottom=Math.max(...rotated.map(p=>p.y+p.r));
-     const scale=Math.min(width/(right-left),height/(bottom-top));
-     const cx=(left+right)/2,cy=(top+bottom)/2;
-     const score=scale*(1-.045*Math.hypot(cx,cy));
-     if(!best||best.score<score)best={score,scale,cx,cy,rotated};
-   }
- }
- return best;
-}
-function fitTopicCloud(){
- const cloud=stage.querySelector('.topic-cloud');
- if(!cloud)return;
- const width=cloud.clientWidth,height=cloud.clientHeight;
- if(!width||!height)return;
- const largest=Math.max(...topics.map(([,count])=>count));
- // A small base area leaves room for very rare labels. Ties always share a diameter.
- const base=width<300 ? .30 : .21,gap=.048;
- const radii=topics.map(([,count])=>Math.sqrt(base+(1-base)*count/largest)+gap);
- const {scale,cx,cy,rotated}=packTopics(radii,width,height);
- rotated.forEach(({x,y,r},i)=>{
-   const el=cloud.children[i],d=2*(r-gap)*scale;
-   const [label,count]=topics[i],length=Array.from(label).length;
-   el.style.width=el.style.height=d+'px';
-   el.style.left=(width/2+(x-cx)*scale-d/2)+'px';
-   el.style.top=(height/2+(y-cy)*scale*(rotated[1].y>cy?-1:1)-d/2)+'px';
-   const size=Math.min(36,Math.max(12,d*(el.classList.contains('lead') ? .175 : .16)));
-   const two=length>=6||length>=4&&d*.795/length<10.5;
-   const split=length===6?2:Math.ceil(length/2);
-   const name=el.querySelector('span'),letters=Array.from(label);
-   name.textContent=label;
-   if(two)name.replaceChildren(letters.slice(0,split).join(''),document.createElement('br'),letters.slice(split).join(''));
-   const cols=two?Math.max(split,length-split):length;
-   const font=Math.min(size,d*(two ? .75 : .795)/cols,d*(two ? .197 : .28));
-   el.style.setProperty('--title-size',font+'px');
-   el.style.setProperty('--count-size',Math.min(29,Math.max(11,d*.151),d*.77/(n(count).length*.59+1.2))+'px');
- });
-}
-function bindTopicCloud(){
- const cloud=stage.querySelector('.topic-cloud');
- if(!cloud)return;
- const stamp=stage.querySelector('.stamp'),initial=stamp.innerHTML;
- const buttons=[...cloud.querySelectorAll('button')];
- let selected=-1,shown=-1;
- function show(i){
-   if(i===shown)return;
-   shown=i;
-   stamp.innerHTML=initial;
-   if(i>=0){
-     const [word,count]=topics[i],letters=Array.from(word);
-     const name=stamp.querySelector('strong');
-     name.textContent=word;
-     if(letters.length>5){
-       const cut=letters.length===6?2:Math.ceil(letters.length/2);
-       name.replaceChildren(letters.slice(0,cut).join(''),document.createElement('br'),letters.slice(cut).join(''));
-     }
-     stamp.firstElementChild.textContent=topicLabel;
-     stamp.lastElementChild.textContent=n(count)+' 条消息';
-   }
-   fitStamp();
-   if(effects)stamp.animate([{opacity:.45,scale:'.92'},{opacity:1,scale:'1'}],{duration:210,easing:'ease-out'});
- }
- function select(i){
-   selected=i;
-   buttons.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
-   show(i);
- }
- buttons.forEach((button,i)=>{
-   button.onpointerenter=e=>{if(e.pointerType==='mouse')show(i)};
-   button.onpointerleave=e=>{if(e.pointerType==='mouse')show(selected)};
-   button.onclick=()=>select(selected===i?-1:i);
-   button.onkeydown=e=>{if(e.key==='Escape')select(-1)};
- });
-}
-function bindCompanyCloud(){
- const tabs=[...stage.querySelectorAll('.company-tabs button')];
- const cloud=stage.querySelector('.company-cloud'),note=stage.querySelector('.company-choice');
- const focus=stage.querySelector('.company-focus');
- const picks={topics:0,phrases:0};
- function choose(kind,animate){
-   tabs.forEach(btn=>btn.setAttribute('aria-pressed',String(kind===btn.dataset.kind)));
-   const words=shared[kind];
-   cloud.innerHTML=words.map(([text,people])=>
-     `<button type="button" data-kind="${kind}" data-people="${people}" aria-label="${esc(text)}${kind==='phrases'?'及相近说法':''}，${n(people)} 人">${esc(text)}</button>`).join('');
-   function focusWord(i,motion){
-     if(cloud.children[i].getAttribute('aria-pressed')==='true')return;
-     picks[kind]=i;
-     const [text,people]=words[i];
-     [...cloud.children].forEach((b,k)=>b.setAttribute('aria-pressed',String(i===k)));
-     const detail=kind==='phrases'?'说过相近的话':'聊过这个话题';
-     note.setAttribute('aria-label',text+'，'+n(people)+' 人'+detail);
-     note.innerHTML=`<b>${n(people)}</b> 人${detail}`;
-     focus.textContent=text;
-     fitCompanyDetail(cloud);
-     if(effects&&motion){
-       [focus,note].forEach(el=>el.animate([{opacity:0,scale:'.92'},{opacity:1,scale:'1'}],{duration:260,easing:'ease-out'}));
-     }
-   }
-   [...cloud.children].forEach((b,i)=>b.onclick=()=>focusWord(i,true));
-   fitCompanyOptions(cloud);
-   focusWord(picks[kind],animate);
- }
- tabs.forEach(tab=>tab.onclick=()=>{
-   if(tab.getAttribute('aria-pressed')!=='true')choose(tab.dataset.kind,true);
- });
- choose(tabs[0].dataset.kind,false);
-}
-function placeCompanyWord(el,width,height,[x,y,w,h],goal){
- const chars=Array.from(el.textContent);
- const limit=width*w/100,high=height*h/100;
- const split=chars.length>5&&chars.length*goal>limit*1.25;
- const cut=split?(chars.length===6?2:Math.ceil(chars.length/2)):0;
- const font=Math.min(goal,limit/(Math.max(cut,chars.length-cut)+.1),high/(split?2.79:1.5));
- if(split){
-   const lines=document.createElement('span');
-   lines.append(chars.slice(0,cut).join(''),document.createElement('br'),chars.slice(cut).join(''));
-   el.replaceChildren(lines);
- }else el.textContent=chars.join('');
- Object.assign(el.style,{left:x+'%',top:y+'%',width:w+'%',height:h+'%',fontSize:font+'px'});
-}
-// All options keep their own hit areas. Only a category or viewport change
-// can lay them out again. The centre is a separate, non-interactive readout.
-function fitCompanyOptions(cloud){
- const buttons=[...cloud.children],width=cloud.clientWidth,height=cloud.clientHeight;
- if(!width||!height||!buttons.length)return;
- const max=Math.max(...buttons.map(btn=>Number(btn.dataset.people)));
- // Centre x, centre y, maximum width and height, in percent.
- const slots=[[14,13,27,19],[48,9.8,38,19],[84,16,29,19],
-              [12,36,23,19],[88,39,22,19],[10,60,19.5,19],[90,62,19.5,19],
-              [16.5,83,32,19],[51,89,34,20],[85,84,28,19]];
- const order=[[],[1],[1,8],[1,7,9],[0,2,7,9],[0,1,2,7,9],[0,1,2,7,8,9],
-              [0,1,2,5,4,7,9],[0,1,2,5,4,7,8,9],[0,1,2,3,4,6,7,8,9],
-              [0,1,2,3,4,5,6,7,8,9]][buttons.length];
- const size=Math.min(width*.059,height*.104,52);
- const ranked=buttons.sort((a,b)=>b.textContent.length-a.textContent.length);
- const room=order.sort((a,b)=>slots[b][2]-slots[a][2]);
- ranked.forEach((b,i)=>{
-   const weight=Math.sqrt(Number(b.dataset.people)/max);
-   placeCompanyWord(b,width,height,slots[room[i]],size*(.38+.62*weight));
-   b.style.setProperty('--strength',(.55+.42*weight).toFixed(3));
- });
-}
-function fitCompanyDetail(cloud){
- const width=cloud.clientWidth,height=cloud.clientHeight;
- if(!width||!height)return;
- const focus=stage.querySelector('.company-focus');
- placeCompanyWord(focus,width,height,[50,48,35,22],Math.min(width*.080,height*.12,84));
- stage.querySelector('.company-choice').style.top=focus.childElementCount?'64%':'62.5%';
-}
 // Coordinates are relative to each woven scene, not the browser window.
 // A short report can omit scenes. Only count stitches that are reachable.
 const stitches={
@@ -395,7 +178,7 @@ function bindIllustration(id){
      }
      foundStitches.add(id);
      pin.setAttribute('aria-pressed','true');
-     message(foundStitches.size===stitchCount?'U 都找齐了！':label+'上的 U　'+foundStitches.size+' / '+stitchCount);
+     message(foundStitches.size===stitchCount?'U 都找齐了！去年度留念领「联合寻宝员」勋章吧':label+'上的 U　'+foundStitches.size+' / '+stitchCount);
    };
    seat.append(pin);
  }
@@ -411,25 +194,6 @@ function bindIllustration(id){
  wheel.setAttribute('aria-label','转动船舵，依次查看各端消息数');
  wheel.innerHTML='<svg aria-hidden="true" viewBox="-112 -112 224 224" preserveAspectRatio="none">'+
    '<circle r="58" stroke-dasharray="53 129.21"/><circle r="18" stroke-dasharray="16 40.55"/></svg>';
- const ports=[['网页端',P.web],['飞书端',P.lark],['桌面端',P.desktop]].filter(([,v])=>v>0);
- ports.push(['全年',P.total]);
- const screen=seat.querySelector('.stamp');
- const bars=stage.querySelectorAll('.bars>div');
- screen.setAttribute('aria-live','polite');
- let next=0;
- wheel.onclick=()=>{
-   if(effects){
-     wheel.classList.remove('turning');
-     void wheel.offsetWidth;
-     wheel.classList.add('turning');
-   }
-   const [label,count]=ports[next++%ports.length];
-   screen.querySelector('small').textContent=label;
-   screen.querySelector('strong').textContent=n(count);
-   bars.forEach(row=>row.classList.toggle('current',row.firstElementChild.textContent===label));
-   fitStamp();
-   message(label+' · '+n(count)+' 条消息');
- };
  seat.append(wheel);
 }
 function go(id,instant=false){
@@ -443,6 +207,7 @@ function go(id,instant=false){
  if(location.hash!=='#'+id)try{history.replaceState(null,'','#'+id)}catch{}
  setScene(id,instant);nav();
  if(!at)stage.innerHTML=cover;
+ else if(id==='topics'||id==='company')openOcean(item);
  else{
   const showScope=id==='company'||(['topics','words'].includes(id)&&W.coverage>0&&!partialText);
   stage.innerHTML=`<article class="spread">
@@ -454,15 +219,14 @@ function go(id,instant=false){
    </div></section></article>`;
   hang(item);bindIllustration(id)
  }
- if(id==='habit')bindMonths();
- if(id==='topics')bindTopicCloud();
- if(id==='company')bindCompanyCloud();
  if(id==='voice')annualVoice.bind();
  if(id==='clock'){
-  bindHours();
   if(afterHours)stage.insertAdjacentHTML('beforeend','<button class="lamp" data-act="knock" aria-label="敲一敲窗" aria-pressed="false"><span>船长，还在吗？</span></button>');
  }
  if(id==='cover')stage.insertAdjacentHTML('beforeend','<button class="ride" data-act="ride" aria-label="乘 Enter 键开船"></button>');
+ bindPlay(id);
+ bindKeepsake(id);
+ bindHelm(id);
  stage.scrollTop=0;fit();
  if(id==='first'&&earlyMeet)unfoldPass();
  if(!instant){
@@ -471,17 +235,14 @@ function go(id,instant=false){
    const mode={duration:585,easing:'cubic-bezier(.16,1,.3,1)',fill:'backwards'};
    [...stage.querySelectorAll('.chapter,h1,.story>*,.actions,.edition,.stamp')].forEach((el,i)=>{
      if(el.matches('h1:has(.boarding-pass)'))return;
-     if(el.matches('.company-tabs,.cloud-stage')){
+     if(el.closest('.ocean-page')){
        // Allow taps at their final coordinates even during page entry.
        el.animate([{opacity:0},{opacity:1}],{duration:360,easing:'ease-out'});
      }else{
        el.animate([{opacity:0,transform:'translateY('+(rev?-26:26)+'px)'},{opacity:1,transform:'none'}],{...mode,delay:Math.min(i*58,340)});
      }
    });
-   stage.querySelectorAll('.topic-cloud li').forEach((el,i)=>{
-     el.animate([{opacity:0,scale:'.72'},{opacity:1,scale:'1'}],{...mode,duration:410,delay:170+i*31});
-   });
-   const number=id==='topics'?null:stage.querySelector('.figure strong');
+   const number=['topics','ports'].includes(id)?null:stage.querySelector('.figure strong');
    if(number&&/^[0-9,]+$/.test(number.textContent)){
      const final=number.textContent,value=Number(final.replaceAll(',','')),start=performance.now();
      function count(t){
@@ -497,7 +258,7 @@ function go(id,instant=false){
 }
 function fit(){
  const prose=stage.querySelector('.prose');
- if(!prose)return;
+ if(!prose){fitOcean();return;}
  const h=stage.clientHeight,w=stage.clientWidth,id=root.dataset.page,port=mobile.matches;
  const sizing=root.style;
  root.classList.remove('snug','crisp','tiny');
@@ -520,12 +281,6 @@ function fit(){
     const space=prose.querySelector('.quote-space');
     sizing.setProperty('--quote-y',(prose.offsetTop+space.offsetTop)+'px');
    }
- }
- if(id==='topics')fitTopicCloud();
- if(id==='company'){
-   const cloud=stage.querySelector('.company-cloud');
-   fitCompanyOptions(cloud);
-   fitCompanyDetail(cloud);
  }
  fitStamp();
 }
@@ -550,7 +305,7 @@ function turn(step){
  if(at===0&&step>0){startReading();return}
  if(pages[at+step])go(pages[at+step].id)
 }
-function startReading(){if(canAuto){sound(true);canAuto=false}go('first')}
+function startReading(){if(canAuto){sound(true);canAuto=false}helmLaunch();go('first')}
 function list(){
  pop('航海目录',act('ledger',svg('sail')+'<span>数据附页</span>'+right,'open-ledger')+'<div class="entries">'+pages.map((v,i)=>jump(v.id,'<b>'+pad(i)+'</b>'+v.label,i===at?'here':'')).join('')+'</div>'+period,'contents')
 }
@@ -595,7 +350,7 @@ document.addEventListener('click',e=>{
  if(b.dataset.go){if(!at&&b.dataset.go==='first')startReading();else go(b.dataset.go)}else perform(b.dataset.act||b.dataset.explore)
 });
 document.addEventListener('keydown',e=>{
- if(dialog.open||e.metaKey||e.altKey||e.ctrlKey||e.target.matches?.('input[type=range]')||e.repeat)return;
+ if(dialog.open||e.metaKey||e.altKey||e.ctrlKey||e.target.closest?.('input,textarea,[data-scene-drag]')||e.repeat)return;
  if(e.key==='Escape'&&stage.querySelector('.boarding-pass[aria-pressed=true]')){
    zoomPass(stage.querySelector('.boarding-pass'),false);
    return;
@@ -613,7 +368,7 @@ document.addEventListener('keydown',e=>{
 });
 let start=null;
 document.addEventListener('touchstart',e=>{
- const t=e.touches[0];start=(!dialog.open&&!e.target.matches?.('input[type=range]')&&e.touches.length===1)?[t.clientX,t.clientY,stage.scrollTop]:null
+ const t=e.touches[0];start=(!dialog.open&&!e.target.closest?.('input,textarea,[data-scene-drag]')&&e.touches.length===1)?[t.clientX,t.clientY,stage.scrollTop]:null
 },{passive:true});
 document.addEventListener('touchend',e=>{
  if(!start||!e.changedTouches.length)return;

@@ -136,5 +136,5 @@
   }
 
   document.addEventListener('visibilitychange', sync);
-  window.VoyageSound = { set, chime };
+  window.VoyageSound = { set, chime, keyTap(){ if(running)helmKeyTap(ctx,master) } };
 })();
