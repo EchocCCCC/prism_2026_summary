@@ -184,7 +184,7 @@ function go(id,instant=false){
  else{
   stage.innerHTML=`<article class="spread">
    <section class="copy"><div class="mount"></div><div class="prose">
-    <div class="chapter"><i>${pad(at)}</i><span>${item.label}${id==='writing'?' · 网页 Chat':''}</span></div>
+    <div class="chapter"><i>${pad(at)}</i><span>${item.label}${(id==='writing'||id==='topics'||(id==='words'&&phrase))&&W.coverage>=P.chat?' · 网页 Chat':''}</span></div>
     <h1>${item.title}</h1>
     <div class="story">${item.body}</div>${denoted(item)}
     <div class="actions">${item.actions}</div>
@@ -236,7 +236,7 @@ function fit(){
    const available=h-prose.offsetHeight-Math.max(59,h*.09);
    const ratio={first:.99,words:.88,letter:.85,ports:.80,peak:.86,record:.80,people:.97,topics:.87,writing:.89,rest:.97,habit:.79,compass:.96,medal:.98};
    const wanted=clock?.53*h:Math.min(w*(ratio[id]||.9),h*.534);
-   const low=Math.min(w*.56,h*.32);
+   const low=Math.min(w*.56,h*(['record','rest'].includes(id)?.24:.32));
    sizing.setProperty('--ph',Math.round(Math.max(low,Math.min(available,wanted)))+'px');
  }
  const box=stage.querySelector('.print'),mark=box?.firstElementChild;

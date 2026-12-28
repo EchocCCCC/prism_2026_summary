@@ -115,18 +115,31 @@ async function run(browser){
   if(id==='clock')assert(article.includes('06:41')&&article.includes('08:54'));
   if(id==='people')for(const msg of ['这一时刻前后各 10 分钟','125','1,286','486','3,752'])assert(article.includes(msg));
   if(id==='record'){
-    assert.equal(await p.locator('#stage tbody tr').count(),4);
+    assert.equal(await p.locator('#stage .course').count(),4);
+    assert.equal(await p.locator('#stage table').count(),0);
+    const boats=await p.locator('#stage .lanes').evaluateAll(lanes=>lanes.map(lane=>{
+      const rect=lane.getBoundingClientRect(), bar=lane.querySelector('i').getBoundingClientRect();
+      const sail=lane.querySelector('svg').getBoundingClientRect();
+      const goal=rect.width*Number(lane.getAttribute('aria-valuenow'))/Number(lane.getAttribute('aria-valuemax'));
+      return Math.abs(bar.width-goal)<1&&Math.abs(sail.left+sail.width/2-bar.right)<1&&sail.bottom<=rect.top;
+    }));
+    assert(boats.every(Boolean),'boats must sit at personal value / company high');
     for(const text of ['还差','35','49','4,206','3,578','268','176','191','155','92.7%','3,568'])assert(article.includes(text));
   }
+  if(id==='topics')assert(article.includes('年度话题')&&article.includes('整理表格')&&article.includes('19 天提起'));
+  if(id==='writing')assert(article.includes('书写习惯')&&article.includes('帮我'));
   if(id==='writing')assert(article.includes('26,408')&&article.includes('63 次')&&article.includes('1,316')&&article.includes('8 次'));
   if(id==='ports')assert(article.includes('网页端同期')&&article.includes('128 条')&&article.includes('246 条')&&!article.includes('Chat')&&article.includes('106 天')&&article.includes('21 天'));
   if(id==='rest'){
     for(const msg of ['2026.04.05','9 小时 37 分','09:22–18:59','09:22–19:06','29','176 条消息','2026.11.21','春节','清明节','劳动节','端午节','中秋节','国庆节'])assert(article.includes(msg));
+    assert.equal(await p.locator('.day-note').count(),2);
+    const dates=await p.locator('.day-note').evaluateAll(items=>items.map(item=>item.getBoundingClientRect().top));
+    assert(Math.abs(dates[0]-dates[1])<1);
     assert.equal(await p.locator('.written strong').innerText(),'29');
     await click('comic0');assert((await p.getAttribute('.reply','alt')).includes('董事长'));await closed()
   }
   if(id==='words'){
-    assert(article.includes('再短一点')&&article.includes('7 条消息'));
+    assert(article.includes('年度口头禅')&&article.includes('再短一点')&&article.includes('7 条消息'));
     for(let j=0;j<5;j++){await click('vote');await click('vow'+j);assert((await tip()).length>14);await closed()}
   }
   if(id==='voice')for(let j=0;j<3;j++){
@@ -134,7 +147,7 @@ async function run(browser){
    assert(await p.locator('.plea img').nth(j).evaluate(i=>i.src.startsWith('data:image/webp;')));
    await click('comic'+j);assert.equal(await p.locator('.reply').count(),1);if(j===2)assert((await p.getAttribute('.reply','alt')).includes('GPT 7'));await assertComic('.reply',['holiday','models','token'][j]);await capture('v'+j);await closed()
   }
-  if(['rest','record','writing','people','first','compass','clock','habit','topics'].includes(id)){
+  if(['rest','record','writing','words','people','first','compass','clock','habit','topics'].includes(id)){
     await click('list');if(id==='rest')await capture('contents');
     await click('ledger');
     const opened=p.locator('dialog.ledger details[open]');
@@ -147,7 +160,8 @@ async function run(browser){
     if(id==='record'){
      assert.equal(await opened.locator('tbody tr').count(),4);assert(text.includes('3,568'));await capture('appendix-record')
     }
-    if(id==='writing')assert(text.includes('指定回复格式')&&text.includes('1,316'));
+    if(id==='words')assert(text.includes('再短一点')&&text.includes('7 条'));
+    if(id==='writing')assert(!text.includes('再短一点')&&text.includes('指定回复格式')&&text.includes('1,316'));
     if(id==='people')assert(text.includes('1,286')&&text.includes('4,080'));
     if(id==='first')assert(text.includes('106 天')&&text.includes('21 天'));
     if(id==='compass')assert(text.includes('09:00')&&text.includes('246'));
@@ -238,7 +252,9 @@ async function run(browser){
       assert((await p.innerText('#stage')).includes('统计期内'));
     }
     if(key==='one'&&id==='rest'){
-      assert(!(await p.innerText('#stage')).includes('相隔'));
+      const solo=await p.innerText('#stage');
+      assert(!solo.includes('相隔')&&solo.includes('劳动节')&&solo.includes('10:45'));
+      assert.equal((solo.match(/2026\.05\.01/g)||[]).length,1);
       await click('list');await click('ledger');
       const data=await p.innerText('dialog.ledger details[open]');
       assert.equal((data.match(/2026\.05\.01/g)||[]).length,1);
@@ -286,6 +302,14 @@ async function run(browser){
  await see('people');assert((await p.innerText('#stage')).includes('今年第一条消息'));
  await see('topics');assert((await p.innerText('#stage')).includes('先聊代码'));
  await see('letter');assert((await p.innerText('#stage')).includes('再短一点'));
+ const sample=JSON.parse(fs.readFileSync(path.join(base,'profile.json'),'utf8'));
+ const atTop=sample.records.map(r=>({...r,value:r.max,gap:0}));
+ await patch({records:atTop,restPeak:sample.holidayPeak});
+ await see('record');
+ assert.deepEqual(await p.locator('.race-head strong').allTextContents(),['已达纪录','已达纪录','并列第一','已达纪录']);
+ assert(await p.locator('.lanes').evaluateAll(bars=>bars.every(b=>b.offsetWidth===b.querySelector('i').offsetWidth)));
+ await see('rest');assert.equal(await p.locator('.day-note').count(),1);
+ assert.equal(((await p.innerText('#stage')).match(/2026\.04\.05/g)||[]).length,1);
  await patch({records:null,maxima:null,companySize:null,others:null,firstByPort:undefined,holidayPeak:null,holidayDays:0,holidayNames:[]});
  await see('record');assert(!(await p.innerText('#stage')).includes('公司纪录'));
  await see('first');assert.equal(await p.locator('.visits a').count(),0);
@@ -309,7 +333,7 @@ async function run(browser){
  assert.deepEqual(errors,[]);
  const grid=await browser.newPage({viewport:{width:1460,height:850}});
  const tiles=idx.map(id=>'390-'+id);
- for(const [k,g,w,cols] of [['voice-options',['cheer_holiday','cheer_models','cheer_token'],316,3],['preview',tiles,244,4],['triptych',['390-rest','390-people','390-record','390-writing'],296,4],['stitch-day',['390-cover','390-ports','390-peak','390-clock'],296,4],['desktop',['1366-rest','1366-habit','1366-people','1366-record'],666,2],['overview',idx.map(id=>'1366-'+id),442,4]]){
+ for(const [k,g,w,cols] of [['voice-options',['cheer_holiday','cheer_models','cheer_token'],316,3],['preview',tiles,244,4],['island-record',['390-rest','390-record'],350,2],['language',['390-topics','390-words','390-writing'],305,3],['triptych',['390-rest','390-people','390-record','390-writing'],296,4],['stitch-day',['390-cover','390-ports','390-peak','390-clock'],296,4],['desktop',['1366-rest','1366-habit','1366-people','1366-record'],666,2],['overview',idx.map(id=>'1366-'+id),442,4]]){
   const s=g.map(name=>'<img src="data:image/jpeg;base64,'+fs.readFileSync(path.join(qa,name+'.jpg')).toString('base64')+'">').join('');
   await grid.setContent('<body style="margin:0;"><main style="padding:16px;width:max-content;display:grid;grid-template-columns:repeat('+cols+','+w+'px);gap:16px;background:#dae3ed"><style>img{width:100%;border-radius:3px}</style>'+s+'</main>');
   await grid.locator('main').screenshot({path:path.join(qa,k+'.jpg'),type:'jpeg',quality:95});
@@ -325,6 +349,11 @@ async function run(browser){
  assert.equal(await p.locator('[data-explore=take]').count(),0);
  await p.evaluate(()=>go('habit'));await p.waitForTimeout(1460);await capture('moving-route');
  await p.evaluate(()=>go('clock'));await p.waitForTimeout(870);await capture('moving-clock');
+ await p.evaluate(()=>go('record'));await p.waitForTimeout(1450);
+ assert(await p.locator('.lanes').evaluateAll(bars=>bars.every(b=>{
+   const sail=b.querySelector('svg').getBoundingClientRect();
+   return Math.abs(sail.left+sail.width/2-b.querySelector('i').getBoundingClientRect().right)<1;
+ })));
  await p.evaluate(()=>go('voice'));await p.waitForTimeout(865);await capture('moving-voice');
  await p.click('#menu');await p.click('.entries [data-go=medal]');await click('leave');
  await p.waitForSelector('#ding.lit');await click('stop');await check('off');

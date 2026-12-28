@@ -10,10 +10,6 @@
 #stage .written>svg{position:absolute;bottom:-1%;left:-3%;width:111%;height:1.13em;overflow:visible;color:#155494;transform:rotate(-4deg);z-index:-1}
 #stage .written.wide .figure strong{font-size:min(5em,7vw,13dvh)}
 #stage .written.wide .figure em{font-size:1.85em}
-#stage .story>.caption{font-size:1.03em;font-weight:520;line-height:1.56;letter-spacing:.015em}
-#stage .memory{margin:1.67em 0 0;line-height:1.65;font-size:1.04em}
-#stage .memory span{display:block;color:#144d85;font-size:.95em;font-weight:650}
-#stage .memory div{font:600 1.11em/1.7 var(--serif)}
 #stage .story .moment{color:var(--accent);font-size:1.03em;letter-spacing:.015em;font-weight:580}
 #stage .story .moment+p{margin-top:.68em}
 #stage .story .sync{margin-top:1.68em;font-weight:500;font-size:1.06em}
@@ -21,12 +17,8 @@
 [data-page=people] #stage .written{margin:.24em 0 .88em}
 [data-page=people] #stage .prose h1{font-size:min(2.1em,2.9vw)}
 [data-page=people] #stage .written+p{font-size:1.16em}
-[data-page=rest] #stage .actions{margin-top:1.2em}
 [data-page=rest] #stage .actions button{font-size:1.02em;color:#0e4886;gap:.48em;border-style:none none dashed}
 [data-page=rest] #stage .prose{margin-bottom:0}
-[data-page=rest] #stage .story{margin-top:.64em}
-[data-page=rest] #stage .story p{font-size:1em}
-[data-page=rest] #stage .written .figure strong{font-size:min(9.2em,14vw,21dvh)}
 [data-page=record] #stage .story>.written{padding-bottom:.03em}
 [data-page=record] #stage .story>.written>svg{display:none}
 #stage .penline{font:550 1.38em/1.78 var(--serif);margin-top:1.25em;word-break:keep-all}
@@ -39,16 +31,11 @@
 [data-page=first] #stage .times{margin-top:1.32em}
 [data-page=voice] .story:empty{display:none}
 @media(max-aspect-ratio:11/10){
- #stage .written .figure strong,[data-page=rest] #stage .written .figure strong{font-size:min(7.7em,26vw,14.5dvh)}
  #stage .written.wide .figure strong{font-size:min(4.55em,16vw,11dvh)}
  #stage .written .figure em{font-size:2em}
- #stage .story>.caption{font-size:clamp(13px,3.56vw,21px);letter-spacing:.012em}
  #stage .story .written{margin-bottom:.76em;padding-bottom:.42em}
  #stage .written>svg{height:.84em}
  [data-page=rest] #stage .prose{margin:0}
- [data-page=rest] #stage .actions{margin-top:.96em}
- #stage .memory{margin-top:1.2em;font-size:1em}
- #stage .memory div{font-size:1.07em}
  [data-page=people] #stage .prose h1{font-size:1.6em}
  #stage .story .sync{margin-top:1.45em}
  #stage .penline{font-size:1.29em}
@@ -57,15 +44,12 @@
 }
 @media(max-height:680px){
  #stage .story>.written{margin-bottom:.52em}
- #stage .story .sync,#stage .memory{margin-top:.84em}
- [data-page=rest] #stage .actions{margin-top:.66em}
- [data-page=rest] #stage .story{margin-top:.12em}
+ #stage .story .sync{margin-top:.84em}
 }
 @media(max-height:545px) and (min-aspect-ratio:11/10){
  #stage .story .written .figure strong{font-size:18dvh}
  #stage .story .written.wide .figure strong{font-size:12.2dvh}
  [data-page=rest] #stage .prose{margin-bottom:0}
- #stage .story>.caption{font-size:1em}
  [data-page=compass] #stage .story .sticks{height:6em}
  [data-page=people] #stage .prose h1{font-size:1.62em}
  #stage .story .written .figure em{font-size:1.78em}
@@ -120,47 +104,21 @@
 [data-page=people] #stage .story .sync{margin-top:.92em}
 [data-page=people] #stage .story .brief{font-size:.86em}
 [data-page=people] #stage .written .figure strong{font-size:min(7em,12vw,16dvh)}
-[data-page=rest] #stage h1{font-size:1.8em}
-[data-page=rest] #stage .written .figure strong{font-size:min(6.5em,10vw,14dvh)}
-[data-page=rest] #stage .caption,[data-page=rest] #stage .brief{font-size:.93em}
-[data-page=rest] #stage .brief{margin-top:.23em}
-[data-page=rest] #stage .memory{font-size:.92em;margin-top:.86em}
-[data-page=rest] #stage .memory div{font-size:1.06em}
-[data-page=record] #stage .comparison{font-variant-numeric:tabular-nums;font-size:.89em}
-#stage .comparison tbody tr{background:linear-gradient(90deg,var(--accent) var(--sail),#13487a24 var(--sail)) left bottom/100% 2px no-repeat}
-#stage .comparison td,#stage .comparison th{border:none;padding:.98em 0}
-#stage .comparison td{white-space:nowrap}
-#stage .comparison tbody th{font-weight:600}
-#stage .comparison thead th{padding:.45em 0}
-#stage .comparison td:nth-child(2){font-size:1.18em}
-#stage .comparison td:nth-child(4){font-weight:680;color:var(--red)}
-#stage .comparison+.scope{margin-top:1.2em;line-height:1.6}
 @media(max-aspect-ratio:11/10){
  #stage .brief{font-size:max(.88em,12px)}
  [data-page=first] #stage h1{font-size:1.55em}
  [data-page=first] #stage .visits{font-size:.96em}
  [data-page=first] #stage .brief{margin-top:.25em}
- [data-page=rest] #stage .written .figure strong,[data-page=people] #stage .written .figure strong{font-size:min(6.7em,22vw,10dvh)}
- [data-page=rest] #stage h1{font-size:1.53em}
- [data-page=rest] #stage .memory{margin-top:.54em;line-height:1.48}
- [data-page=rest] #stage .memory div{line-height:1.38}
- [data-page=rest] #stage .actions{margin-top:.66em}
- [data-page=record] #stage .comparison{font-size:clamp(11px,3.33vw,19px)}
- #stage .comparison td,#stage .comparison th{padding:.86em 0}
+ [data-page=people] #stage .written .figure strong{font-size:min(6.7em,22vw,10dvh)}
  [data-page=people] #stage .story .brief{font-size:max(.84em,12px)}
 }
 @media(max-height:680px){
  #stage .visits>div{line-height:1.65}
- #stage .comparison th,#stage .comparison td{padding:.72em 0}
  [data-page=people] #stage .story .sync{margin-top:.55em}
- [data-page=rest] #stage .memory,[data-page=rest] #stage .actions{margin-top:.38em}
- [data-page=rest] #stage .written .figure strong,[data-page=people] #stage .written .figure strong{font-size:min(5.3em,10dvh)}
- [data-page=rest] #stage .caption{font-size:.9em}
+ [data-page=people] #stage .written .figure strong{font-size:min(5.3em,10dvh)}
 }
 @media (min-aspect-ratio:11/10) and (max-height:535px){
  #stage .brief{margin-top:.48em;line-height:1.42}
- #stage .comparison th,#stage .comparison td{padding:.6em 0}
- [data-page=rest] #stage .memory{line-height:1.34}
  [data-page=rest] #stage .actions button{padding-block:.22em}
  [data-page=people] #stage .story .brief{font-size:.94em}
 }
@@ -170,16 +128,105 @@
 [data-page=compass] #stage .minis span{flex:1;padding:0 .52em;text-align:center}
 [data-page=compass] #stage .minis span:first-child{padding-left:0}
 [data-page=compass] #stage .minis b{font-size:1.36em;margin-bottom:.24em}
-#stage .holidays{display:flex;flex-wrap:wrap;gap:.18em .66em;line-height:1.65;font-weight:650;color:var(--accent);font-size:.87em;margin:.3em 0}
-#stage .holidays span{white-space:nowrap}
-#stage .comparison td+td{padding-left:.47em}
-#stage .comparison td:nth-child(4){padding-left:.68em}
 @media(max-aspect-ratio:11/10){
- #stage .holidays{gap:.12em .54em;font-size:clamp(12px,3.2vw,19px)}
- [data-page=rest] #stage .memory div{font-size:1em}
  [data-page=compass] #stage .minis{font-size:max(11.8px,.8em)}
 }
 @media(max-height:680px){
  [data-page=compass] #stage .minis{margin-top:.62em}
  [data-page=compass] #stage .minis b{font-size:1.25em}
+}
+
+/* On the island, read totals across, then compare the two dates down the page. */
+[data-page=rest] #stage h1{font-size:min(1.86em,3vw)}
+#stage .island-total{display:flex;align-items:center;flex-wrap:wrap;gap:.4em 1.65em;font-variant-numeric:tabular-nums}
+#stage .island-total .written{margin:0;padding-bottom:.45em}
+#stage .island-total .figure strong{font-size:min(5.9em,8.6vw,13dvh)}
+#stage .island-total .figure em{font-size:1.8em}
+#stage .island-split{display:grid;grid-template-columns:repeat(3,auto);align-items:baseline;gap:.58em 1.25em;font-size:.98em;white-space:nowrap}
+#stage .only-date{font-size:1em;line-height:1.5}
+#stage .island-split span{color:var(--muted);font-weight:500}
+#stage .island-split b{text-align:right;font-weight:650}
+#stage .holidays{display:flex;flex-wrap:wrap;gap:.12em .84em;line-height:1.6;color:var(--accent);font-size:.93em;margin-top:.94em}
+#stage .holidays span{white-space:nowrap}
+#stage .day-notes{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);margin-top:1.12em;padding-top:1.12em;border-top:1px dashed var(--line)}
+#stage .day-note{font-size:.9em;line-height:1.65;color:var(--muted);font-variant-numeric:tabular-nums}
+#stage .day-note + .day-note{border-left:1px solid var(--line);padding-left:1.55em}
+#stage .day-note h2{color:var(--ink);font:650 1.06em/1.5 var(--sans)}
+#stage .day-count{font:700 2.06em/1.27 var(--digits);color:var(--accent)}
+#stage .day-count small{font:600 .54em var(--sans)}
+#stage .day-note:only-child{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:1em}
+#stage .day-note:only-child .day-count{grid-row:2/4;align-self:center}
+[data-page=rest] #stage .actions{margin-top:1.12em}
+[data-page=rest] #stage .actions button{font-size:1em;font-weight:650}
+
+/* Each sail tracks the record holder's result. Percentiles are given in text only. */
+#stage .courses{display:grid;gap:1.18em;max-width:31em;font-variant-numeric:tabular-nums}
+#stage .race-head,#stage .ends{display:flex;justify-content:space-between;align-items:baseline;column-gap:.4em}
+#stage .race-head h2{font:650 1.04em/1.28 var(--sans)}
+#stage .race-head strong{color:var(--red);font:700 1.04em/1.28 var(--sans)}
+#stage .lanes{position:relative;height:.36em;margin:1.39em 0 .38em;border-radius:6px;background:repeating-linear-gradient(90deg,#29619775 0 5px,transparent 5px 9px) left center/100% 2px no-repeat}
+#stage .lanes i{display:block;background:var(--accent);border-radius:6px;height:100%;width:var(--sail)}
+#stage .lanes span{position:absolute;left:var(--sail);bottom:100%;translate:-50% 0;line-height:0;color:var(--accent);padding-bottom:.12em}
+#stage .lanes svg{width:1.21em;height:1.21em}
+#stage .ends{font-size:.87em;line-height:1.4;color:var(--muted);flex-wrap:wrap}
+#stage .ends span{white-space:nowrap}
+#stage .ends span:nth-child(2):not(:last-child){text-align:center}
+#stage .ends span:first-child,#stage .ends span:last-child{flex:1 0 auto}
+#stage .ends span:last-child{text-align:right}
+#stage .ends b{color:var(--ink);font-weight:630}
+#stage .courses+.scope{font-size:.82em;padding-top:.72em;margin-top:1.2em;border-top:1px dashed var(--line);line-height:1.45}
+@media(prefers-reduced-motion:no-preference){
+ #stage .lanes i,#stage .lanes span{animation:launch-sail .86s cubic-bezier(.2,.65,.18,1) both}
+ #stage .course:nth-child(2) .lanes>*{animation-delay:.07s}
+ #stage .course:nth-child(3) .lanes>*{animation-delay:.14s}
+ #stage .course:nth-child(4) .lanes>*{animation-delay:.21s}
+ #stage .lanes span{animation-name:move-sail}
+ @keyframes launch-sail{from{width:0}}
+ @keyframes move-sail{from{left:0}}
+}
+@media(max-aspect-ratio:11/10){
+ [data-page=rest] #stage h1{font-size:1.58em}
+ #stage .island-total{gap:.3em 1.25em}
+ #stage .island-total .figure strong{font-size:min(5.23em,19vw,9.7dvh)}
+ #stage .island-total .figure em{font-size:1.65em}
+ #stage .island-split{font-size:max(12px,.94em);column-gap:.83em}
+ #stage .holidays{gap:.16em .65em;font-size:clamp(12px,3.55vw,21px);margin-top:.74em}
+ #stage .day-notes{margin-top:.81em;padding-top:.86em}
+ #stage .day-note{font-size:max(12px,.86em);line-height:1.56}
+ #stage .day-note + .day-note{padding-left:1em}
+ [data-page=rest] #stage .actions{margin-top:.9em}
+ #stage .courses{gap:1em}
+ #stage .race-head h2,#stage .race-head strong{font-size:1em}
+ #stage .ends{font-size:max(11.6px,.86em)}
+ #stage .courses+.scope{font-size:max(11.5px,.79em);margin-top:1em}
+ [data-page=record] #stage .copy .prose{margin-bottom:0}
+}
+@media(max-height:700px){
+ #stage .courses{gap:.78em}
+ #stage .courses+.scope{margin-top:.78em;padding-top:.56em}
+ #stage .lanes{margin:1.22em 0 .31em}
+ #stage .lanes svg{width:1.08em;height:1.08em}
+ #stage .day-count{font-size:1.75em}
+ #stage .day-notes{padding-top:.68em;margin-top:.68em}
+ [data-page=rest] #stage .actions{margin-top:.66em}
+}
+@media(min-aspect-ratio:11/10) and (max-height:535px){
+ #stage .courses{gap:.56em}
+ #stage .lanes{margin:1.12em 0 .2em}
+ #stage .lanes svg{width:1em;height:1em}
+ #stage .island-total .figure strong{font-size:4.25em}
+ #stage .day-note{line-height:1.46}
+ #stage .holidays{margin-top:.5em}
+}
+
+@media(max-height:610px) and (max-aspect-ratio:11/10){
+ #stage .courses{gap:.56em}
+ #stage .ends{line-height:1.24}
+ #stage .lanes{height:.32em;margin:1.15em 0 .22em}
+ #stage .lanes svg{width:.98em;height:.98em}
+ #stage .courses+.scope{margin-top:.6em;padding-top:.45em}
+}
+@media (max-aspect-ratio:11/10){
+ #stage .island-total.three-digit .figure strong{font-size:min(4em,14.6vw)}
+ #stage .island-total.three-digit .island-split{column-gap:.5em}
 }

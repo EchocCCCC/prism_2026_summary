@@ -97,18 +97,19 @@ function ledgerContent(activeId) {
   const terms=items=>items?.length?items:[];
   const topics=(terms(W.terms).length?subhead('常用词')+lines(W.terms.map(([k,v])=>[k,days(v)])):'')+
     (terms(W.topics).length?subhead('年度话题')+lines(W.topics.map(([k,v])=>[k,count(v)])):'')+
-    lines([W.together && ['同一条消息提及',join(W.together[0]+' 和 '+W.together[1],count(W.together[2]))],
+    lines([W.topicChange && ['话题变化',W.topicChange],W.together && ['同一条消息提及',join(W.together[0]+' 和 '+W.together[1],count(W.together[2]))],
       ['跨月关键词',pair(W.months,'个月')]]);
   if (topics) block('topics','话题与关键词 · 网页 Chat',scope+topics);
+  if(W.phrase) block('words','年度口头禅 · 网页 Chat',scope+lines([['常说的短句',pair(W.phrase)]]));
   const writing=lines([
-    ['常用字',pair(W.annualChar,'次')], ['口头禅',pair(W.phrase)], [scope?'样本输入':'累计输入',count(W.characters,'字')],
+    ['常用字',pair(W.annualChar,'次')], [scope?'样本输入':'累计输入',count(W.characters,'字')],
     ['最长提问',count(W.longest,'字')], ['常用开场',pair(W.starter)], ['常用动词',W.verbs?.join('、')],
     ['指定回复格式',pair(W.format)], ['少于 5 字',count(W.short)], ['超过 500 字',count(W.long)],
     ['英文短消息',count(W.english)], ['带礼貌用语',count(W.polite)], ['单独道谢',count(W.thanks)],
     ['请我精简',count(W.shorter)], ['请我展开',count(W.detail)]
   ]);
-  if (writing) block('writing','用字与表达 · 网页 Chat',scope+writing);
-  const current = ({words:'writing',letter:'writing',medal:'record'})[activeId]||activeId;
+  if (writing) block('writing','书写习惯 · 网页 Chat',scope+writing);
+  const current = ({words:W.phrase?'words':'writing',letter:'writing',medal:'record'})[activeId]||activeId;
   const first = sections.find(s=>s.key===current)||sections[0];
   // Start with the current chapter in view without changing dialog focus or scrolling the page.
   const ordered = first ? [first,...sections.filter(s=>s!==first)] : [];
