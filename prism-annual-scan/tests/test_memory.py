@@ -324,5 +324,49 @@ class Memory(unittest.TestCase):
         self.assertEqual(phase(self.db),'done')
 
 
+    def test_action_is_evidence_not_automatically_a_topic(self):
+        rows=[row('a',i,'排查一下，再短一点',f'02-0{i}') for i in (1,2,3)]
+        self.sync(rows)
+        self.use(apply,answer(self.use(next_packet),
+                              lambda item:['排查',['再短一点'],{'verbs':['排查']}]))
+        self.assertEqual(status(self.db)['companyLabels'],1)
+        self.use(local,'company')
+        profiles,company=self.results(rows)
+        self.assertEqual(profiles['a']['verbs'],['排查'])
+        self.assertNotIn('topics',profiles['a'])
+        self.assertEqual(profiles['a']['phrase'],['再短一点',3])
+        self.assertEqual(company['topics'],[])
+        self.assertEqual(company['phrases'],[['再短一点',1]])
+
+    def test_informative_topics_are_open_and_company_cannot_erase_detail(self):
+        names=['去重','动力电池','总线丢帧','激光熔覆','解析 CAN 报文','生成 CAN 报文']
+        rows=[row('a',str(i)+str(d),s,f'03-0{d}') for i,s in enumerate(names) for d in (1,2)]
+        self.sync(rows)
+        self.use(apply,answer(self.use(next_packet),lambda i:[i['hint'],[]]))
+        self.use(apply,answer(self.use(next_packet),lambda i:
+            '问题排查' if i['label']=='总线丢帧' else i['label']))
+        profiles,company=self.results(rows)
+        self.assertEqual(dict(profiles['a']['topics']),{s:2 for s in names})
+        self.assertEqual(dict(company['topics']),{s:1 for s in names if s!='总线丢帧'})
+
+    def test_old_weak_label_not_counted_or_recommended(self):
+        rows=[row('a',i,'帮我排查',f'02-0{i}') for i in (1,2,3)]
+        self.sync(rows)
+        # Simulate an earlier store, including its old company-approved label.
+        from unittest.mock import patch
+        with patch('memory_review.informative_topic',return_value=True):
+            self.use(apply,answer(self.use(next_packet),lambda i:['排查',[],{'verbs':['排查']}]))
+            self.use(apply,answer(self.use(next_packet),lambda i:'排查'))
+        spent=status(self.db)['estimatedTokens']
+        profiles,company=self.results(rows)
+        self.assertIsNone(company)
+        self.assertNotIn('topics',profiles['a'])
+        self.assertEqual(profiles['a']['verbs'],['排查'])
+        self.assertEqual(status(self.db)['estimatedTokens'],spent)
+        self.sync([row('a',4,'对账','03-02')],delta=True)
+        packet=self.use(next_packet)
+        self.assertEqual(packet['company'],[])
+        self.assertNotIn('prior',packet['items'][0])
+
 if __name__=='__main__':
     unittest.main()

@@ -4,7 +4,7 @@ import re
 import secrets
 
 from memory_store import clean_vocab, compact, digest, get, put, require_loaded
-from open_candidates import valid_phrase, valid_topic
+from open_candidates import informative_topic, valid_phrase, valid_topic
 from project_memory import observed,protect
 
 
@@ -71,6 +71,10 @@ def _personal(db,unit,choice,source):
     picks.extend(('project',compact(entry)) for entry in projects)
     if topic is not None and not valid_topic(topic):
         raise ValueError('话题需为安全的 2 至 12 字短标签。')
+    # Drop only the weak topic. This decision can still contain valid verbs, terms
+    # or quotations, and the remaining entries in the packet need no new review.
+    if not informative_topic(topic):
+        topic=None
     if (not isinstance(sayings,list) or len(sayings)>3 or
         not all(unit['can_quote'] and valid_phrase(s) and s in unit['hint'] for s in sayings)
         or len(set(sayings))!=len(sayings)):
@@ -95,6 +99,8 @@ def _align(db,key,label,source):
     if label is not None:
         if kind=='topic' and not valid_topic(label):
             raise ValueError('公司话题须为安全的通用短标签。')
+        if kind=='topic' and (not informative_topic(raw) or not informative_topic(label)):
+            label=None
         if kind=='phrase':
             if (not valid_phrase(label) or not re.search('[一-鿿]',label) or not db.execute(
                     "SELECT 1 FROM vocab WHERE kind='phrase' AND raw=?",(label,)).fetchone()):
@@ -117,7 +123,7 @@ def _history(db,owner):
                       WHERE u.owner=? AND u.source IS NOT NULL AND l.kind IN ('topic','phrase')
                       GROUP BY l.kind,l.raw
                       ORDER BY n DESC,l.raw LIMIT 8""",(owner,))
-    return [[a,b,n] for a,b,n in rows]
+    return [[a,b,n] for a,b,n in rows if a!="topic" or informative_topic(b)]
 
 
 def lookup(db,kind,match,limit=8):
@@ -141,7 +147,8 @@ def _public(db,stage):
         return []
     return [[k,t] for k,t in db.execute("""SELECT kind,target FROM vocab
                WHERE source='review' AND target IS NOT NULL AND (kind='topic' OR ?='align')
-               GROUP BY kind,target ORDER BY count(*) DESC,kind,target LIMIT 12""",(stage,))]
+               GROUP BY kind,target ORDER BY count(*) DESC,kind,target LIMIT 12""",(stage,))
+            if k!='topic' or informative_topic(t)]
 
 
 def _options(db,stage,limit):
@@ -152,7 +159,10 @@ def _options(db,stage,limit):
             yield [k,s],dict(kind=k,label=s,people=people),None
     else:
         for u in db.execute('SELECT * FROM units WHERE phase=? ORDER BY owner,id LIMIT ?',(stage,limit)):
-            yield u['id'],dict(hint=u['hint'],n=u['n'],suggest=json.loads(u['proposal']),
+            suggestion=json.loads(u['proposal'])
+            if not informative_topic(suggestion[0]):
+                suggestion[0]=None
+            yield u['id'],dict(hint=u['hint'],n=u['n'],suggest=suggestion,
                                quote=bool(u['can_quote'])),u['owner']
 
 

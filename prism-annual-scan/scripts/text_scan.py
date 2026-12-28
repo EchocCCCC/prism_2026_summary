@@ -328,7 +328,7 @@ def add_ranked_trends(data, coverage, topics, phrases, end):
 
 
 def make_extra(rows,user,end=DEFAULT_END,*,lexicon=None,review=None,review_out=None,phrase_sink=None,language=True,picks=None):
-    from open_candidates import _private, _REPORTED, noun_candidate, _topic
+    from open_candidates import _private, _REPORTED, informative_topic, noun_candidate, _topic, STANDALONE_TASKS
     from wording import WRITING, choose_words, patterns
     vocab = vocabulary(lexicon)
     picks = picks or {}
@@ -410,7 +410,9 @@ def make_extra(rows,user,end=DEFAULT_END,*,lexicon=None,review=None,review_out=N
         if language and not allowed and clean_scope and not INDIRECT.search(text):
             clauses = CLAUSE.split(text) if denied else (text,)
             known = {p for p in vocab['phrases'] if p in text and _has_phrase(p,text,clauses)}
-            discovered = {s for s in personal_phrases(marked,vocab) if not noun_candidate(s)}.difference(vocab['phrases'])
+            discovered = {s for s in personal_phrases(marked,vocab)
+                          if not noun_candidate(s) and (informative_topic(s) or STYLE.search(s))
+                          and s not in STANDALONE_TASKS}.difference(vocab['phrases'])
             if phrase_sink is not None:
                 # 只传每人的短句集合。一次反馈也可以入选，不向全员复核传上下文、个人频次或时间。
                 company_phrases.update(p for p in known if re.fullmatch('[一-鿿]{2,12}',p))
@@ -444,6 +446,8 @@ def make_extra(rows,user,end=DEFAULT_END,*,lexicon=None,review=None,review_out=N
                         actions.add(item[0])
             else:
                 actions.update(w for w,p in fallback.items() if _local_action(w,p,context))
+                if context in STANDALONE_TASKS and context.casefold() not in reviewed:
+                    actions.add(context)
                 if evidence is None:
                     actions.update(w for w,p in nominated if p.search(context))
             for action in actions:
@@ -487,7 +491,7 @@ def make_extra(rows,user,end=DEFAULT_END,*,lexicon=None,review=None,review_out=N
             hit('terms',word,day)
         for pair in combinations(terms,2):
             hit('together',pair,day)
-        if language and subject and not (review_out is not None or review.get('topics')):
+        if language and informative_topic(subject) and not (review_out is not None or review.get('topics')):
             hit('topics',subject,day)
             topic_days[subject][day]+=1
             continue
@@ -506,6 +510,8 @@ def make_extra(rows,user,end=DEFAULT_END,*,lexicon=None,review=None,review_out=N
             continue
         if label not in item['options']:
             raise ValueError('分类不在该组候选主题内。')
+        if not informative_topic(label):
+            continue
         for day,n in group_days[key].items():
             hit('topics',label,day,n)
             topic_days[label][day] += n

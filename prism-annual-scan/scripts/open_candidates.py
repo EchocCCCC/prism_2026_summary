@@ -68,15 +68,39 @@ _NOUN = re.compile(r'(?:电池|电机|传感器|控制器|电控|标定|标定�
 _QUERY = re.compile(r'为什么|什么|哪些|如何|怎么做|怎么办|能否提供|哪里|哪个|谁能')
 
 
+# 这里只拦截明显空泛的整条标签。模型从实际语境判断信息量，词性与长度不能
+# 替代语义判断。valid_topic 也校验动作、用词及项目名，不能把此判断并入其中。
+_GENERAL_ACTION = (r'(?:排查|检查|查看|核对|分析|处理|优化|调整|解决|跟进|确认|修改|改进|'
+                   r'完善|整理|梳理|研究|了解|查询|查找|排除|定位|修复|验证|测试|总结|诊断|生成|'
+                   r'看看|帮忙|协助|咨询|讨论|说明|解释|压缩|操作|进行|继续)')
+_UNSPECIFIED = (r'(?:(?:这|那)(?:个|些|一)?|上述|相关|具体|一般|常见|其他|各种|一些|多个)?'
+                r'(?:问题|故障|异常|错误|原因|情况|内容|事项|东西|事情|任务|工作|需求|信息|事宜)')
+_EMPTY_TOPIC = re.compile(
+    rf'(?:请|请你|帮我|麻烦|继续|再|一下|进一步|有关|关于|进行)*'
+    rf'(?:{_GENERAL_ACTION}(?:(?:和|与|并|及)?{_GENERAL_ACTION})?(?:一下|下)?(?:{_UNSPECIFIED})?'
+    rf'|{_UNSPECIFIED}(?:的?{_GENERAL_ACTION})?|这个|那个|这些|那些|数据|其他|其它|杂项|日常)'
+    rf'(?:一下|相关|方面|等)?')
+# 仅用于离线发现「没有宾语也能成题」的任务。复核可以自由提出其他词。
+STANDALONE_TASKS = frozenset('翻译 对账 去重 脱敏 刷写 焊接 标定 仿真 建模 调参 回滚 降噪 去毛刺'.split())
+
+
+def informative_topic(s):
+    """Reject empty labels without matching substrings inside e.g. CAN 总线故障."""
+    compact=''.join(s.split()) if isinstance(s,str) else ''
+    return bool(compact) and not _EMPTY_TOPIC.fullmatch(compact)
+
+
 def noun_candidate(part):
     return (valid_topic(part) and not _REFERENT.match(part) and not STYLE.search(part)
             and not _QUERY.search(part) and bool(_NOUN.search(part)))
 
 
-def _topic(part):
+def _topic(part, *, task=False):
     if NEGATIVE.search(part):
         return None
     core = _INTRO.sub('', part).strip()
+    if core in STANDALONE_TASKS:
+        return core
     body, action = _ACTION.subn('', core)
     stem = _TAIL.split(body.strip(), 1)[0].strip()
     technical = _LATIN.fullmatch(stem)
@@ -84,7 +108,10 @@ def _topic(part):
         return None
     if technical:
         stem = re.sub(r'(?<=[a-zA-Z0-9])(?=[一-鿿])', ' ', stem)
-    if valid_topic(stem) and not _REFERENT.match(stem):
+    if valid_topic(stem) and informative_topic(stem) and not _REFERENT.match(stem):
+        # 同样是报文，生成、解析和校验是不同的讨论。对象提取仍只返回对象。
+        if task and action and core.startswith(('生成','编写','绘制','设计')) and technical and valid_topic(core):
+            return core
         return stem
     return None
 
@@ -133,10 +160,11 @@ def extract(row):
     for part in parts:
         if part not in comparable:
             continue
-        topic = _topic(part)
+        topic = _topic(part, task=True)
         if topic:
             topics.add(topic)
         elif (can_quote and part in raw and part in hint and part not in phrases
+              and (informative_topic(part) or STYLE.search(part))
               and _expression(part, len(parts) == 1)):
             phrases.append(part)
     if translation and not topics and translation.group() in hint:

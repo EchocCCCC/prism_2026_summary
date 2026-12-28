@@ -85,6 +85,20 @@ class OpenCandidatesTests(unittest.TestCase):
         for row in rows:
             self.assertEqual(extract(row), dict(hint='', topic=None, phrases=[], can_quote=False), row)
 
+    def test_specificity_is_independent_of_the_part_of_speech(self):
+        from open_candidates import informative_topic
+        for label in ('排查','核对','排查问题','问题排查','排查 一下','排查这个问题','故障排查','问题','再压缩一下'):
+            self.assertFalse(informative_topic(label), label)
+            self.assertIsNone(extract({'text':label})['topic'],label)
+        for label in ('去重','翻译','刷写','动力电池','解析 CAN 报文','生成 CAN 报文','CAN 总线丢帧'):
+            self.assertTrue(informative_topic(label),label)
+            item=extract({'text':label})
+            self.assertEqual(item['topic'],label)
+            self.assertEqual(item['phrases'],[])
+        self.assertTrue(informative_topic('排查 CAN 丢帧'))
+        self.assertTrue(informative_topic('算法优化'))
+        self.assertTrue(valid_topic('排查'))  # Still a well-formed action.
+
     def test_validators(self):
         for label in ('CAN 通信', 'HIL 测试', 'AUTOSAR', '8D 报告', '新型材料'):
             self.assertTrue(valid_topic(label))

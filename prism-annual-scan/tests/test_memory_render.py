@@ -114,6 +114,22 @@ class MemoryRender(unittest.TestCase):
         self.assertEqual(group['topics'], [[label,2] for label in names[:10]])
         self.assertEqual(group['phrases'], [[label,2] for label in phrases[:10]])
 
+    def test_empty_topics_removed_before_ranking_votes_and_story(self):
+        labels,rows={},[]
+        names=['话题'+str(i) for i in range(10)]
+        for name in ['排查']+names:
+            for i in range(5 if name=='排查' else 2):
+                mid=str(len(rows))
+                rows.append(row(mid,'输入',day=i+1,month=1 if name=='排查' else 8))
+                labels[mid]=(name,[],'不应计票' if name=='排查' else name,[])
+        board=Company()
+        p=personal_extra(Evidence(labels),rows,'u1',DEFAULT_END,company=board)['webText']
+        self.assertEqual(dict(p['topics']),{s:2 for s in names})
+        self.assertNotIn('topicChange',p)
+        self.assertNotIn('排查',p['letter'])
+        self.assertEqual(dict(board.finish(1)['topics']),{s:1 for s in names})
+        self.assertIsNone(batch.company_language({'u':{'webText':{'coverage':7,'topics':[['排查',7]]}}},1,[]))
+
     def test_incomplete_reader_fails_before_any_report(self):
         reader = Evidence({})
         reader.for_user = lambda user, rows: iter(())

@@ -13,6 +13,7 @@ from unicodedata import normalize
 from annual_stats import best
 from memory_render import Company, personal_extra
 from message_flags import text_enabled
+from open_candidates import informative_topic
 from phrase_clusters import PhraseClusters
 from scan import (COMPANY_WORD_LIMIT, DEFAULT_END, ROOT, START, WINDOW_SECONDS, company_fields,
                   company_label, filter_events, profile_from_rows, read_profile, read_rsi_counts, settings,
@@ -86,7 +87,7 @@ def company_language(profiles, threshold, phrases):
             continue
         people += 1
         labels = {normalize('NFKC',name).strip() for name,n in text.get('topics',[]) if n>0}
-        counts.update(label for label in labels if company_label('topics',label))
+        counts.update(label for label in labels if company_label('topics',label) and informative_topic(label))
     if people < threshold:
         return None
     topics = [[name,n] for name,n in counts.items() if n>=threshold]

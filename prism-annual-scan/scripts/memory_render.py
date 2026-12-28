@@ -1,7 +1,7 @@
 """从当前证据重建年报，计数和人数均不取自模型或上次报告。"""
 from collections import Counter, defaultdict
 
-from open_candidates import valid_phrase, valid_topic
+from open_candidates import informative_topic, valid_phrase, valid_topic
 from scan import COMPANY_WORD_LIMIT, PHRASE_LIMIT, company_label, verify_company_language
 from text_scan import TOPIC_LIMIT, add_ranked_trends, make_extra, messages
 from wording import Projects, choose_words
@@ -19,7 +19,7 @@ class Company:
         if user in self.users:
             raise ValueError('请按用户汇总，同一个人不能重复计入公司词云。')
         self.users.add(user)
-        self.topics.update({s for s in topics if company_label('topics', s)})
+        self.topics.update({s for s in topics if company_label('topics', s) and informative_topic(s)})
         self.phrases.update({s for s in phrases if company_label('phrases', s)})
 
     def finish(self, threshold):
@@ -94,13 +94,16 @@ def personal_extra(reader, rows, user, end, *, lexicon=None, company=None):
         if topic is not None:
             if not valid_topic(topic):
                 raise ValueError('个人话题标签无效，请检查记忆库。')
-            topics[topic][day] += 1
+            # Older stores may still contain a generic topic or a vague company
+            # mapping. Filter before ranking, time comparison and company votes.
+            if informative_topic(topic):
+                topics[topic][day] += 1
+                if informative_topic(group):
+                    public_topics.add(group)
         for text in set(sayings):
             if not valid_phrase(text):
                 raise ValueError('个人口头禅标签无效，请检查记忆库。')
             phrases[text][day] += 1
-        if group is not None:
-            public_topics.add(group)
         public_phrases.update(forms)
     if covered != Counter(row['ts'][:10] for row in rows):
         raise ValueError('记忆库证据与本人消息的日期或条数不一致。')
