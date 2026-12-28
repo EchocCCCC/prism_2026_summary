@@ -23,7 +23,7 @@ python3 -B make.py --demo
 
 ## 使用导出的消息
 
-从上一版升级时请用本包重新扫描。旧 `profile.json` 缺少 `firstByPort`、`previousWeb` 和 `windowSeconds`，也无法用原来同一分钟的人数还原前后各 10 分钟内的去重人数。请重新导出或复用逐条元数据，运行新版 `scan.py`、`batch.py` 或 `make.py --events`。已核对的网页正文汇总仍可用 `--extra` 复用。
+已含 `firstByPort`、`previousWeb` 和 `windowSeconds=600` 的上一版个人资料可以继续使用。更早的资料无法用同一分钟的人数还原前后各 10 分钟内的去重人数，请重新导出或复用逐条元数据，运行新版 `scan.py`、`batch.py` 或 `make.py --events`。已核对的网页正文汇总仍可用 `--extra` 复用。
 
 ```sh
 python3 -B make.py --events events.jsonl --user u01 --out work/u01
@@ -35,6 +35,21 @@ python3 -B make.py --events events.jsonl --user u01 --out work/u01
 - 有全公司同期数据时加 `--company`。有完整历史时加 `--full-history`。两项同时使用需要全员完整历史。
 - 用 `--end 2026-12-22` 调整截止日，`--calendar company.json` 采用公司日历，`--threshold 5` 调整公司时段和比较人群的最低展示人数。
 - 有同一用户的 [网页 Chat 正文](prism-annual-scan/references/text.md)时，加 `--web web.jsonl`。若已有正文脚本生成的汇总，改用 `--extra extra.json`。文件由本地脚本处理，不会自动调用外部模型。
+
+## 用户年度心声中的 RSI 反馈数
+
+按 [RSI 取数口径](prism-annual-scan/references/events.md#rsi-反馈条数)准备可选的 `rsi.jsonl`。同一归并代号下，按反馈 ID 去重后仅导出本期 RSI 自动收集的条数。每位有数据的人一行，如 `{"user":"u01","end":"2026-12-22","rsiFeedbackCount":12}`。未覆盖者省略整行，确认零条时填 0。年报中的助力点击和新增留言单独收集。演示版的 12 条为模拟数据。
+
+```sh
+python3 -B make.py --events events.jsonl --user u01 --rsi rsi.jsonl --out work/u01-rsi
+```
+
+全员首次运行时可在 `batch.py --events` 后加相同的 `--rsi` 参数。已有完整批次时，先按[原清单补数](prism-annual-scan/references/batch.md#rsi-反馈条数)，再用新批次渲染。单独的 `profile.json` 已去掉代号，因此 `make.py --profile` 直接使用其中的计数，不接受外部 `--rsi`。
+
+```sh
+python3 -B prism-annual-scan/scripts/batch.py --company --from-manifest work/run-01/manifest.json --rsi rsi.jsonl --out work/with-rsi
+python3 -B make.py --profile work/with-rsi/000001/profile.json --out preview/000001
+```
 
 ## 年度话题、口头禅和常用字
 

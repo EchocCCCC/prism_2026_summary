@@ -30,11 +30,9 @@ function ledgerContent(activeId) {
     ['相识至今',days(P.met)],
     P.yearFirst && ['今年第一条',join(P.yearFirst,P.yearPort)],
     P.first100>0 && ['最初 100 条用时',days(P.first100)],
-    P.last100>0 && ['最近 100 条用时',days(P.last100)],
-    P.gapDays>0 && ['最长间隔',days(P.gapDays)],
-    P.gapDays>0 && ['再次发消息',P.returnTime]
+    P.last100>0 && ['最近 100 条用时',days(P.last100)]
   ]);
-  block('first','初见与重逢',firsts);
+  block('first','初次使用',firsts);
   block('ports','三端消息',lines([
     ['全年合计',join(days(P.days),count(P.total))],
     ['网页端',count(P.web)], ['飞书端',count(P.lark)], ['桌面端',count(P.desktop)],

@@ -187,9 +187,13 @@ def reply(key, title, item):
     return el
 
 
-def voices(images):
+def voices(images, rsi_count=None):
     """Each request expands locally, with the complete comic and caption inside."""
     requests = []
+    if rsi_count is not None:
+        if type(rsi_count) is not int or rsi_count < 0:
+            raise ValueError('RSI 自动收集的反馈条数应为非负整数。')
+        requests.append(md(f"RSI 自动收集了你的 {emphasis(f'{rsi_count:,}')} 条反馈", 'notation'))
     for kind, (title, wish, alt) in STORIES.items():
         image = dict(tag='img', element_id='voice_' + kind, img_key=images[kind],
                      scale_type='fit_horizontal', corner_radius='7px', preview=True,
@@ -236,8 +240,6 @@ def make_card(d, url=None, img_key=None, comic_keys=None):
     trail = [] if year_marked else [(d['yearFirst'], '今年首条', d['yearPort'])]
     if first and first != d['yearFirst'] and not d.get('firstByPort'):
         trail.append((first, '初次见面', d['firstPort']))
-    if d.get('returnTime') and (d.get('gapDays') or 0) >= 7:
-        trail.append((d['returnTime'], '再次见面', f"隔了 {d['gapDays']} 天"))
     if d['milestone'] > 1:
         trail.append((d['moment'], f"第 {d['milestone']:,} 条", d['momentPort'] or ''))
     if trail:
@@ -354,7 +356,7 @@ def make_card(d, url=None, img_key=None, comic_keys=None):
     text = d.get('webText') or {}
     if 0 < text.get('coverage', 0) <= d.get('chat', 0):
         els.extend(writing(text, d['chat']))
-    els.append(voices(images))
+    els.append(voices(images, d.get('rsiFeedbackCount')))
     els.append(note(f"{d['start']} — {d['end']}{subtitle}", 'center', margin='2px 0px 0px 0px'))
     obj = dict(schema='2.0', config=dict(update_multi=True, enable_forward=False,
                                         summary=dict(content=TITLE + subtitle)),

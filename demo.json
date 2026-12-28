@@ -39,8 +39,6 @@
     178,
     52
   ],
-  "gapDays": 18,
-  "returnTime": "2026.08.18 10:10",
   "month": 11,
   "monthCount": 178,
   "months": 12,
@@ -324,6 +322,7 @@
   "sameDay": 3,
   "joinedAfter": 3752,
   "earlyPercent": 91.9,
+  "rsiFeedbackCount": 12,
   "companyLanguage": {
     "people": 2946,
     "threshold": 5,

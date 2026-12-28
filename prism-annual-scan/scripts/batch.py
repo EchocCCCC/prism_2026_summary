@@ -12,7 +12,7 @@ from unicodedata import normalize
 from annual_stats import best
 from phrase_clusters import PhraseClusters
 from scan import (COMPANY_WORD_LIMIT, DEFAULT_END, ROOT, START, WINDOW_SECONDS, company_fields,
-                  company_label, filter_events, profile_from_rows, settings,
+                  company_label, filter_events, profile_from_rows, read_profile, read_rsi_counts, settings,
                   verify_company_language, verify_profile)
 from scan_io import read_json, reject_aliases, write_json
 from text_scan import make_extra, read_rows, vocabulary
@@ -185,18 +185,25 @@ def from_manifest(a, clusters):
         if identity in seen:
             raise ValueError('清单重复引用了同一份资料。')
         seen.add(identity)
-        profile = read_json(file)
+        profile = read_profile(file)
         verify_profile(profile)
         if (profile['start']!=START.replace('-','.') or profile['end']!=a.end.replace('-','.')
                 or profile['demo']!=manifest['demo'] or (profile['first'] is not None)!=a.full_history
                 or profile['companySize']!=size or type(profile['chat']) is not int
                 or not 0<=profile['chat']<=profile['web']<=profile['total']):
             raise ValueError('个人资料的统计期、口径或人数与清单不符。')
-        # 原词云绝不作为输入。旧版只有单条口头禅时也只投一票。
-        profile.pop('companyLanguage',None)
-        text = profile['webText']
-        phrases = text.get('phrases',[]) or ([text['phrase']] if 'phrase' in text else [])
-        clusters.add(user,{label for label,_ in phrases})
+        # 单独补录 RSI 不能用个人前三句覆盖原来基于全部消息的公司词云。
+        if clusters is not None:
+            profile.pop('companyLanguage',None)
+            text = profile['webText']
+            phrases = text.get('phrases',[]) or ([text['phrase']] if 'phrase' in text else [])
+            clusters.add(user,{label for label,_ in phrases})
+        else:
+            language = profile.get('companyLanguage')
+            if index == 1:
+                saved_language = language
+            if language != saved_language or (language and language['threshold'] != a.threshold):
+                raise ValueError('旧批次中的公司词云或展示门槛不一致，请核对原批次。')
         profiles[user] = profile
     if (sum(p['chat'] for p in profiles.values())!=manifest['webChat']
             or sum(p['webText'].get('coverage',0) for p in profiles.values())!=manifest['webCoverage']):
@@ -209,12 +216,26 @@ def publish(a):
         raise ValueError('输出目录已存在，请为本次运行指定新目录。')
     if a.phrase_review_out:
         review = a.phrase_review_out
-        reject_aliases([a.events,a.web,a.lexicon,a.calendar,a.from_manifest],[review])
+        reject_aliases([a.events,a.web,a.rsi,a.lexicon,a.calendar,a.from_manifest],[review])
         if (review.exists() or review.resolve()==a.out.resolve()
                 or a.out.resolve() in review.resolve().parents or review.resolve() in a.out.resolve().parents):
             raise ValueError('请在批次目录外指定新的口头禅复核文件。')
-    clusters = PhraseClusters() if a.web or a.from_manifest else None
+    rsi_only = a.from_manifest and a.rsi and not (a.phrase_review or a.phrase_review_out)
+    clusters = PhraseClusters() if a.web or (a.from_manifest and not rsi_only) else None
     profiles = from_manifest(a,clusters) if a.from_manifest else compile_profiles(a,clusters)
+    if a.rsi:
+        # 每份输入代表完整快照。未覆盖的人不能显示旧数值，也不能补零。
+        counts = read_rsi_counts(a.rsi,a.end)
+        sample = ROOT/'fixtures' in a.rsi.resolve().parents
+        matched = 0
+        for user,profile in profiles.items():
+            if sample:
+                profile['demo'] = True
+            if user in counts:
+                profile['rsiFeedbackCount'] = counts[user]
+                matched += 1
+            else:
+                profile.pop('rsiFeedbackCount',None)
     if clusters is not None:
         phrases = clusters.finish(a.threshold,review=a.phrase_review,review_out=a.phrase_review_out)
         language = company_language(profiles,a.threshold,phrases)
@@ -238,7 +259,9 @@ def publish(a):
             raise ValueError('本次输出目录被占用，请指定新目录。')
         folder.rename(a.out)
     print(f"已生成 {len(profiles)} 人的统计汇总，网页 Chat 正文覆盖 {covered}/{total} 条。")
-    if a.from_manifest:
+    if a.rsi:
+        print(f'RSI 覆盖 {matched}/{len(profiles)} 人，另有 {len(counts)-matched} 人不在本次年报名单内。')
+    if a.from_manifest and not rsi_only:
         print('已复用原批次个人摘要。口头禅仅统计个人摘要中保留的说法，人数可能少于完整正文扫描。')
     if len(profiles) < a.threshold:
         print('当前人数未达到公司展示门槛，已省略同期纪录。')
@@ -258,6 +281,7 @@ def main():
     parser.add_argument('--include-web-regenerations',action='store_true',help='计入网页手动重新生成')
     parser.add_argument('--company', action='store_true', required=True, help='确认使用同期全员导出')
     parser.add_argument('--web',type=Path,help='按 user 升序的网页 Chat 正文 JSONL')
+    parser.add_argument('--rsi',type=Path,help='可选的同期 RSI 个人反馈条数，单独补录到旧批次时保留公司词云')
     parser.add_argument('--lexicon', type=Path,help='已审核的本地扩展词表')
     parser.add_argument('--calendar',type=Path,help='公司放假及补班日历')
     parser.add_argument('--end',help=f'统计截止日期，默认 {DEFAULT_END}')

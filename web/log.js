@@ -60,14 +60,8 @@ function visitTimeline(){
   events.push({time:P.first,label:P.firstPort+(P.first===P.yearFirst?' · 今年首条':'初见'),port:P.firstPort});
  if(!events.some(v=>v.time===P.yearFirst&&v.port===P.yearPort))
   events.push({time:P.yearFirst,label:'今年首条 · '+P.yearPort,port:P.yearPort});
- if(P.gapDays>=7&&P.returnTime){
-  const visit=events.find(v=>v.time===P.returnTime);
-  const back='隔了 '+n(P.gapDays)+' 天再见';
-  if(visit)visit.note=back;
-  else events.push({time:P.returnTime,label:back});
- }
  events.sort((a,b)=>a.time.localeCompare(b.time));
- const path=events.map(({time,label,note})=>`<li><time>${esc(time)}</time><span>${esc(label)}${note?'<small>'+esc(note)+'</small>':''}</span></li>`).join('');
+ const path=events.map(({time,label})=>`<li><time>${esc(time)}</time><span>${esc(label)}</span></li>`).join('');
  const links=firstVisits.filter(v=>!v.time).map(({action,url})=>
   `<a target="_blank" rel="noopener noreferrer" href="${url}">${action} ↗</a>`).join('');
  return `<div class="visits"><ol>${path}</ol>${links?'<div class="unvisited">'+links+'</div>':''}</div>`;
@@ -82,7 +76,7 @@ add('ports','三个入口',`这一年，有 <b>${n(P.days)} 天</b><br>你捎来
  brief(P.first100&&P.last100&&`最初 100 条 <b>${n(P.first100)} 天</b>　最近 100 条 <b>${n(P.last100)} 天</b>`));
 const months=P.monthCounts.slice(0,Number(P.end.slice(5,7)));
 const weekRange=P.weekStart+' — '+P.weekEnd;
-if(P.months>1||P.days>1)add('habit','全年航线',P.weeks>1?'那段日子，周周见。':'相遇的这一周。',
+if(P.months>1||P.days>1)add('habit','全年航线',P.weeks>1?'那段日子，周周见':'相遇的这一周',
  hero(P.weeks,'周')+p(weekRange)+route(months)+
  brief(P.days>7&&P.peakWeekCount&&`消息最多的一周　<b>${n(P.peakWeekCount)} 条</b><br>${esc(P.peakWeekStart)} — ${esc(P.peakWeekEnd)}`));
 const maxDays=Math.max(...P.weekdays);
@@ -96,7 +90,7 @@ if(P.days>1)add('compass','航海罗盘','一周里，哪天最常见？',
  brief(P.peakHourDays>1&&`最常在 <b>${esc(hourBand(P.peakHour))}</b> 见面，共 ${n(P.peakHourDays)} 天。`)+
  mini([['09:00 前',P.beforeNine],['上下午都来',P.twice],['至少发 10 条',P.daysTen]].filter(([,d])=>d).map(([label,d])=>[label,d+' 天'])));
 const lastHour=Number(P.late?.slice(-5,-3)), nightHours=lastHour>=19||lastHour<6;
-if(P.total>1)add('clock',nightHours?'夜航船舱':'消息时刻',nightHours?'那晚，灯还亮着。':'你最晚的一条消息',
+if(P.total>1)add('clock',nightHours?'夜航船舱':'消息时刻',nightHours?'那晚，灯还亮着':'你最晚的一条消息',
  hero(P.late.slice(-5))+p(P.late.slice(0,10)+(nightHours?'，你发来这一年最晚的消息。':'，收到了你的消息。'))+
  mini([['平均每天第一条',P.avgFirst],['平均每天最后一条',P.avgLast]])+
  hourPlot()+brief('最早一条　<b>'+esc(P.early)+'</b>',
@@ -344,13 +338,16 @@ if(sharedKinds.length){
      <output class="company-choice" aria-live="polite"></output>
     </div>`);
 }
-const pleas=['工作强度太大了，希望多休几天假。','公司内 AI 太蠢了。希望合理引入 ChatGPT、cl**de。','Token 根本不够用，强烈要求取消额度限制！'];
-add('voice','用户年度心声','船长，我有话想说。','',
- pleas.map((q,i)=>act('comic'+i,`<div class="thumb"><img draggable="false" alt="" src="${art.covers[i]}"></div><strong>${['想多休几天','想换个模型','想要无限额度'][i]} ${right}</strong><span>${q}</span>`,'plea')).join(''));
+const pleas=[
+ ['holiday','想多休几天','工作强度太大了，希望多休几天假'],
+ ['models','想换个模型','公司内 AI 太蠢了，希望合理引入 ChatGPT、cl**de'],
+ ['token','想要无限额度','Token 根本不够用，强烈要求取消额度限制！']
+];
+add('voice','用户年度心声','哪句说中了你？',annualVoice.summary(),annualVoice.options(pleas));
 const letter=W.letter||W.oneLine||`这一年，有 ${P.days} 天，我在日志上记下了你的来信。\\n\\n谢谢你愿意把问题交给我。明年，愿你有更多时间，做一件自己喜欢的事。`;
 add('letter','船长来信','写给你，',`<div class="letter">${esc(letter).replaceAll('\\n','\n').replace(/\n+/g,'<br>')}</div><div class="sign">PRISM 船长</div>`);
 const keepsakes=[['使用天数',P.days,'天'],['发来消息',P.total,'条'],P.weeks>1&&['最长连续使用',P.weeks,'周']].filter(Boolean);
 const logTotals=keepsakes.map(([label,value,unit])=>`<div><strong class="${value>=10000?'long':''}"><b>${n(value)}</b> ${unit}</strong><span>${label}</span></div>`).join('');
-add('medal','年度留念',`明年见。<svg class="wake" viewBox="0 0 266 27" aria-hidden="true"><path d="M4 19Q57 3 125 12T243 8M24 24Q54 16 96 15"/></svg>`,
+add('medal','年度留念',`给今年存个档<svg class="wake" viewBox="0 0 266 27" aria-hidden="true"><path d="M4 19Q57 3 125 12T243 8M24 24Q54 16 96 15"/></svg>`,
  `<div class="log-totals">${logTotals}</div>`+period,act('save','保存年度海报 '+right,'pick'));
 const byId=id=>pages.find(x=>x.id===id);

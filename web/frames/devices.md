@@ -1,25 +1,6 @@
 # 三端消息与连续使用
 
-内置 ImageGen 生成，上半幅用于消息总数，下半幅用于连续使用周数。参考 [原场景](../plates/time.png) 和 [船长](../plates/enter.png)。
+[画面原图](devices.png)由内置 ImageGen 生成，沿水平中线分为上下两幅。采用[统一的三角船长造型](../插画提示词.md)。
 
-## 原始提示词
-
-Produce one SQUARE 1:1 full-bleed embroidery atlas consisting of TWO distinct stacked panoramic 2:1 illustrations of EXACTLY equal height. Single horizontal cut edge-to-edge at y=50%, absolutely NO vertical splits, NO margins, NO borders or divider rule. First reference image's TOP LEFT and TOP RIGHT squares specify the two related illustration concepts, second is for precise tactile embroidery and the pirate character's design only. Do not copy their layout or any text.
-
-BOTH horizontal illustrations are continuous, unified environments naturally flowing leftward. In each panorama the action is tightly clustered within the RIGHT HALF (x=50%–98%). The LEFT half is mostly open, calm, softly lit, pale, quiet and finely woven cloth, free of objects throughout x=4% to 48% and y=10% to 88% of each panorama, because text will later be added. Empty cloth is part of the sky or wall, never a separate area or panel. Keep the character fully visible and distinct. Gorgeous raised directional satin stitch, detailed tiny shiny thread fibers, colorful rich navy cobalt, bright scarlet, greens, warm gold and ivory. Bright cheerful daylight. Match the same whimsical ivory triangular pirate mascot wearing navy hat with twisted golden trim and large red feather, two tiny black eyes, and red scarf.
-
-TOP PANORAMA (upper 50% of the whole image) — Sea voyage. On the RIGHT, a large open laptop with a deep blue rim rests on a tiny palm island. Show an especially large perfectly front-facing totally BLANK ivory white screen. Aim the screen at x=61–90%, y=10–49% of this panorama. Laptop keyboard base, a much smaller smartphone and secondary desktop at the edge. In foreground lower right the little captain steers a ship's wooden wheel towards the island amid a few little airmail envelopes and lively white foamy azure waves. Captain stays below or beside the big display so the entire blank screen is free. Ocean sweeps low to the far lower left, leaving almost all the left as pale powder blue luminous embroidered sky.
-
-BOTTOM PANORAMA (lower 50% of whole image) — Sunlit cream studio. On the RIGHT an oversized wall flip calendar seen front-on with silver spiral rings and a royal blue ribbon top binding. The single broad ivory page must remain COMPLETELY BLANK except one row of just THREE little scarlet check marks along bottom edge, NO grid or dates. Big clean empty area intended for live data. Aim blank area at x=62–93% and y=21–55% of this panorama. The playful tiny captain at the bottom left of calendar jumps with a red pencil pointing at check marks. A leaf at the upper far right, small stack of books on a wood ledge below. Left half extends into an open expanse of pale buttery cream linen wall with the faintest sunny shadow of plants.
-
-No words, letters, numbers, logos, text or UI ANYWHERE. No badges. No artificial left-right separation. Exactly two equal horizontal panoramic strips.
-
-## 方形画布调整
-
-Generate a SQUARE 1:1 picture. Square canvas. Use the composition of the supplied embroidered sea and calendar sheet but extend both of the pictures vertically at the top and bottom of each one until the entire atlas is a perfect SQUARE. The two pictures are stacked with a straight horizontal seam along the equator. Top picture fills the top half of the square and bottom picture fills the bottom half of the square. Keep all the scale and position along X, all props on the RIGHT half, abundant pale open blank negative space on LEFT, make all characters more adorable and rounded, all screens bigger. Tiny triangular captain's feet and body should appear more natural and much less horizontally squashed. Match exact raised directional satin-stitch embroidery. Keep the material quality. No typography whatsoever!
-
-Above the equator, ocean and cloud scene. More beautiful open sky above, taller rolling foamy white and brilliant blue waves below. Bright golden light. Let the empty ivory front facing giant laptop screen occupy about 29% of total atlas width. Keep all display screens absolutely blank. No captions. The little pirate in his paper boat, with red feather and red scarf, holds a golden ship's wheel, looking toward this island of computers and mail envelopes. Peaceful light blue blank cloth sky throughout the left.
-
-Below the equator, sunlight and wall calendar scene. Cream linen wall, faintest sunny leaf shadow extending to left. Much taller calendar and rounder, more charming captain holding the pencil. One very large front-facing blank ivory calendar page suspended by royal blue binding and silver spiral loops. Only three little red check marks along the very bottom of the ivory page. Emphasize the big empty page. Free cream linen on left. Small pile of books and cup of pencils at right edge on a wooden shelf. Top of scene and bottom of scene should not cut objects off.
-
-Maintain the exact same style, do not add text. SQUARE canvas, equal width and height, ultra high quality real fabric stitch details.
+- 上半幅给船长一艘白色小船。两眼看向船舵，嘟嘴吹风，三道白线穿过金色桨叶。岛上笔记本、手机和显示器的屏幕留白。数字放在笔记本中央。使用 1254 × 627 的画布坐标，嘴在 (425, 427) 附近，舵心在 (577, 414) 附近。调整画面后同时更新吹气动画。
+- 下半幅在帽檐别铅笔，用细金链别一只小怀表，船长抬头看台历。日历纸上除底部的三个红色勾以外留白。右侧笔筒绣一个小 U。日历文字与笔筒点击位置由[定位脚本](../site.js)控制。

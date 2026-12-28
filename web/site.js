@@ -7,7 +7,7 @@ const world=$('world'),peek=$('peek'),mobile=matchMedia('(max-aspect-ratio: 11/1
 const cover=`<div class="hero"><div class="cover-text">
  <div class="edition"><i></i> <span>2026</span> 个人年度报告 <i></i></div>
  <h1><img src="${art.title}" alt="航海日志"></h1>
- <p>${P.weeks>1?'最长连续使用 <b>'+n(P.weeks)+' 周</b>，周周见。':'今年，我们从'+esc(P.yearPort)+'出发。'}</p>
+ <p>${P.weeks>1?'最长连续使用 <b>'+n(P.weeks)+' 周</b>，周周见':'今年，我们从'+esc(P.yearPort)+'出发'}</p>
  </div>${act('start','<kbd>Enter ↵</kbd> 开船','start')}</div>`;
 const afterHours=nightHours;
 // Each background uses picture coordinates. Values are rendered as live type in the illustration.
@@ -38,12 +38,12 @@ function hang(item){
  if(!fig)return;
  // Coordinates of the blank objects inside each panorama, relative to the full artwork.
  const slots={
-  first:[66,75,34,31,-3,earlyMeet?'我们已经认识了':'今年的第一声问候',earlyMeet?P.first.slice(0,10)+'  —  '+P.end:P.yearFirst.slice(0,10)],
-  ports:[73.1,42,21.5,24,0,'',''],
+  first:[72.8,74.6,34,30,0,earlyMeet?'我们已经认识了':'今年的第一声问候',earlyMeet?P.first.slice(0,10)+'  —  '+P.end:P.yearFirst.slice(0,10)],
+  ports:[73.1,42,20.7,23,0,'',''],
   habit:[66.6,37,29,35,0,'最长连续使用',''],
   compass:[69.7,65.9,19,15,0,'',''],
   clock:afterHours?[50,24,76,24,0,'','']:[69.7,66,20,15,0,'',''],
-  peak:[71.5,68.8,31,29,-1,'单日最多',P.peakDay],
+  peak:[71,68.7,30,30,0,'单日最多',P.peakDay],
   topics:[78.6,40.3,29.8,43,0,terms[0]?'关键词':topics.length>1?'我们聊过':'常聊的话题',
      terms[0]?n(terms[0][1])+' 天提起':topics.length>1?'个常见话题':n(topics[0]?.[1])+' 条消息'],
   words:[68.6,22.5,42,26,-1,'','']
@@ -349,6 +349,56 @@ function fitCompanyDetail(cloud){
  placeCompanyWord(focus,width,height,[50,43,42,27],Math.min(width*.105,height*.165,108));
  stage.querySelector('.company-choice').style.top=focus.childElementCount?'62%':height>width*.8?'58%':'61%';
 }
+// Coordinates are relative to each woven scene, not the browser window.
+// A short report can omit scenes. Only count stitches that are reachable.
+const stitches={
+ first:['工牌挂绳',72.3,45.6,44,69],
+ habit:['笔筒',93.8,80.7],
+ rest:['电脑贴纸',80.4,50.3],
+ peak:['信箱',95.8,83.8]
+};
+const foundStitches=new Set();
+const stitchCount=pages.filter(page=>stitches[page.id]).length;
+function bindIllustration(id){
+ const seat=stage.querySelector('.mount');
+ if(!seat)return;
+ if(stitches[id]){
+   const [label,x,y,mx=x,my=y]=stitches[id];
+   const pin=document.createElement('button');
+   pin.type='button';pin.className='thread-u';
+   pin.style.cssText='--x:'+x+'%;--y:'+y+'%;--mx:'+mx+'%;--my:'+my+'%';
+   pin.setAttribute('aria-label',label+'上的 U');
+   pin.setAttribute('aria-pressed',String(foundStitches.has(id)));
+   pin.onclick=()=>{
+     foundStitches.add(id);
+     pin.setAttribute('aria-pressed','true');
+     message(foundStitches.size===stitchCount?'U 都找齐了！':label+'上的 U　'+foundStitches.size+' / '+stitchCount);
+   };
+   seat.append(pin);
+ }
+ if(id!=='ports')return;
+ // The wind follows the stitched strands from the mouth to the helm.
+ const wheel=document.createElement('button');
+ wheel.type='button';wheel.className='breeze';
+ wheel.setAttribute('aria-label','吹动船舵，依次查看三端消息数');
+ wheel.innerHTML='<svg aria-hidden="true" viewBox="338.58 288.42 351.12 231.99" preserveAspectRatio="none">'+
+   '<g class="gust"><path d="M430 427Q462 422 493 388Q502 373 514 375"/><path d="M432 428Q488 421 553 408"/><path d="M430 430Q477 434 504 454Q516 461 520 455"/></g>'+
+   '<g class="spin"><circle cx="577" cy="414" r="57" stroke-dasharray="37 142"/><circle cx="577" cy="414" r="18" stroke-dasharray="12 44.55"/></g></svg>';
+ let next=0;
+ const ports=[['网页端',P.web],['飞书端',P.lark],['桌面端',P.desktop]].filter(([,v])=>v>0);
+ function blow(){
+   if(!effects)return;
+   wheel.classList.remove('blowing');void wheel.offsetWidth;wheel.classList.add('blowing');
+ }
+ wheel.onclick=()=>{
+   blow();
+   if(ports.length){
+     const [label,count]=ports[next++%ports.length];
+     message(label+' · '+n(count)+' 条消息');
+   }
+ };
+ seat.append(wheel);blow();
+}
 function go(id,instant=false){
  const idx=pages.findIndex(p=>p.id===id);
  if(idx<0)return;
@@ -368,11 +418,12 @@ function go(id,instant=false){
     <div class="story">${item.body}</div>${denoted(item)}
     <div class="actions">${item.actions}</div>
    </div></section></article>`;
-  hang(item)
+  hang(item);bindIllustration(id)
  }
  if(id==='habit')bindMonths();
  if(id==='topics')bindTopicCloud();
  if(id==='company')bindCompanyCloud();
+ if(id==='voice')annualVoice.bind();
  if(id==='clock'){
   bindHours();
   if(afterHours)stage.insertAdjacentHTML('beforeend','<button class="lamp" data-act="knock" aria-label="敲一敲窗" aria-pressed="false"><span>船长，还在吗？</span></button>');

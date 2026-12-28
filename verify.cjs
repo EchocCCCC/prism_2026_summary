@@ -175,6 +175,13 @@ async function run(browser){
   await view(w,h);
   for(const id of idx){
    await see(id);
+   if(['first','habit','peak','rest','ports'].includes(id)){
+     const hit=await p.locator('.thread-u,.breeze').evaluate(element=>{
+       const r=element.getBoundingClientRect();
+       return element.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+     });
+     assert(hit,w+'px '+id+' artwork trigger covered');
+   }
    if(id==='topics')await assertTopicCloud(demoText.topics);
    if(id==='company'){
      const positions=await assertCompanyCloud(demoCompany);
@@ -218,6 +225,18 @@ async function run(browser){
  console.log('16 pages x 9 sizes');
  for(const [w,h] of [[390,844],[1366,820],[320,568]]){
    await view(w,h);await p.keyboard.press('Enter');await check('first');
+   for(const id of ['first','habit','rest','peak']){
+     await see(id);await p.click('.thread-u');
+     assert.equal(await p.getAttribute('.thread-u','aria-pressed'),'true');
+     if(id==='first'){
+       await p.click('.thread-u');assert((await p.textContent('#note')).endsWith('1 / 4'))
+     }
+   }
+   assert.equal(await p.textContent('#note'),'U 都找齐了！');
+   await see('ports');
+   for(const label of ['网页端','飞书端','桌面端','网页端']){
+     await p.click('.breeze');assert((await p.textContent('#note')).startsWith(label))
+   }
    await see('cover');await click('ride');await check('first');
    await see('clock');await click('knock');assert(await p.evaluate(()=>document.body.classList.contains('awake')));
    await capture(w+'-coffee');await p.keyboard.press('Escape');assert(!await p.evaluate(()=>document.body.classList.contains('awake')));
@@ -272,7 +291,7 @@ async function run(browser){
   }
   if(id==='first'){
     assert.deepEqual(await p.locator('.visits time').allTextContents(),[
-     '2025.09.22 10:11','2026.01.16 16:34','2026.08.18 10:10','2026.08.20 11:01','2026.09.22 13:21']);
+     '2025.09.22 10:11','2026.01.16 16:34','2026.08.20 11:01','2026.09.22 13:21']);
     assert.equal(await p.locator('.visits a').count(),0)
   }
   if(id==='peak'){
@@ -347,11 +366,20 @@ async function run(browser){
     assert(!article.includes('戒掉'));assert.equal(await p.locator('.actions button').count(),0)
   }
   if(id==='medal'){
-    assert(article.includes('明年见')&&!article.includes('下班'));
+    assert(article.includes('给今年存个档')&&!article.includes('下班'));
     assert.deepEqual(await p.locator('.log-totals b').allTextContents(),['92','628','14']);
     assert.equal(await p.locator('.actions button').count(),1);
   }
-  if(id==='voice')assert(article.includes('用户年度心声'));
+  if(id==='voice'){
+    assert(article.includes('用户年度心声')&&article.includes('哪句说中了你？'));
+    assert.equal(await p.textContent('.voice-rsi b'),'12');
+    assert.equal(await p.locator('[data-boost]').count(),3);
+    await p.click('[data-boost=holiday]');assert((await p.innerText('.voice-status')).includes('未提交'));
+    await capture('voice-boost');await closed();
+    await click('voice-write');assert(await p.isDisabled('[data-act=voice-send]'));
+    await p.fill('#voice-message','希望下次能在对话里搜到上周发的文件');await capture('voice-write');
+    await click('voice-send');assert((await p.innerText('.voice-result')).includes('未发送'));await closed()
+  }
   if(id==='voice')for(let j=0;j<3;j++){
    assert(article.includes('ChatGPT、cl**de'));
    assert(await p.locator('.plea img').nth(j).evaluate(i=>i.src.startsWith('data:image/webp;')));
@@ -381,7 +409,7 @@ async function run(browser){
     if(id==='words')for(const [label,n] of [...demoText.phrases,...demoText.annualChars])assert(text.includes(label)&&text.includes(String(n)));
     if(id==='words')assert(text.includes('书写习惯')&&text.includes('再短一点')&&text.includes('指定回复格式')&&text.includes('1,316'));
     if(id==='people')assert(!text.includes('前后各')&&text.includes('这一时刻')&&text.includes('1,286')&&text.includes('4,080'));
-    if(id==='first')assert(text.includes('106 天')&&text.includes('21 天'));
+    if(id==='first')assert(text.includes('106 天')&&text.includes('21 天')&&!/间隔|再次发消息/.test(text));
     if(id==='compass')assert(text.includes('09:00')&&text.includes('246'));
     if(id==='clock')assert(text.includes('06:41')&&text.includes('08:54'));
     if(id==='habit')assert(text.includes('2026.11.22')&&text.includes('178'));
@@ -493,7 +521,10 @@ async function run(browser){
    if(key==='ten')assert.equal(await p.innerText('.crew-total .figure strong'),'9');
    else assert(copy.includes('128')&&!copy.includes('位同事'));
    await capture(key+'-people');
-   await see('first');assert.equal(await p.locator('.visits time').count(),4);
+   await see('first');
+   assert.equal(await p.locator('.visits time').count(),3);
+   assert(!(await p.innerText('#stage')).includes('隔了'));
+   await see('voice');assert.equal(await p.locator('.voice-rsi').count(),0);
    await see('peak');assert.equal(await p.locator('.envelopes .burst').count(),2);
    assert((await p.innerText('.share-label')).includes('全部'));
    if(key==='ten')await capture('ten-peak');
@@ -686,7 +717,7 @@ async function run(browser){
  assert.deepEqual(errors,[]);
  const grid=await browser.newPage({viewport:{width:1460,height:850}});
  const tiles=idx.map(id=>'390-'+id);
- for(const [k,g,w,cols] of [['new-look',['390-first','390-peak','390-medal'],350,3],['pair',['390-words','390-voice'],350,2],['voice-options',['cheer_holiday','cheer_models','cheer_token'],316,3],['preview',tiles,244,4],['island-record',['390-rest','390-record'],350,2],['language',['390-topics','390-words','390-company'],350,3],['moments',['390-people','390-words',...tenTiles],316,2],['update',['390-people','390-words',...tenTiles.slice(0,1)],318,tenTiles.length?3:2],['triptych',['390-rest','390-people','390-record','390-words'],296,4],['stitch-day',['390-cover','390-ports','390-peak','390-clock'],296,4],['desktop',['1366-rest','1366-habit','1366-people','1366-record'],666,2],['overview',idx.map(id=>'1366-'+id),442,3]]){
+ for(const [k,g,w,cols] of [['accessories',['390-letter','390-rest','390-record','390-people'],320,4],['new-look',['390-first','390-peak','390-medal'],350,3],['pair',['390-words','390-voice'],350,2],['voice-options',['cheer_holiday','cheer_models','cheer_token'],316,3],['preview',tiles,244,4],['island-record',['390-rest','390-record'],350,2],['language',['390-topics','390-words','390-company'],350,3],['moments',['390-people','390-words',...tenTiles],316,2],['update',['390-people','390-words',...tenTiles.slice(0,1)],318,tenTiles.length?3:2],['triptych',['390-rest','390-people','390-record','390-words'],296,4],['stitch-day',['390-cover','390-ports','390-peak','390-clock'],296,4],['desktop',['1366-rest','1366-habit','1366-people','1366-record'],666,2],['overview',idx.map(id=>'1366-'+id),442,3]]){
   const s=g.map(name=>'<img src="data:image/jpeg;base64,'+fs.readFileSync(path.join(qa,name+'.jpg')).toString('base64')+'">').join('');
   await grid.setContent('<body style="margin:0;"><main style="padding:16px;width:max-content;display:grid;grid-template-columns:repeat('+cols+','+w+'px);gap:16px;background:#dae3ed"><style>img{width:100%;border-radius:3px}</style>'+s+'</main>');
   await grid.locator('main').screenshot({path:path.join(qa,k+'.jpg'),type:'jpeg',quality:95});

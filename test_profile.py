@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import make
 
@@ -24,6 +25,40 @@ class ProfileTests(unittest.TestCase):
             output = Path(directory)/'demo.json'
             write_json(output, self.demo)
             self.assertEqual(output.read_bytes(), (make.ROOT/'demo.json').read_bytes())
+
+    def test_optional_rsi_and_legacy_profile(self):
+        legacy = dict(self.demo,gapDays=18,returnTime='2026.08.18 10:10')
+        legacy.pop('rsiFeedbackCount')
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder)/'profile.json'
+            write_json(path,legacy)
+            with patch.object(sys,'argv',['make.py','--profile',str(path)]):
+                _, args = make.parse()
+            data,_ = make.scan_data(args,Path(folder))
+            make.verify_profile(data)
+            for key in ('gapDays','returnTime','rsiFeedbackCount'):
+                self.assertNotIn(key,data)
+        make.verify_profile(dict(data,rsiFeedbackCount=0))
+        for n in (None,True,0.0,'12',-1,2**53):
+            with self.subTest(n=n),self.assertRaisesRegex(ValueError,'RSI'):
+                make.verify_profile(dict(data,rsiFeedbackCount=n))
+
+    def test_events_with_rsi_cli(self):
+        with tempfile.TemporaryDirectory() as folder:
+            stage = Path(folder)
+            events,rsi = stage/'messages.json',stage/'feedback.json'
+            write_json(events,[dict(user='a',client='desktop',id='new',ts='2026-01-01 08:00:00')])
+            write_json(rsi,[dict(user='a',end='2026-12-22',rsiFeedbackCount=12)])
+            with patch.object(sys,'argv',['make.py','--events',str(events),'--user','a','--rsi',str(rsi)]):
+                _, args = make.parse()
+            data,_ = make.scan_data(args,stage)
+            make.verify_profile(data)
+            self.assertEqual(data['rsiFeedbackCount'],12)
+            self.assertEqual(data['total'],1)
+            args.out = stage
+            args.rsi = stage/'profile.json'
+            with self.assertRaises(ValueError):
+                make.check_paths(args)
 
     def test_company_language_optional_and_demo_respects_threshold(self):
         legacy = self.demo.copy()

@@ -88,7 +88,6 @@ def aggregate(records, person, cal, start='2026-01-01', end='2026-12-22'):
     for x in rows:
         by_day[dateof(x)].append(datetime.fromisoformat(x['ts']))
     dates = list(by_day)
-    first_per_day = {d: ts[0].strftime('%Y.%m.%d %H:%M') for d, ts in by_day.items()}
     counts = Counter({d: len(v) for d, v in by_day.items()})
     month, weekly, hours, wday, minutes = (Counter() for _ in range(5))
     hour_counts = [0]*24
@@ -115,14 +114,11 @@ def aggregate(records, person, cal, start='2026-01-01', end='2026-12-22'):
     level = max((k for k in STEPS if k <= n), default=1)
     reach = rows[level-1]
     tie = {CLIENTS[x['client']] for x in rows if x['ts'] == reach['ts']}
-    gap = max((((b-a).days-1, a, b) for a, b in zip(dates, dates[1:])),
-              key=lambda v:v[0], default=None)
     labels = Counter(CLIENTS[x['client']] for x in rows)
     first100 = (dateof(rows[99])-dates[0]).days+1 if n >= 200 else 0
     last100 = (dates[-1]-dateof(rows[-100])).days+1 if n >= 200 else 0
     return dict(
         start=begin, end=cut, yearFirst=rows[0], first=allrows[0], total=n,
-        gap=gap, returnTime=first_per_day[gap[2]] if gap else None,
         labels=labels, days=len(dates), first100=first100, last100=last100,
         milestone=level, nth=reach, tied=len(tie)>1,
         early=first, late=latest, avgFirst=avg([v[0] for v in by_day.values()]),

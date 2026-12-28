@@ -291,6 +291,44 @@ class Batch(unittest.TestCase):
         profiles = self.compare()
         self.assertTrue(all(p['webText'] == {} and p['first'] is None for p in profiles.values()))
 
+    def test_rsi_snapshot_and_rebuild_without_recounting_company_phrases(self):
+        rsi = self.work/'rsi.jsonl'
+        def count(user,n):
+            return dict(user=user,end='2026-01-12',rsiFeedbackCount=n)
+        self.save(rsi,[count('u99',10),count('u04',0),count('u01',12)])
+        manifest = self.language_sample('--rsi',rsi)
+        def profile(root,user):
+            return json.loads((root/manifest['profiles'][user]).read_text(encoding='utf-8'))
+        self.assertNotIn('u99',manifest['profiles'])
+        self.assertEqual(profile(self.out,'u01')['rsiFeedbackCount'],12)
+        self.assertEqual(profile(self.out,'u04')['rsiFeedbackCount'],0)
+        self.assertNotIn('rsiFeedbackCount',profile(self.out,'u02'))
+        # 全量扫描得到 4 人，个人前三句只能还原 3 人。补录不能让这个数发生变化。
+        first = self.out/manifest['profiles']['u01']
+        legacy = dict(profile(self.out,'u01'),gapDays=4,returnTime='2026.01.10 08:00')
+        first.write_text(json.dumps(legacy),encoding='utf-8')
+        self.save(rsi,[count('u02',7),count('u04',0)])
+        target = self.work/'rsi-refresh'
+        result = self.rebuild(self.out,target,'--rsi',rsi)
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertEqual(profile(self.out,'u01'),legacy)
+        self.assertEqual(profile(target,'u02')['rsiFeedbackCount'],7)
+        self.assertNotIn('rsiFeedbackCount',profile(target,'u01'))
+        self.assertNotIn('gapDays',profile(target,'u01'))
+        self.assertNotIn('returnTime',profile(target,'u01'))
+        self.assertEqual(profile(target,'u01')['companyLanguage']['phrases'],[['再短一点',4]])
+        self.assertEqual(profile(target,'u04')['rsiFeedbackCount'],0)
+        self.assertNotIn('u02',json.dumps(profile(target,'u02')))
+        self.assertEqual(json.loads((target/'manifest.json').read_text()),manifest)
+
+    def test_rsi_reject_invalid_snapshot_before_publishing(self):
+        path = self.work/'rsi.jsonl'
+        record = dict(user='u04',end=DEFAULT_END,rsiFeedbackCount=1)
+        for rows in [[record, record], [dict(record,end='2026-01-12')], [dict(record,rsiFeedbackCount=False)]]:
+            self.save(path,rows)
+            self.assertNotEqual(self.invoke('--rsi',path).returncode,0)
+            self.assertFalse(self.out.exists())
+
     def test_history_and_current_thresholds_are_independent(self):
         p = self.compare(history=True, threshold=6)['u01']
         self.assertEqual(p['grandTotal'], 6)

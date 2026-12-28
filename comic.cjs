@@ -9,7 +9,7 @@ async function exportReplies(){
  for(const k of names){
   const source=here('card','plates',k+'-dialogue.png');
   const image=await sharp(source).jpeg({quality:94,chromaSubsampling:'4:4:4'}).toFile(path.join(out,k+'.jpg'));
-  // The unopened stories use the original wordless covers to keep the jokes hidden.
+  // The square covers show each situation without its punchline.
   await sharp(here('card','plates',k+'-stitch.png')).resize({width:540,withoutEnlargement:true})
        .webp({quality:89}).toFile(here('web','silk','cover-'+k+'.webp'));
   console.log(k,image.width,image.height,image.size);
@@ -35,9 +35,9 @@ const logo=fs.readFileSync(path.join(__dirname,'web/logo.svg'),'utf8');
  header{display:flex;align-items:center;gap:13px;position:absolute;top:55px;left:45px}
  svg{width:103px}
  header i{display:block;width:34px;border-top:1px solid #12356b}
- header b{font:600 19px/1.12 "Baskerville","Songti SC","SimSun",serif;letter-spacing:.1em}
- h1{font:700 68px/1.22 "Songti SC","SimSun",serif;letter-spacing:.075em;position:absolute;top:93px;left:41px;
- -webkit-text-stroke:.45px #072354;text-shadow:1px 1px 0 #ffffff80;white-space:nowrap}
+ main{font-family:"PingFang SC","Microsoft YaHei","Noto Sans CJK SC","Source Han Sans SC",sans-serif}
+ header b{font-weight:600;font-size:19px;line-height:1.12;letter-spacing:.075em}
+ h1{font-weight:700;font-size:68px;line-height:1.22;letter-spacing:.04em;position:absolute;top:93px;left:41px;white-space:nowrap}
  </style><body><main><img src="${plate('banner')}"><header>${logo}<i></i><b>2026 年度报告</b></header><h1>航海日志</h1></main></body>`,path.join(__dirname,'web/banner.jpg'),()=>document.querySelector("h1").getBoundingClientRect().right>362);
  }finally{await browser.close()}
 }

@@ -27,6 +27,7 @@ def parse():
     a.add_argument('--full-history', action='store_true', help='确认输入包含完整历史')
     a.add_argument('--threshold', type=int, help='公司汇总最低人数，默认 5')
     a.add_argument('--calendar', type=Path, help='公司日历 JSON')
+    a.add_argument('--rsi', type=Path, help='可选的同期 RSI 个人反馈条数，JSON 数组或 JSONL')
     txt = a.add_mutually_exclusive_group()
     txt.add_argument('--extra', type=Path, help='同一人的正文扫描中间结果')
     txt.add_argument('--web', type=Path, help='网页 Chat 用户正文，JSON 数组或 JSONL')
@@ -40,7 +41,7 @@ def parse():
     p.add_argument('--production', action='store_true', help='要求非模拟数据、HTTPS 网址及图片键。只生成文件。')
     args = p.parse_args()
     if args.events is None and (args.company or args.full_history or args.include_web_regenerations or
-            any(getattr(args,k) is not None for k in ('user','end','threshold','calendar','extra','web'))):
+            any(getattr(args,k) is not None for k in ('user','end','threshold','calendar','extra','web','rsi'))):
         p.error('个人扫数参数只能与 --events 一起使用。')
     if args.events and not (args.user or '').strip():
         p.error('--events 需要同时指定 --user。')
@@ -66,7 +67,7 @@ def check_paths(a):
     from scan_io import reject_aliases
     if a.out.is_symlink():
         raise ValueError('输出目录不能是符号链接。')
-    inputs = [a.events, a.web, a.calendar, a.extra, a.comic_keys, a.lexicon, a.review]
+    inputs = [a.events, a.web, a.rsi, a.calendar, a.extra, a.comic_keys, a.lexicon, a.review]
     dest = a.out.resolve()
     # 仅保留显式使用目标目录中 profile.json 原地重建的兼容行为。
     if a.profile and a.profile.resolve() != dest/'profile.json':
@@ -85,7 +86,7 @@ def scan_data(a, stage):
     import scan
     import text_scan
     if a.profile:
-        return read_obj(a.profile), None
+        return scan.read_profile(a.profile), None
     if a.demo:
         return scan.make_data(demo=True), None
     end = a.end or scan.DEFAULT_END
@@ -98,7 +99,7 @@ def scan_data(a, stage):
             review=read_obj(a.review) if a.review else None, review_out=review)
         extra = stage/'internal.json'
         write_obj(extra,details)
-    data = scan.make_data(events=a.events, user=a.user, extra=extra, end=end,
+    data = scan.make_data(events=a.events, user=a.user, extra=extra, end=end, rsi=a.rsi,
                           threshold=5 if a.threshold is None else a.threshold,
                           company=a.company, full_history=a.full_history, calendar=a.calendar,
                           include_web_regenerations=a.include_web_regenerations)

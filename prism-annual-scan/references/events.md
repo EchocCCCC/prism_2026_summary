@@ -8,7 +8,7 @@ python3 -B scripts/scan.py --events events.jsonl --user u01 --output report.json
 python3 -B scripts/scan.py --events all.jsonl --user u01 --company --full-history --extra u01_extra.json --calendar company.json --end 2026-12-22 --output report.json
 ```
 
-演示中的个人指标由模拟消息计算。公司、语言习惯和署名回信取自另行构造的模拟汇总。正式运行不会继承这些值。
+演示中的个人指标由模拟消息计算。公司、语言习惯、署名回信和 12 条 RSI 反馈取自另行构造的模拟汇总。正式运行不会继承这些值。
 
 ## 元数据
 
@@ -30,6 +30,27 @@ python3 -B scripts/scan.py --events all.jsonl --user u01 --company --full-histor
 - 飞书只保留实际触发 PRISM 的用户消息，按发送者归属。可传布尔值 triggered 或整数 total_turns，false 或非正轮次不计。桌面匿名行跳过，不补量。三端会话定义不同，报告不推算会话数或最长会话。
 - 只有网页 Chat 用户消息用于[语言与话题分析](text.md)。正文文件与元数据须共用相同代号、ID、时间及统计范围。`--extra` 接正文脚本生成的内部汇总文件，必须包含 user、end、webProof、webText，并逐条核对归属。旧版缺少核对信息时须用同一批正文重新提取。正文覆盖可以小于网页 Chat 条数。最终报告仅保留已审核的 webText 汇总，删除代号、原始 ID、校验值和原文。不要将任意原文粘贴进 letter 等展示字段。
 
+## RSI 反馈条数
+
+「用户年度心声」可显示 RSI 自动收集的个人反馈条数。此项独立于 PRISM 三端消息和公司统计，未提供时仍可生成报告。
+
+1. 在内网按反馈首次收集时间筛选，使用北京时间 2026.01.01 00:00 至截止日次日 00:00，左含右不含。只保留 RSI 自动收集的有效反馈，去掉测试和共用账号。
+2. 将反馈所属用户映射为与三端一致的 `user`。按归并代号和稳定的反馈 ID 去重，重复导出、同步重试和同一条反馈的状态变更只算一次。随后逐人汇总。年报的助力点击、留言、PRISM 消息条数均不加入此值。
+3. 仅输出三列。每人一行 UTF-8 JSONL 或使用 JSON 数组，不限顺序。保留 `end` 与本次年报的截止日一致。反馈 ID、姓名、正文、截图、附件和账号映射都留在源系统。
+
+```jsonl
+{"user":"u01","end":"2026-12-22","rsiFeedbackCount":12}
+{"user":"u02","end":"2026-12-22","rsiFeedbackCount":0}
+```
+
+示例中 u01 显示 12 条，u02 已确认有覆盖且没有记录，显示 0 条。未开通、无法关联或覆盖情况不明的 u03 直接省略整行，报告隐藏这项，不用 0 代替。重复代号、日期不符、多余字段、负数、字符串、布尔值或 null 都会报错。脚本只把对应用户的数值写进 `profile.json`。
+
+```sh
+python3 -B scripts/scan.py --events events.jsonl --user u01 --rsi rsi.jsonl --output report.json
+```
+
+抽检有记录、明确为零和无数据的样本。批量处理与旧批次补录见[服务器运行指南](batch.md#rsi-反馈条数)。
+
 ## 网页手动重新生成
 
 默认以主动发送的消息为准，排除重新生成。早期口径如需包含手动重新生成，在 `scan.py`、`batch.py` 或交接包的 `make.py --events` 后附加 `--include-web-regenerations`。仅在上游能识别手动动作时启用。网页每次手动重生成使用独立的 job_id 作为 id、标记 `is_regeneration=true`，自动重试仍标记 `is_retry=true` 或 `is_auto=true`。重复 job_id 不重复计数，入口、时间或重生成标记冲突时停止。
@@ -47,7 +68,7 @@ python3 -B scripts/scan.py --events all.jsonl --user u01 --company --full-histor
 
 ## 读数约定
 
-- `total = web + lark + desktop`。days 按自然日取并集。gapDays 仅计两次使用中间完整空白的天数。只有至少 200 条才对比首尾 100 条用时，跨度含首尾两天。
+- `total = web + lark + desktop`。days 按自然日取并集。只有至少 200 条才对比首尾 100 条用时，跨度含首尾两天。
 - `firstByPort` 固定包含 web、desktop、lark 三个键，各取该端最早有效消息，显示为 YYYY.MM.DD HH:mm。没有记录的端为 null，可提示用户打开或下载。开启 `--full-history` 时取历史首次，某端今年为零也可能有历史首次。未开启时仅取期内首次，此时 `first` 为 null，不能断言用户从未使用该端。
 - 去年同期取 2025.01.01 至去年与当期截止日相同的月日，含首尾两天。`previousWeb` 和 `web` 均包含 web_chat、web_coworks、web，网页手动重生成开关两年一致。`previousChat` 和 `chat` 仅用于网页 Chat 专项。未提供完整历史时两个去年字段都为 null。
 - `weeks` 为最长连续使用周数。按周一至周日划分自然周，三端合计至少一条消息就算使用过该周。没有消息的整周会中断连续记录，并列取最早一段。`weekStart` 和 `weekEnd` 给出首周周一和末周周日，跨统计边界时截到统计期起止日。原有 `run`、`runStart`、`runEnd` 仍按连续自然日计算，仅用于兼容旧数据。

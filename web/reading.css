@@ -86,7 +86,6 @@
 #stage .visits li:first-child:after{background:var(--red);box-shadow:0 0 0 .16em #fff3dc,0 0 0 .25em var(--red)}
 #stage .visits span{font-weight:650}
 #stage .visits li:first-child :is(time,span){color:var(--red);font-weight:750}
-#stage .visits small{display:block;font-size:.91em;color:var(--muted)}
 #stage .unvisited{display:flex;gap:1.4em;margin-top:.73em;padding-left:1.55em}
 #stage .visits a{font-weight:680;color:var(--accent);border-bottom:1px dashed;padding:.35em 0}
 #stage .brief{margin-top:.92em;font-size:.92em;font-weight:520;line-height:1.65;text-wrap:pretty}
@@ -309,8 +308,8 @@
 #stage :is(.mail-facts,.log-totals) span{display:block;font-size:.88em;color:var(--muted);font-weight:550}
 #stage :is(.mail-facts,.log-totals) b{font:750 2.32em/1.28 var(--digits);color:var(--accent)}
 /* A short sign-off and the three figures that go with the poster. */
-[data-page=medal] #stage .copy h1{position:relative;width:max-content;line-height:1.3;font-size:min(5.5em,8.1vw,14dvh);font-family:var(--sans);font-weight:700;color:#0a407c;letter-spacing:.01em;rotate:-2deg;margin-block:.1em .48em}
-#stage .wake{position:absolute;left:-.1em;top:89%;width:3.73em;height:auto;fill:none;stroke:var(--red);stroke-width:3;stroke-linecap:round}
+[data-page=medal] #stage .copy h1{position:relative;width:max-content;line-height:1.3;font-size:min(4.32em,5.72vw,11dvh);font-family:var(--sans);font-weight:700;color:#0a407c;letter-spacing:.01em;rotate:-2deg;margin-block:.1em .48em}
+#stage .wake{position:absolute;right:-.08em;top:92%;width:3.26em;height:auto;fill:none;stroke:var(--red);stroke-width:3;stroke-linecap:round}
 #stage .log-totals{margin:0 0 1.25em}
 #stage .log-totals div{padding-inline:1.32em;font-weight:650}
 #stage .log-totals strong{white-space:nowrap;font-weight:650}
@@ -327,7 +326,7 @@
  #stage .mail-facts div+div{padding-left:1em}
  #stage :is(.mail-facts,.log-totals) b{font-size:2.1em}
  #stage .envelopes{gap:.26em .33em;margin-top:.6em}
- [data-page=medal] #stage .copy h1{font-size:min(4.4em,17vw,10dvh)}
+ [data-page=medal] #stage .copy h1{font-size:min(3.24em,12.1vw,8.2dvh)}
  #stage .log-totals div{padding-inline:1.06em}
 }
 @media(max-height:680px), (min-aspect-ratio:11/10) and (max-width:1050px){

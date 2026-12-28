@@ -1,6 +1,7 @@
 {
   "user": "demo",
   "end": "2026-12-22",
+  "rsiFeedbackCount": 12,
   "community": {
     "size": 3568,
     "maxima": [

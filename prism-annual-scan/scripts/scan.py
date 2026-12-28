@@ -16,7 +16,7 @@ PORTS = {'web': '网页端', 'desktop': '桌面端', 'lark': '飞书端'}
 COMPANY_WORD_LIMIT = 10
 PROFILE_FIELDS = set("""
 demo start end days total web lark desktop chat previousChat previousWeb firstByPort run runStart runEnd first firstPort
-met yearFirst yearPort first100 last100 monthCounts gapDays returnTime month monthCount
+met yearFirst yearPort first100 last100 monthCounts month monthCount
 months daysTen weeks weekStart weekEnd weekdays peakWeekStart peakWeekEnd peakWeekCount avgFirst avgLast early late
 sameTime sameDays beforeNine twice peakHour peakHourDays hourCounts bandCounts restDays restMessages
 weekends weekendDays weekendMessages holidayNames holidayDays holidayMessages restPeak holidayPeak peakDay peakCount
@@ -24,6 +24,40 @@ burstCount burstStart burstEnd milestone moment windowSeconds momentPort webText
 busiestDay busiestPeople busiestHour busiestHourPeople others grandTotal earlier sameDay
 joinedAfter earlyPercent
 """.split())
+
+
+def read_profile(path):
+    """读入旧版时移除已停用的再次见面数据，不写回原文件。"""
+    data = read(path)
+    if not isinstance(data, dict):
+        raise ValueError('个人资料须是 JSON 对象。')
+    data.pop('gapDays', None)
+    data.pop('returnTime', None)
+    return data
+
+
+def validate_rsi_count(value):
+    # The offline HTML reads the profile as JavaScript numbers.
+    if type(value) is not int or not 0 <= value <= 2**53-1:
+        raise ValueError('RSI 反馈条数须是可精确显示的非负整数，缺少数据时请省略该用户。')
+
+
+def read_rsi_counts(path, end):
+    """只收本期每人一条的 RSI 汇总，禁止将反馈原文带入年报。"""
+    counts = {}
+    for i, row in enumerate(read_rows(path), 1):
+        if not isinstance(row, dict) or set(row) != {'user', 'end', 'rsiFeedbackCount'}:
+            raise ValueError(f'RSI 第 {i} 条只能包含 user、end、rsiFeedbackCount 三个字段。')
+        user = row['user']
+        if not isinstance(user, str) or not user or user != user.strip():
+            raise ValueError(f'RSI 第 {i} 条缺少合法归并代号。')
+        if row['end'] != end:
+            raise ValueError(f'RSI 第 {i} 条与本次年报截止日期不符。')
+        if user in counts:
+            raise ValueError(f'RSI 第 {i} 条用户重复。请先按反馈 ID 去重，再按用户汇总。')
+        validate_rsi_count(row['rsiFeedbackCount'])
+        counts[user] = row['rsiFeedbackCount']
+    return counts
 
 
 def events_of(path, person, end, history, include_web_regenerations=False):
@@ -324,9 +358,10 @@ def settings(calendar, end, threshold):
 
 
 def make_data(events=None, user=None, extra=None, company=False, full_history=False,
-              calendar=None, end=DEFAULT_END, threshold=5, demo=False, include_web_regenerations=False):
+              calendar=None, end=DEFAULT_END, threshold=5, demo=False, include_web_regenerations=False,
+              rsi=None):
     if demo:
-        if any(x is not None for x in (events, user, extra, calendar)) or company or full_history or include_web_regenerations or end != DEFAULT_END:
+        if any(x is not None for x in (events, user, extra, calendar, rsi)) or company or full_history or include_web_regenerations or end != DEFAULT_END:
             raise ValueError('--demo 仅用于独立模拟，不能混入其他输入。')
         events = ROOT/'fixtures/events.json'
         extra = ROOT/'fixtures/extra.json'
@@ -339,10 +374,15 @@ def make_data(events=None, user=None, extra=None, company=False, full_history=Fa
     attrs = read(extra) if extra else None
     # 手动传入随包样本也沿用模拟标记，不自动开启历史或公司统计。
     is_sample = demo or any(ROOT/'fixtures' in Path(p).resolve().parents
-                            for p in (events, extra) if p is not None)
-    return profile_from_rows(personal, user, cal, end, full_history, attrs, is_sample,
-                             threshold, company_path=events if company else None, demo=demo,
-                             include_web_regenerations=include_web_regenerations)
+                            for p in (events, extra, rsi) if p is not None)
+    profile = profile_from_rows(personal, user, cal, end, full_history, attrs, is_sample,
+                                threshold, company_path=events if company else None, demo=demo,
+                                include_web_regenerations=include_web_regenerations)
+    if rsi is not None:
+        counts = read_rsi_counts(rsi, end)
+        if user in counts:
+            profile['rsiFeedbackCount'] = counts[user]
+    return profile
 
 
 def profile_from_rows(personal, user, cal, end, full_history, attrs, is_sample,
@@ -375,7 +415,6 @@ def profile_from_rows(personal, user, cal, end, full_history, attrs, is_sample,
     bn, bt, et = s['burst']
     rest, weekend, holiday = (s['calendar'][k] for k in ('rest', 'regular', 'holiday'))
     labels = s['labels']
-    gap = s['gap'][0] if s['gap'] else 0
     first_by_label = {}
     previous_web = previous_chat = 0
     previous_end = '2025'+end[4:]
@@ -400,7 +439,6 @@ def profile_from_rows(personal, user, cal, end, full_history, attrs, is_sample,
         met=(s['end'] - dateof(first)).days + 1 if full_history else None,
         yearFirst=moment(jan), yearPort=CLIENTS[jan['client']],
         first100=s['first100'], last100=s['last100'], monthCounts=s['monthCounts'],
-        gapDays=gap, returnTime=s['returnTime'] if gap else None,
         month=s['month'][0], monthCount=s['month'][1], months=s['months'],
         daysTen=s['daysTen'], weeks=weeks, weekdays=s['weekdayDays'],
         weekStart=day(max(week_start, s['start'])),
@@ -423,6 +461,9 @@ def profile_from_rows(personal, user, cal, end, full_history, attrs, is_sample,
         webText=scoped_text(attrs.get('webText'),s['chat']),
         **company_fields(group,mine,threshold,full_history)
     )
+    if demo and 'rsiFeedbackCount' in attrs:
+        validate_rsi_count(attrs['rsiFeedbackCount'])
+        result['rsiFeedbackCount'] = attrs['rsiFeedbackCount']
     if demo and 'companyLanguage' in attrs:
         language = attrs['companyLanguage']
         verify_company_language(language, group['size'])
@@ -465,8 +506,10 @@ def verify_profile(data):
     if (type(data.get('windowSeconds')) is not int or data['windowSeconds'] != WINDOW_SECONDS
             or not {'firstByPort','previousWeb'} <= data.keys()):
         raise ValueError('个人资料版本或统计口径不匹配。旧版无法还原三端首次、网页同期和前后各 10 分钟的人数，请用新版 scan.py 或 batch.py 重新扫数。')
-    if type(data.get('demo')) is not bool or set(data) - {'companyLanguage'} != PROFILE_FIELDS:
+    if type(data.get('demo')) is not bool or set(data) - {'companyLanguage','rsiFeedbackCount'} != PROFILE_FIELDS:
         raise ValueError('需要本包 scan.py 生成的完整个人资料，不能加入额外标识或正文。')
+    if 'rsiFeedbackCount' in data:
+        validate_rsi_count(data['rsiFeedbackCount'])
     if safe_text(data['webText'],data['chat']) != data['webText']:
         raise ValueError('请核对网页 Chat 汇总和回信，去除未审核字段。')
 
@@ -536,6 +579,7 @@ def main():
     p.add_argument('--events',help='JSON 数组或 JSONL 消息元数据')
     p.add_argument('--user',help='归并后的个人代号')
     p.add_argument('--extra',help='同一用户同一时段的正文分析结果')
+    p.add_argument('--rsi',help='可选的同期 RSI 个人反馈条数，JSON 数组或 JSONL')
     p.add_argument('--calendar',help='公司日历 JSON')
     p.add_argument('--end',default=DEFAULT_END,help='截止日期，含当天')
     p.add_argument('--threshold',type=int,default=5,help='公司汇总的最低展示人数')
@@ -547,7 +591,7 @@ def main():
     a = vars(p.parse_args())
     target = a.pop('output')
     try:
-        inputs = [a['events'], a['extra'], a['calendar'] or ROOT/'calendar_2026.json']
+        inputs = [a['events'], a['extra'], a['rsi'], a['calendar'] or ROOT/'calendar_2026.json']
         if a['demo']:
             inputs.extend([ROOT/'fixtures/events.json', ROOT/'fixtures/extra.json'])
         reject_aliases(inputs, [target])

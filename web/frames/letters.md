@@ -1,16 +1,6 @@
 # 船长来信与年度口头禅
 
-[画面原图](letters.png) 使用内置 ImageGen 生成。船长和书桌参考 [stories.png](../plates/stories.png)，海浪和刺绣质感参考 [enter.png](../plates/enter.png)。
+[画面原图](letters.png)由内置 ImageGen 生成。保持[白色三角棱镜与海盗帽](../插画提示词.md)的剪影，沿水平中线分为两幅。坐标均相对于对应半幅。
 
-整张图为 1254 × 1254，沿水平中线分成两幅 1254 × 627 的横图。以下坐标相对于每幅横图左上角。
-
-- 上幅信纸正文宜放在 x 7% 至 48%、y 13% 至 90% 之间，逆时针旋转约 1.5 度。
-- 下幅气泡中心位于 x 68.8%、y 22.5%，建议文字安全框宽 41%、高 24%。左侧正文可使用 x 4% 至 39%、y 9% 至 84% 区间。
-
-## 生成提示词
-
-Use case: illustration-story. Make one SQUARE 1:1 artwork in the form of an atlas containing exactly TWO very wide, horizontal panorama storybook illustrations stacked edge-to-edge. Each row fills the entire width and exactly half the height, top 50% and bottom 50%. Each row is one seamless, CONTINUOUS 2:1 landscape composition. No framing, no white gaps, no borders or dividing lines, no vertical splits. 
-Use the provided images only to preserve the exact handmade embroidery and character design. Image 1 upper-right sample for the captain writing, Image 2 for his face and the ocean threads. This is premium dense, raised directional satin-stitch silk and cotton embroidery on fine woven linen. Charming tactile dimensional thread, brilliant gold, navy and vivid red on sunlit light cloth, the same white triangular bean pirate captain with two vertical navy oval eyes and no visible mouth, two stubby hands, navy tricorn with golden cord edge and triangle, red curled plume, flowing red scarf. One captain per row. Avoid felt, crochet, plastic, clay or flat graphics. 
-UPPER ROW: a warm sunlit view of a golden wooden writing desk. RIGHT HALF ONLY, the wonderful little captain writing with a white feather quill at his desk by a sunny window, a little pot of royal blue ink, a blue and white striped mug, envelope with a red wax seal. Keep props on the right. LEFT HALF: the foreground of the same scene is filled completely by a HUGE almost straight empty warm ivory stationery sheet, fine woven vintage linen texture, turned just two degrees, lying flat on desk, visible paper edges very close to the extreme left, top, and bottom of the image. The giant single page fills x 1% through 52%, and almost the row's full height. Reserve a clear blank ivory field over its entire surface, especially x 4-48%, y 10-90% of this row. Gentle window light or leaf shadows in the edges only. No marks, ruled lines or patterns on paper.
-LOWER ROW: at sea, sunlit airy pale powder blue linen sky fills nearly the whole row. At BOTTOM RIGHT, the same charming captain standing on the bow of a little wooden sailing boat visible from waist up, holding a golden speaking trumpet up and projecting his call into the air above him. Above him in the UPPER RIGHT of this lower row is one ENORMOUS entirely EMPTY soft white silk embroidered horizontal rounded speech balloon with a tiny pointed tail toward the megaphone and a fine light-blue raised cord outline. The broad white oval bubble must span from x 53% to 96%, y 4% to 43% of this row, very important to keep a wide blank white interior for a future quote. Left half of this row must remain clear pale light blue woven sky with ABSOLUTELY NO OBJECTS. Keep blue and turquoise ocean with frothy white waves at the very bottom of this lower row, only the lowest tenth on the left, rising gently toward the boat at the right edge; horizon very low. 
-Strictly no text, no letters, no symbols, no punctuation, no logos, no numbers, no watermark, no UI. Beautiful edge to edge physical textile artwork that comes to life.
+- 上幅是阳光下的木桌，左边整张浅色信纸留白。右侧船长架一副略微下滑的金丝圆眼镜，帽檐别一支羽毛笔，视线落向红蜡封信封。桌上保留蓝白条纹茶杯和墨水瓶。信件和落款由网页填写。
+- 下幅是海上的小船，铜喇叭固定在船舷上，船长微微前倾。对话框中心在横向 68.6%、纵向 22.5% 处，文字框宽 42%、高 26%。保持气泡干净，让网页根据个人数据填入口头禅。

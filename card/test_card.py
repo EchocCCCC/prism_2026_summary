@@ -66,6 +66,23 @@ class FeishuTests(unittest.TestCase):
             self.assertNotIn('size', image)
             self.assertTrue(image['alt']['content'])
 
+    def test_rsi_optional_and_no_return_time(self):
+        d = dict(data(), gapDays=18, returnTime='2026.08.18 10:10')
+        for count in (12, 0, None):
+            card = make_card(dict(d, rsiFeedbackCount=count))
+            text = dumps(card)
+            self.assertNotIn('2026.08.18 10:10', text)
+            self.assertNotIn('隔了', text)
+            voice = panels_in(card['body'])['panel_voice']
+            self.assertEqual('RSI 自动收集' in dumps(voice), count is not None)
+            if count is not None:
+                self.assertIn(str(count), voice['elements'][0]['content'])
+        d.pop('rsiFeedbackCount', None)
+        self.assertNotIn('RSI 自动收集', dumps(make_card(d)))
+        for bad in (True, -1, '12'):
+            with self.assertRaises(ValueError):
+                make_card(dict(d, rsiFeedbackCount=bad))
+
     def test_message(self):
         obj = make_card(data())
         raw = dumps(obj)

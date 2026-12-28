@@ -39,7 +39,10 @@ class Scan(unittest.TestCase):
         self.assertTrue(d['demo'])
         self.assertEqual((d['total'],d['days'],d['run'],d['others']), (628,92,9,125))
         self.assertEqual((d['web'],d['lark'],d['desktop']), (246,217,165))
-        self.assertEqual((d['first100'],d['last100'],d['gapDays']), (106,21,18))
+        self.assertEqual((d['first100'],d['last100']), (106,21))
+        self.assertEqual(d['rsiFeedbackCount'],12)
+        self.assertNotIn('gapDays',d)
+        self.assertNotIn('returnTime',d)
         self.assertEqual((d['met'],d['chat'],d['previousChat']), (457,186,128))
         self.assertEqual(d['moment'],'2026.11.19 16:08')
         self.assertEqual(d['windowSeconds'],600)
@@ -60,6 +63,37 @@ class Scan(unittest.TestCase):
         self.assertEqual(sum(d['weekdays']), d['days'])
         with self.assertRaises(ValueError):
             make_data(demo=True,user='private')
+
+    def test_rsi_optional_and_independent_of_messages(self):
+        rows = [row('a')]
+        baseline = self.data(rows)
+        self.assertNotIn('rsiFeedbackCount',baseline)
+        other = dict(user='other',end='2026-12-22',rsiFeedbackCount=51)
+        path = self.save([other],'rsi.jsonl',True)
+        self.assertEqual(self.data(rows,rsi=path),baseline)
+        for n in (0,12):
+            mine = dict(other,user='private',rsiFeedbackCount=n)
+            path = self.save([other,mine],'rsi.jsonl',True)
+            self.assertEqual(self.data(rows,rsi=path),dict(baseline,rsiFeedbackCount=n))
+        with self.assertRaises(ValueError):
+            make_data(demo=True,rsi=path)
+
+    def test_rsi_strict_matching_and_safe_output_path(self):
+        mine = dict(user='private',end='2026-01-05',rsiFeedbackCount=4)
+        for bad in [[mine,mine],[dict(mine,end='2026-01-06')],[dict(mine,user=' ')],
+                    [dict(mine,text='private')],[dict(user='private',end=mine['end'])],
+                    *[[dict(mine,rsiFeedbackCount=v)] for v in (-1,False,'1',1.0,None,2**53)]]:
+            with self.subTest(case=bad), self.assertRaisesRegex(ValueError,'RSI'):
+                self.data([row(1)],end=mine['end'],rsi=self.save(bad,'rsi.json'))
+        source = self.save([mine],'rsi.json')
+        events = self.save([row(1)])
+        command = [sys.executable,'-B',TOOLS/'scan.py','--events',events,'--user','private',
+                   '--rsi',source,'--end',mine['end'],'--output']
+        conflict = subprocess.run(command+[source],capture_output=True)
+        self.assertNotEqual(conflict.returncode,0)
+        target = self.work/'profile.json'
+        subprocess.run(command+[target],check=True,capture_output=True)
+        self.assertEqual(json.loads(target.read_text())['rsiFeedbackCount'],4)
 
     def test_metadata_only(self):
         sample = row('ghost', text='contact-data')
@@ -217,7 +251,9 @@ class Scan(unittest.TestCase):
         d = self.data(rows)
         self.assertEqual((d['burstCount'],d['burstStart'],d['burstEnd']),(2,'2026.01.01 00:00','00:30'))
         self.assertEqual(d['restDays'],1)  # 1 月 4 日补班
-        self.assertEqual((d['gapDays'],d['run']),(2,2))
+        self.assertEqual(d['run'],2)
+        self.assertNotIn('gapDays',d)
+        self.assertNotIn('returnTime',d)
         self.assertEqual(d['holidayNames'],['元旦'])
         self.assertEqual(d['weekendDays'],0)
         midnight = self.data(rows[3:])

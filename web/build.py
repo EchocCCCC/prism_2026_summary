@@ -16,7 +16,8 @@ def render(data):
     art['covers']=[encoded(HERE/'silk'/('cover-'+name+'.webp')) for name in names]
     art['replies']=[encoded(HERE.parent/'card'/'images'/(name+'.jpg'),'jpeg') for name in names]
     parts={'art':js(art),'report':js(data),'style':read('style.css')+'\n'+read('poster.css')+'\n'+read('reading.css')+'\n'+read('appendix.css'),'logo':read('logo.svg')}
-    for page in ('music','log','appendix','site'):
+    parts['style']+='\n'+read('voice.css')
+    for page in ('music','voice','log','appendix','site'):
         parts[page]=read(page+'.js')
     return re.sub(r'@@(\w+)@@',lambda m:parts[m[1]],read('index.html'))
 def build(data,out_dir):
