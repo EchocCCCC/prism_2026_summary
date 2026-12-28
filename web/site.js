@@ -13,7 +13,7 @@ const afterHours=nightHours;
 // Each background uses picture coordinates. Values are rendered as live type in the illustration.
 // Each scene uses a full original. Alternative views are separate files.
 const scenes={
- cover:['horizon','sky'],first:['induction','sky'],ports:['helm','sky'],habit:['diary','paper'],
+ cover:['surf','sky'],first:['pier','sky'],ports:['deck','sky'],habit:['diary','paper'],
  compass:['alarms','paper'],clock:afterHours?['watchlight','midnight']:['alarms','paper'],rest:['cove','sky'],
  peak:['inbox','paper'],people:['flotilla','sky'],record:['ascent','sky'],topics:['loupe','mint'],company:['broadcast','sky'],
  words:['airwaves','sky'],voice:['pinboard','sky'],letter:['letterdesk','sand'],medal:['laurels','sky']
@@ -27,8 +27,7 @@ function landscape(id){
    img.alt='';img.draggable=false;img.src=art[name];el.append(img);frame.append(el)
  }
  panel(file);
- if(id==='cover')panel('upward',' vertical');
- if(id==='first')panel('welcome',' vertical');
+ if(['cover','first','ports'].includes(id))panel(file+'up',' vertical');
  if(id==='voice')panel('postcards',' vertical');
  if(file==='watchlight')panel('lamplit',' coffee');
  return frame
@@ -38,7 +37,7 @@ function hang(item){
  if(!fig)return;
  // Coordinates of the blank objects inside each panorama, relative to the full artwork.
  const slots={
-  ports:[65.2,40.5,25.3,14.8,0,'',''],
+  ports:[77.9,39.6,23.6,24.4,0,'全年',''],
   habit:[56,42,39.3,33,0,'最长连续使用',''],
   compass:[49.6,65.2,29,14.6,0,'',''],
   clock:afterHours?[50,16.8,70,18.5,0,'','']:[49.6,65.2,30,14.6,0,'',''],
@@ -63,7 +62,7 @@ function hang(item){
 function setScene(id,instant){
  const [,theme]=scenes[id];
  root.dataset.theme=theme;root.classList.remove('awake');
- const backing=id==='letter'?art.stationery:['words','ports','people','medal'].includes(id)?art.seaweave:null;
+ const backing=id==='letter'?art.stationery:['words','people','medal'].includes(id)?art.seaweave:null;
  if(backing)world.style.setProperty('--backing','url("'+backing+'")');
  else world.style.removeProperty('--backing');
  const next=landscape(id),old=world.lastElementChild;
@@ -354,7 +353,7 @@ function fitCompanyDetail(cloud){
 // Coordinates are relative to each woven scene, not the browser window.
 // A short report can omit scenes. Only count stitches that are reachable.
 const stitches={
- first:['工牌',70.2,73.3,60.2,84.7],
+ first:['工牌',64.8,71.1,45.8,83.6],
  habit:['笔筒',91.1,74.9],
  rest:['电脑贴纸',77.05,61.0],
  peak:['信箱',91,77.3]
@@ -406,13 +405,17 @@ function bindIllustration(id){
    pass.onblur=()=>zoomPass(pass,false);
  }
  if(id!=='ports')return;
- // The wheel is a native button. Its hit area follows the ship in helm.png.
+ // The laptop and wheel use the same artwork coordinates in both orientations.
  const wheel=document.createElement('button');
  wheel.type='button';wheel.className='helm';
  wheel.setAttribute('aria-label','转动船舵，依次查看各端消息数');
  wheel.innerHTML='<svg aria-hidden="true" viewBox="-112 -112 224 224" preserveAspectRatio="none">'+
    '<circle r="58" stroke-dasharray="53 129.21"/><circle r="18" stroke-dasharray="16 40.55"/></svg>';
  const ports=[['网页端',P.web],['飞书端',P.lark],['桌面端',P.desktop]].filter(([,v])=>v>0);
+ ports.push(['全年',P.total]);
+ const screen=seat.querySelector('.stamp');
+ const bars=stage.querySelectorAll('.bars>div');
+ screen.setAttribute('aria-live','polite');
  let next=0;
  wheel.onclick=()=>{
    if(effects){
@@ -420,10 +423,12 @@ function bindIllustration(id){
      void wheel.offsetWidth;
      wheel.classList.add('turning');
    }
-   if(ports.length){
-     const [label,count]=ports[next++%ports.length];
-     message(label+' · '+n(count)+' 条消息');
-   }
+   const [label,count]=ports[next++%ports.length];
+   screen.querySelector('small').textContent=label;
+   screen.querySelector('strong').textContent=n(count);
+   bars.forEach(row=>row.classList.toggle('current',row.firstElementChild.textContent===label));
+   fitStamp();
+   message(label+' · '+n(count)+' 条消息');
  };
  seat.append(wheel);
 }
@@ -559,7 +564,7 @@ function comic(idx){
 }
 async function save(){
  const c=document.createElement('canvas');c.width=1080;c.height=1560;const g=c.getContext('2d');
- const img=new Image();img.src=art.upward;await img.decode();
+ const img=new Image();img.src=art.surfup;await img.decode();
  const height=c.width*img.naturalHeight/img.naturalWidth;
  g.drawImage(img,0,c.height-height,c.width,height);
  const line=(t,y,font,col='#0c3261')=>{g.fillStyle=col;g.textAlign='center';g.font=font;g.fillText(t,540,y,974)};

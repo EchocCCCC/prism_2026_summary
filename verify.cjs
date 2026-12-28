@@ -16,14 +16,23 @@ async function run(browser){
  const check=async id=>assert.equal(await p.getAttribute('body','data-page'),id);
  const click=async t=>p.click('[data-act="'+t+'"]');
  const closed=async()=>{await p.keyboard.press('Escape');await p.waitForSelector('dialog',{state:'hidden'})};
- const sceneArt={ports:'helm',clock:'watchlight',people:'flotilla',record:'ascent',topics:'loupe',voice:'pinboard',medal:'laurels'};
+ const sceneArt={cover:'surf',first:'pier',ports:'deck',clock:'watchlight',people:'flotilla',record:'ascent',topics:'loupe',voice:'pinboard',medal:'laurels'};
+ const portraits={surf:'surfup',pier:'pierup',deck:'deckup',pinboard:'postcards'};
+ const openingSizes={
+   surf:[1672,941],pier:[1672,941],deck:[1672,941],
+   surfup:[862,1825],pierup:[864,1821],deckup:[911,1727]
+ };
  // Measured on the original images, independently of the CSS hit areas and text slots.
- const stamps={helm:[.652,.405],watchlight:[.5,.168],loupe:[.655,.389],alarms:[.496,.652]};
- const targets={helm:['.helm',.408,.6325],watchlight:['.lamp',.5,.445]};
+ const stamps={deck:[.779,.396],deckup:[.65,.709],watchlight:[.5,.168],loupe:[.655,.389],alarms:[.496,.652]};
+ const targets={
+   pier:['.thread-u',.648,.711],pierup:['.thread-u',.458,.836],
+   deck:['.helm',.7385,.805],deckup:['.helm',.572,.897],watchlight:['.lamp',.5,.445]
+ };
  const assertScene=async(id,name=sceneArt[id],preview=false)=>{
-   if(name==='pinboard'&&!preview&&p.viewportSize().width*10<=p.viewportSize().height*11)name='postcards';
+   const {width,height}=p.viewportSize();
+   if(!preview&&(name==='pinboard'?width*10<=height*11:width*5<=height*3))name=portraits[name]||name;
    const where=p.viewportSize().width+'px '+(preview?'preview ':'')+id+' / '+name;
-   const result=await p.evaluate(async({id,name,preview,stamp,target})=>{
+   const result=await p.evaluate(async({id,name,preview,size,stamp,target})=>{
      const scene=document.querySelector((preview?'#peek':'#world')+' .land.scene-'+id);
      const panel=scene?.querySelector('.panel.full.tile-'+name),img=panel?.querySelector('img');
      if(!img||scene.querySelector('.cell0,.cell1'))return 'missing standalone panel';
@@ -31,11 +40,13 @@ async function run(browser){
      if(img.currentSrc!==art[name])return 'unexpected source';
      const panorama=name==='pinboard'||name==='postcards';
      const shape=Math.sign(img.naturalWidth-img.naturalHeight);
-     if(shape!==(name==='pinboard'?1:name==='postcards'?-1:0)||Math.max(img.naturalWidth,img.naturalHeight)<1200)
+     if(size?img.naturalWidth!==size[0]||img.naturalHeight!==size[1]:
+        shape!==(name==='pinboard'?1:name==='postcards'?-1:0)||Math.max(img.naturalWidth,img.naturalHeight)<1200)
        return 'unexpected dimensions '+img.naturalWidth+'x'+img.naturalHeight;
      const visible=el=>el.checkVisibility({opacityProperty:true,visibilityProperty:true});
      const r=img.getBoundingClientRect(),same=b=>['width','height','x','y'].every(k=>Math.abs(r[k]-b[k])<1);
      if(!visible(img)||r.right<=0||r.bottom<=0||r.left>=innerWidth||r.top>=innerHeight)return 'hidden artwork';
+     if(size&&[...scene.querySelectorAll('.panel')].filter(visible).length!==1)return 'overlapping orientations';
      if(!same(panel.getBoundingClientRect()))return 'image offset inside panel';
      const fitted=getComputedStyle(img).objectFit;
      if(Math.abs(r.width/r.height-img.naturalWidth/img.naturalHeight)>.002&&
@@ -44,7 +55,7 @@ async function run(browser){
        const coffee=scene.querySelector('.tile-lamplit.coffee');
        if(!coffee||visible(coffee)!==(name==='lamplit'))return 'wrong window state';
      }
-     if(preview||name==='lamplit'||panorama)return null;
+     if(preview||name==='lamplit'||panorama||id==='cover')return null;
      if(!same(document.querySelector('.mount').getBoundingClientRect()))return 'art and overlay misaligned';
      const centered=(b,x,y)=>Math.abs(b.left+b.width/2-r.left-r.width*x)<2&&Math.abs(b.top+b.height/2-r.top-r.height*y)<2;
      if(stamp){
@@ -59,11 +70,11 @@ async function run(browser){
        const [selector,x,y]=target,button=document.querySelector(selector);
        const point={x:r.left+r.width*x,y:r.top+r.height*y};
        if(!button?.contains(document.elementFromPoint(point.x,point.y)))return selector+' artwork centre not clickable';
-       if(name==='helm'&&!centered(button.getBoundingClientRect(),x,y))return 'wheel off centre';
+       if(id!=='clock'&&!centered(button.getBoundingClientRect(),x,y))return selector+' off centre';
        return point;
      }
      return null;
-   },{id,name,preview,stamp:stamps[name],target:targets[name]});
+   },{id,name,preview,size:openingSizes[name],stamp:stamps[name],target:targets[name]});
    if(typeof result==='string')assert.fail(where+' '+result);
    return result;
  };
@@ -202,7 +213,22 @@ async function run(browser){
    assert(Buffer.from(actual,'base64').equals(original),'wrong art for '+key);
  };
  await p.goto(uri());
- const {webText:demoText,companyLanguage:demoCompany}=JSON.parse(fs.readFileSync(path.join(base,'profile.json'),'utf8'));
+ const demo=JSON.parse(fs.readFileSync(path.join(base,'profile.json'),'utf8'));
+ const {webText:demoText,companyLanguage:demoCompany}=demo;
+ const wheelStates=[['全年',demo.total],['网页端',demo.web],['飞书端',demo.lark],['桌面端',demo.desktop]];
+ const assertWheel=async(turn,notice=true)=>{
+   const [label,count]=wheelStates[turn%wheelStates.length];
+   const number=count.toLocaleString('en-US');
+   await check('ports');
+   assert.equal(await p.innerText('.mount .stamp small'),label,'channel after turn '+turn);
+   assert.equal(await p.innerText('.mount .stamp strong'),number,'screen after turn '+turn);
+   if(notice){
+     const note=p.locator('#note');
+     assert(await note.isVisible(),'missing wheel notice after turn '+turn);
+     const text=(await note.textContent()).trim();
+     assert(text.startsWith(label)&&text.includes(number),'wrong wheel notice after turn '+turn+': '+text);
+   }
+ };
  assert(demoCompany.people>=demoCompany.threshold);
  for(const items of [demoCompany.topics,demoCompany.phrases]){
    assert(items.length>0&&items.length<=10);
@@ -219,7 +245,7 @@ async function run(browser){
  assert(await p.evaluate(names=>names.every(name=>art[name]?.startsWith('data:image/'))&&
    new Set(names.map(name=>art[name])).size===names.length&&
    !['devices','night','memory','summit','manuscript'].some(name=>name in art),
-   [...Object.values(sceneArt),'lamplit','postcards']),'standalone illustrations must be unique and replace all five sheets');
+   [...Object.values(sceneArt),...Object.values(portraits),'lamplit']),'standalone illustrations must be unique and replace all five sheets');
  assert.deepEqual(idx.slice(10,14),['topics','words','company','voice']);
  const navigationIds=selector=>p.locator(selector+' [data-go]').evaluateAll(items=>items.map(b=>b.dataset.go));
  assert.deepEqual(await navigationIds('.stops'),idx);
@@ -233,9 +259,10 @@ async function run(browser){
    if(sceneArt[id]){
      const point=await assertScene(id);
      if(id==='ports'||id==='clock'){
+       if(id==='ports')await assertWheel(0,false);
        await p.mouse.click(point.x,point.y);
        if(id==='ports'){
-         assert((await p.textContent('#note')).startsWith('网页端'));
+         await assertWheel(1);
          await see(id); // Clear the temporary message before capturing the page.
        }
        else{
@@ -249,7 +276,7 @@ async function run(browser){
      const gap=await p.evaluate(()=>{
        const art=document.querySelector('.mount').getBoundingClientRect();
        // Use the leftmost feather in each source artwork.
-       const hat=art.left+art.width*(document.body.dataset.page==='ports'?.07:.045);
+       const hat=art.left+art.width*(document.body.dataset.page==='ports'?.468:.045);
        return hat-document.querySelector('.prose').getBoundingClientRect().right;
      });
      assert(gap>=8,w+'px '+id+' data over captain');
@@ -267,11 +294,6 @@ async function run(browser){
      await p.keyboard.press('Escape');
      assert.equal(await card.getAttribute('aria-pressed'),'false');
      await card.blur();
-     assert(await p.locator('.mount').evaluate(art=>{
-       const r=art.getBoundingClientRect();
-       const ratio=matchMedia('(max-aspect-ratio:11/10)').matches?909/1730:1672/941;
-       return Math.abs(r.width/r.height-ratio)<.002;
-     }),w+'px stretched captain');
    }
    if(['habit','compass','peak','words','letter'].includes(id)){
      const ok=await p.evaluate(async()=>{
@@ -288,7 +310,7 @@ async function run(browser){
        assert(room>14,w+'px signature outside paper');
      }
    }
-   if(['first','habit','peak','rest'].includes(id)){
+   if(['habit','peak','rest'].includes(id)){
      const hit=await p.locator('.thread-u').evaluate(element=>{
        const r=element.getBoundingClientRect();
        return element.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
@@ -332,10 +354,27 @@ async function run(browser){
       return problem
    });
    if(res.length){console.log(w,id,res);errors.push([w,id,res])}
-   if(id!=='company'&&(id==='topics'||w===390||w===1366||([320,844].includes(w)&&['cover','first','letter','voice','rest','words','peak','medal','people','record','compass','habit','clock'].includes(id))))await capture(w+'-'+id);
+   if(id!=='company'&&(id==='topics'||w===390||w===1366||([320,844].includes(w)&&['cover','first','ports','letter','voice','rest','words','peak','medal','people','record','compass','habit','clock'].includes(id))))await capture(w+'-'+id);
   }
  }
  console.log('16 pages x 9 sizes');
+ // Rotate the same document. Reloading or calling go()/fit() here would hide stale slots and reset the wheel.
+ await view(390,844);
+ for(const id of ['cover','first','ports']){
+   await see(id);
+   let turn=0;
+   for(const [width,height] of [[390,844],[844,390],[390,844]]){
+     await p.setViewportSize({width,height});
+     await p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+     await check(id);
+     const point=await assertScene(id);
+     if(id==='cover')continue;
+     if(id==='ports')await assertWheel(turn,false);
+     await p.mouse.click(point.x,point.y);
+     if(id==='first')assert.equal(await p.getAttribute('.thread-u','aria-pressed'),'true');
+     else await assertWheel(++turn);
+   }
+ }
  for(const [w,h] of [[390,844],[1366,820],[320,568]]){
    await view(w,h);await p.keyboard.press('Enter');await check('first');
    for(const id of ['first','habit','rest','peak']){
@@ -348,10 +387,13 @@ async function run(browser){
    assert.equal(await p.textContent('#note'),'U 都找齐了！');
    await see('ports');
    const wheel=p.locator('.helm');
+   await assertWheel(0,false);
    await wheel.click();
-   assert((await p.textContent('#note')).startsWith('网页端'));
-   for(const [key,label] of [['Enter','飞书端'],['Space','桌面端'],['Enter','网页端']]){
-     await wheel.press(key);await check('ports');assert((await p.textContent('#note')).startsWith(label))
+   await assertWheel(1);
+   for(const [index,key] of ['Enter','Space','Enter','Space'].entries()){
+     await wheel.press(key);
+     await assertWheel(index+2);
+     await assertScene('ports');
    }
    await see('cover');await click('ride');await check('first');
    await see('clock');await click('knock');assert(await p.evaluate(()=>document.body.classList.contains('awake')));

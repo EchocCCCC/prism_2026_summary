@@ -9,7 +9,7 @@ def render(data):
     def encoded(path,fmt='webp'):
         return 'data:image/'+fmt+';base64,'+base64.b64encode(path.read_bytes()).decode('ascii')
     art={name:encoded(HERE/'silk'/(name+'.webp'))
-         for name in ('horizon','upward','induction','welcome','helm','laurels','pinboard','postcards','letterdesk','stationery','seaweave','title')}
+         for name in ('surf','surfup','pier','pierup','deck','deckup','laurels','pinboard','postcards','letterdesk','stationery','seaweave','title')}
     # Standalone close-ups only travel with the chapters that use them.
     if data.get('met') and data.get('first'):
         art['passcard']=encoded(HERE/'silk/passcard.webp')
