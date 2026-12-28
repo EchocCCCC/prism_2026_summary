@@ -9,6 +9,8 @@ node_modules/
 *.log
 *.zip
 *.jsonl
+*.sqlite3
+*.sqlite3-*
 /prism-annual-scan/work/
 /out/
 /work/

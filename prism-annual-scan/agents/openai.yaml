@@ -1,4 +1,4 @@
 interface:
   display_name: "PRISM 年度报告扫数"
-  short_description: "汇总 PRISM 三端使用记录，提取年度话题、聚类口头禅并生成公司词云数据"
-  default_prompt: "用 $prism-annual-scan 从已导出的 PRISM 消息生成年度报告数据。"
+  short_description: "分层抽样并迭代发现个人与公司话题、口头禅，支持增量、断点续扫和预算控制"
+  default_prompt: "用 $prism-annual-scan 从授权导出分批发现个人和公司的年度话题及口头禅，沿用已有扫描进度，按实际证据重算年报数据。"

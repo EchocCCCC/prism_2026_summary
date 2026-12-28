@@ -299,7 +299,7 @@ def _story(data):
         data['letter'] = '\n'.join(notes)
 
 
-def make_extra(rows,user,end=DEFAULT_END,*,lexicon=None,review=None,review_out=None,phrase_sink=None):
+def make_extra(rows,user,end=DEFAULT_END,*,lexicon=None,review=None,review_out=None,phrase_sink=None,language=True):
     vocab = vocabulary(lexicon)
     counts, days, facts = Counter(), defaultdict(set), Counter()
     # 记录独立发出的短句和语境有变化的分句，避免反复引用同一份模板。
@@ -351,7 +351,7 @@ def make_extra(rows,user,end=DEFAULT_END,*,lexicon=None,review=None,review_out=N
                 hit('starter',s,day)
                 break
         known, discovered = set(), set()
-        if '\x00' not in marked and not (PRIVATE.search(text) or INDIRECT.search(text)):
+        if language and '\x00' not in marked and not (PRIVATE.search(text) or INDIRECT.search(text)):
             clauses = CLAUSE.split(text) if denied else (text,)
             known = {p for p in vocab['phrases'] if p in text and _has_phrase(p,text,clauses)}
             discovered = set(personal_phrases(marked,vocab)).difference(vocab['phrases'])
@@ -384,7 +384,7 @@ def make_extra(rows,user,end=DEFAULT_END,*,lexicon=None,review=None,review_out=N
             hit('terms',word,day)
         for pair in combinations(terms,2):
             hit('together',pair,day)
-        item = _review_entry(text,vocab)
+        item = _review_entry(text,vocab) if language else None
         if item:
             key = _digest(item)[:16]
             groups.setdefault(key,item)
@@ -451,7 +451,8 @@ def make_extra(rows,user,end=DEFAULT_END,*,lexicon=None,review=None,review_out=N
     early,late = leader(0),leader(1)
     if early and late and early!=late:
         result['topicChange'] = f'上半年最常聊的是「{early}」，下半年换成了「{late}」。'
-    _story(result)
+    if language:
+        _story(result)
     if review_out is not None:
         review_out.update(candidates)
         review_out['groups'] = {k:{**v,'messages':sum(group_days[k].values())} for k,v in sorted(groups.items())}
@@ -472,10 +473,13 @@ def main():
     p.add_argument('--user',required=True,help='内部使用的归并用户代号')
     p.add_argument('--output',required=True,type=Path,help='仅供统计程序使用的 extra JSON')
     p.add_argument('--end',default=DEFAULT_END,help='年报截止日，含当天')
+    p.add_argument('--memory',type=Path,help='使用已完成的个人和公司迭代记忆库')
     p.add_argument('--review-out',type=Path,help='另存个人短句、常用字候选和话题线索，仅供本地复核')
     p.add_argument('--review',type=Path,help='对本次提取的候选进行复核后给出的选择')
     p.add_argument('--lexicon',type=Path,help='经审核的补充词表')
     a = p.parse_args()
+    if a.memory and (a.review_out or a.review):
+        p.error('--memory 已采用迭代复核，不能与旧版复核混用。')
     def get(path):
         data = read_json(path) if path else {}
         if not isinstance(data,dict):
@@ -484,8 +488,19 @@ def main():
     try:
         reject_aliases([a.input, a.review, a.lexicon], [a.output, a.review_out])
         queue = {}
-        extra = make_extra(read_rows(a.input),a.user,a.end,lexicon=get(a.lexicon),
-                           review=get(a.review),review_out=queue)
+        if a.memory:
+            import sqlite3
+            from memory_store import Reader
+            from memory_render import personal_extra
+            reject_aliases([a.memory],[a.output])
+            try:
+                with Reader(a.memory,a.end,personal_only=True) as reader:
+                    extra = personal_extra(reader,read_rows(a.input),a.user,a.end,lexicon=get(a.lexicon))
+            except sqlite3.Error as exc:
+                raise ValueError('无法读取记忆库，请核对文件和版本。') from exc
+        else:
+            extra = make_extra(read_rows(a.input),a.user,a.end,lexicon=get(a.lexicon),
+                               review=get(a.review),review_out=queue)
         for path,obj in ((a.output,extra),(a.review_out,queue)):
             if path:
                 write_json(path, obj)

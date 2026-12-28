@@ -6,10 +6,12 @@ from datetime import datetime
 from itertools import groupby
 import os
 from pathlib import Path
+import sqlite3
 from tempfile import TemporaryDirectory
 from unicodedata import normalize
 
 from annual_stats import best
+from memory_render import Company, personal_extra
 from phrase_clusters import PhraseClusters
 from scan import (COMPANY_WORD_LIMIT, DEFAULT_END, ROOT, START, WINDOW_SECONDS, company_fields,
                   company_label, filter_events, profile_from_rows, read_profile, read_rsi_counts, settings,
@@ -94,7 +96,7 @@ def company_language(profiles, threshold, phrases):
     return language
 
 
-def compile_profiles(a, clusters):
+def compile_profiles(a, clusters, *, reader=None, company=None):
     cal = settings(a.calendar, a.end, a.threshold)
     lex = read_json(a.lexicon) if a.lexicon else None
     vocabulary(lex)
@@ -110,7 +112,10 @@ def compile_profiles(a, clusters):
         rows = list(filter_events(group,user,a.end,a.full_history,a.include_web_regenerations))
         extra = None
         if web_user == user:
-            extra = make_extra(texts,user,a.end,lexicon=lex,phrase_sink=clusters.add)
+            if reader is not None:
+                extra = personal_extra(reader, texts, user, a.end, lexicon=lex, company=company)
+            else:
+                extra = make_extra(texts,user,a.end,lexicon=lex,phrase_sink=clusters.add)
             web_user, texts = next(web_groups,(None,None))
         if a.full_history and rows:
             first.append(min(x['ts'][:10] for x in rows))
@@ -159,6 +164,13 @@ def from_manifest(a, clusters):
         if output and (output.resolve() == folder or folder in output.resolve().parents):
             raise ValueError('新批次和复核文件需保存在原批次目录之外。')
     manifest = read_json(path)
+    # A personal summary cannot recover all company votes retained by a memory run.
+    memory_source = isinstance(manifest, dict) and manifest.get('languageSource') == 'memory'
+    if memory_source:
+        if a.phrase_review or a.phrase_review_out:
+            raise ValueError('记忆版的公司标签请在原记忆库复核，不能从个人前三句重建。')
+        clusters = None
+        manifest.pop('languageSource')
     flags = ('demo','fullHistory','includeWebRegenerations')
     totals = ('webChat','webCoverage')
     if (not isinstance(manifest,dict)
@@ -208,7 +220,7 @@ def from_manifest(a, clusters):
     if (sum(p['chat'] for p in profiles.values())!=manifest['webChat']
             or sum(p['webText'].get('coverage',0) for p in profiles.values())!=manifest['webCoverage']):
         raise ValueError('清单与个人资料的网页 Chat 条数或覆盖数不符。')
-    return profiles
+    return profiles, memory_source
 
 
 def publish(a):
@@ -221,8 +233,24 @@ def publish(a):
                 or a.out.resolve() in review.resolve().parents or review.resolve() in a.out.resolve().parents):
             raise ValueError('请在批次目录外指定新的口头禅复核文件。')
     rsi_only = a.from_manifest and a.rsi and not (a.phrase_review or a.phrase_review_out)
-    clusters = PhraseClusters() if a.web or (a.from_manifest and not rsi_only) else None
-    profiles = from_manifest(a,clusters) if a.from_manifest else compile_profiles(a,clusters)
+    clusters = None
+    language = None
+    memory_source = bool(a.memory)
+    if a.memory:
+        from memory_store import Reader
+        if a.memory.resolve() in a.out.resolve().parents or a.out.resolve() in a.memory.resolve().parents:
+            raise ValueError('个人报告输出目录和记忆库需分别存放。')
+        company = Company()
+        with Reader(a.memory, a.end) as reader:
+            profiles = compile_profiles(a, None, reader=reader, company=company)
+            reader.finish()
+        language = company.finish(a.threshold)
+    else:
+        clusters = PhraseClusters() if a.web or (a.from_manifest and not rsi_only) else None
+        if a.from_manifest:
+            profiles, memory_source = from_manifest(a,clusters)
+        else:
+            profiles = compile_profiles(a,clusters)
     if a.rsi:
         # 每份输入代表完整快照。未覆盖的人不能显示旧数值，也不能补零。
         counts = read_rsi_counts(a.rsi,a.end)
@@ -236,12 +264,12 @@ def publish(a):
                 matched += 1
             else:
                 profile.pop('rsiFeedbackCount',None)
-    if clusters is not None:
+    if clusters is not None and not memory_source:
         phrases = clusters.finish(a.threshold,review=a.phrase_review,review_out=a.phrase_review_out)
         language = company_language(profiles,a.threshold,phrases)
-        if language:
-            for profile in profiles.values():
-                profile['companyLanguage'] = language
+    if language:
+        for profile in profiles.values():
+            profile['companyLanguage'] = language
     a.out.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
     total = sum(p['chat'] for p in profiles.values())
     covered = sum(p['webText'].get('coverage',0) for p in profiles.values())
@@ -250,6 +278,8 @@ def publish(a):
         manifest = dict(demo=next(iter(profiles.values()))['demo'],end=a.end,fullHistory=a.full_history,
                         threshold=a.threshold,includeWebRegenerations=a.include_web_regenerations,
                         webChat=total,webCoverage=covered,profiles={})
+        if memory_source:
+            manifest['languageSource'] = 'memory'
         for i,(user,profile) in enumerate(profiles.items(),1):
             name = f'{i:06d}/profile.json'
             write_json(folder/name,profile)
@@ -261,7 +291,9 @@ def publish(a):
     print(f"已生成 {len(profiles)} 人的统计汇总，网页 Chat 正文覆盖 {covered}/{total} 条。")
     if a.rsi:
         print(f'RSI 覆盖 {matched}/{len(profiles)} 人，另有 {len(counts)-matched} 人不在本次年报名单内。')
-    if a.from_manifest and not rsi_only:
+    if a.from_manifest and memory_source:
+        print('已保留原记忆版的公司词云。更新话题或口头禅请使用当前全量导出和 --memory。')
+    elif a.from_manifest and not rsi_only:
         print('已复用原批次个人摘要。口头禅仅统计个人摘要中保留的说法，人数可能少于完整正文扫描。')
     if len(profiles) < a.threshold:
         print('当前人数未达到公司展示门槛，已省略同期纪录。')
@@ -281,6 +313,7 @@ def main():
     parser.add_argument('--include-web-regenerations',action='store_true',help='计入网页手动重新生成')
     parser.add_argument('--company', action='store_true', required=True, help='确认使用同期全员导出')
     parser.add_argument('--web',type=Path,help='按 user 升序的网页 Chat 正文 JSONL')
+    parser.add_argument('--memory',type=Path,help='从已完成的记忆库重建个人及公司话题和口头禅，需提供同一批次的 --events 和 --web')
     parser.add_argument('--rsi',type=Path,help='可选的同期 RSI 个人反馈条数，单独补录到旧批次时保留公司词云')
     parser.add_argument('--lexicon', type=Path,help='已审核的本地扩展词表')
     parser.add_argument('--calendar',type=Path,help='公司放假及补班日历')
@@ -289,6 +322,8 @@ def main():
     parser.add_argument('--full-history',action='store_true',help='确认包含全员完整历史')
     parser.add_argument('--out',type=Path,required=True,help='本次运行的新目录')
     a = parser.parse_args()
+    if a.memory and (a.from_manifest or not a.web or a.phrase_review or a.phrase_review_out):
+        parser.error('--memory 需同时提供 --events 和 --web，不能与 --from-manifest 或旧版口头禅复核混用。')
     if a.from_manifest:
         if (a.web or a.lexicon or a.calendar or a.full_history or a.include_web_regenerations
                 or a.end is not None or a.threshold is not None):
@@ -302,6 +337,8 @@ def main():
         parser.error('--lexicon 需要 --web。')
     try:
         publish(a)
+    except sqlite3.Error:
+        parser.error('无法读取记忆库，请检查文件是否完整、是否被其他进程占用，或重新同步到新目录。')
     except (OSError,ValueError) as e:
         parser.error(str(e))
     except (TypeError,AttributeError,KeyError,IndexError):

@@ -112,7 +112,7 @@ function ledgerContent(activeId) {
     const categories=sharedKinds.map(([kind,title])=>
       subhead(title)+lines(shared[kind].map(([label,total])=>[label,people(total)])));
     block('company','公司词云 · 网页 Chat',
-      '<small>汇总了 '+people(shared.people)+' 的网页 Chat。话题按入选个人年度话题的人数统计，口头禅合并相近说法，每人每组只计一次。</small>'+categories.join(''));
+      '<small>汇总了 '+people(shared.people)+' 的网页 Chat。话题按人数统计，口头禅合并相近说法，每人每组只计一次。</small>'+categories.join(''));
   }
   const current = ({writing:'words',letter:'words',medal:'record'})[activeId]||activeId;
   const first = sections.find(s=>s.key===current)||sections[0];

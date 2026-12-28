@@ -54,7 +54,7 @@ def reject_aliases(inputs, outputs):
         used.add(resolved)
 
 
-def write_json(path, obj):
+def write_json(path, obj, *, compact=False):
     """Publish only a complete private file. Leave the previous version intact on error."""
     path = Path(path)
     reject_aliases([], [path])
@@ -68,7 +68,8 @@ def write_json(path, obj):
     fd, staged = tempfile.mkstemp(dir=path.parent, prefix='.prism-', suffix='.tmp')
     try:
         with os.fdopen(fd, 'w', encoding='utf-8') as stream:
-            json.dump(obj, stream, ensure_ascii=False, allow_nan=False, indent=2)
+            json.dump(obj, stream, ensure_ascii=False, allow_nan=False, indent=None if compact else 2,
+                      separators=(',', ':') if compact else None)
             stream.write('\n')
         os.replace(staged, path)
     finally:

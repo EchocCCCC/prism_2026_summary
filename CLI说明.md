@@ -53,6 +53,15 @@ python3 -B make.py --profile work/with-rsi/000001/profile.json --out preview/000
 
 ## 年度话题、口头禅和常用字
 
+优先使用[迭代扫描](prism-annual-scan/references/memory.md)。在技能目录内完成抽样、复核和增量同步。随后在项目根目录执行以下命令。使用当前完整的事件和正文文件，按清单选择个人编号。状态库只交给取数脚本，渲染时只传最后的个人资料。
+
+```sh
+python3 -B prism-annual-scan/scripts/batch.py --company --events input/events.jsonl --web input/web.jsonl --memory work/memory --out work/final-01
+python3 -B make.py --profile work/final-01/000001/profile.json --out preview/000001
+```
+
+个人与公司均可从新证据发现话题和表达，个人原话不因公司归组而改写。公司按个人榜截断前的证据计人数，每人每组只计一次。增量或重新分组后，用当前完整数据重新生成，避免从摘要反推。下方直接给 `make.py` 传 `--web` 及旧版 `--phrase-review` 的示例用于复现旧流程。
+
 年度话题最多 10 个，每个至少 2 条消息且跨 2 天。每条消息最多归入一个话题。关键词按出现天数取前 3 个。
 
 从本人网页 Chat 消息中发现重复短句，结合已审核的常见说法，选最多 3 句口头禅。每句至少命中 3 条消息。常用字从实际输入中选最多 3 个，每个字至少出现 3 次。两类都须跨至少 2 天，不足时不补。候选和报告可能包含原话，先脱敏并在内网处理。
@@ -65,7 +74,7 @@ python3 -B make.py --events events.jsonl --user u01 --web web.jsonl --out work/u
 
 网页和飞书卡片在正文中省略和话题重叠的关键词。口头禅、常用开场和常用字也会去重。个人汇总和网页「数据附页」保留各项计数。
 
-## 公司词云与口头禅聚类
+## 旧版公司词云与口头禅聚类
 
 单人 `make.py --events … --company` 只做公司纪录等元数据对照。生成全员词云请从项目根目录运行以下命令。`--events` 与 `--web` 均须按归并代号升序排列。
 
@@ -80,6 +89,8 @@ python3 -B make.py --profile work/final/000001/profile.json --out preview/000001
 已完成全员统计时，两轮可将 `--events events.jsonl --web web.jsonl` 换成 `--from-manifest work/old/manifest.json`。复用旧批次只能统计当时保存下来的口头禅，无法补出未入选个人前三的说法。完整正文扫描还可统计不同人各自只说了一次的相近表达。
 
 ## 船长来信如何生成
+
+迭代版按核实过的话题、口头禅、频次和上下半年变化生成回信。旧规则版的写法见下。
 
 演示版的信取自模拟汇总。使用 `--events` 和 `--web` 时，本地脚本会从个人的网页 Chat 中统计话题、关键词与常说短句。默认写信无需模型，卡片和网页版共用 `profile.json` 里的 `webText.letter`。
 

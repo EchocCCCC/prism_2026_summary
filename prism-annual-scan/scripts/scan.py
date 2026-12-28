@@ -7,7 +7,8 @@ import re
 
 from annual_stats import CLIENTS, aggregate, dateof, read, week, weekly_run
 from message_flags import excluded, lark_triggered
-from text_scan import EXPRESSION_LIMIT, PRIVATE, TERM_LIMIT, TOPIC_LIMIT, proof, read_rows
+from open_candidates import valid_phrase, valid_topic
+from text_scan import EXPRESSION_LIMIT, TERM_LIMIT, TOPIC_LIMIT, proof, read_rows
 
 ROOT = Path(__file__).resolve().parent
 START, DEFAULT_END = '2026-01-01', '2026-12-22'
@@ -201,8 +202,10 @@ def company_fields(info, mine, threshold, history):
 
 def company_label(category, label):
     """公司展示仅接受审核后的短标签，个人统计中允许的格式更宽。"""
-    pattern = r'[一-鿿]{2,10}' if category == 'topics' else r'[一-鿿]{2,12}'
-    return isinstance(label,str) and re.fullmatch(pattern,label) and not PRIVATE.search(label)
+    if category == 'topics':
+        return valid_topic(label)
+    # 允许技术缩写作为话题。公司口头禅至少含一个汉字，避免发布纯英文标识。
+    return category == 'phrases' and valid_phrase(label) and bool(re.search('[一-鿿]', label))
 
 
 def verify_company_language(group, size):
