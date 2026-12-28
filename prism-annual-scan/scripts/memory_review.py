@@ -5,6 +5,7 @@ import secrets
 
 from memory_store import clean_vocab, compact, digest, get, put, require_loaded
 from open_candidates import valid_phrase, valid_topic
+from project_memory import observed,protect
 
 
 def phase(db):
@@ -38,6 +39,8 @@ def status(db):
     return dict(phase=stage,companyGroups=groups,scope='company' if company else 'personal',end=get(db,'end'),lastSync=get(db,'last'),
                 observations=query('SELECT count(*) FROM evidence'),
                 filtered=query('SELECT count(*) FROM evidence WHERE unit IS NULL'),
+                projectEvidence=query("SELECT count(*) FROM links WHERE kind='project'"),
+                actionEvidence=query("SELECT count(*) FROM links WHERE kind='verbs' AND raw!=''"),
                 distinctInputs=sum(by_source.values()),personal=by_source,
                 sampleLeft=query("SELECT count(*) FROM units WHERE phase='sample'"),
                 companyLeft=query("SELECT count(*) FROM vocab WHERE source IS NULL") if company else 0,
@@ -53,11 +56,19 @@ def _free(db):
 
 
 def _personal(db,unit,choice,source):
-    from wording import review_picks
+    from discover_names import validate_projects
+    from wording import Projects,review_picks
     if not isinstance(choice,list) or len(choice) not in (2,3):
         raise ValueError('个人决定需为 [话题或 null, 原句列表]，可选第三项用词提名。')
     topic,sayings=choice[:2]
-    picks=list(review_picks(choice[2],unit['hint'])) if len(choice)==3 else []
+    if len(choice)==3 and not isinstance(choice[2],dict):
+        raise ValueError('第三项应为动作、对象、常用词和项目提名。')
+    fields=dict(choice[2]) if len(choice)==3 else {}
+    projects=validate_projects(fields.pop('projects',[]),unit['hint'])
+    picks=list(review_picks(fields,unit['hint']))
+    if 'verbs' in fields and not fields['verbs']:
+        picks.append(('verbs',''))  # explicit negative decision suppresses local guesses
+    picks.extend(('project',compact(entry)) for entry in projects)
     if topic is not None and not valid_topic(topic):
         raise ValueError('话题需为安全的 2 至 12 字短标签。')
     if (not isinstance(sayings,list) or len(sayings)>3 or
@@ -70,9 +81,12 @@ def _personal(db,unit,choice,source):
     # 私人词汇只供本地计数，和公司分组分开。回溯/撤回时沿用同一证据的清理逻辑。
     for kind,word in picks:
         db.execute('INSERT INTO links VALUES(?,?,?)',(kind,word,uid))
+    private=Projects(projects) if projects else None
     for kind,labels in [('topic',[topic] if topic else []),('phrase',sayings)]:
         for label in labels:
             db.execute('INSERT INTO links VALUES(?,?,?)',(kind,label,uid))
+            if (private and private.hits(label)) or (kind=='topic' and '项目' in unit['hint'] and not projects):
+                continue
             db.execute('INSERT OR IGNORE INTO vocab(kind,raw) VALUES(?,?)',(kind,label))
 
 
@@ -144,7 +158,8 @@ def _options(db,stage,limit):
 
 def estimate(packet):
     # Conservative budgeting proxy: one unit per input UTF-8 byte plus room for decisions.
-    return len(compact(packet).encode('utf-8'))+64*len(packet['items'])+96
+    allowance=64 if packet.get('phase')=='align' else 160
+    return len(compact(packet).encode('utf-8'))+allowance*len(packet['items'])+96
 
 
 def next_packet(db, *, limit=32, packet_budget=6000, budget=None):
@@ -173,6 +188,9 @@ def next_packet(db, *, limit=32, packet_budget=6000, budget=None):
         if owner:
             item['person']=owners.setdefault(owner,len(owners)+1)
             if not any(i.get('person')==item['person'] for i in body['items']):
+                personal_projects=observed(db,owner,limit=5)
+                if personal_projects:
+                    item['priorProjects']=personal_projects
                 history=_history(db,owner)
                 if history:
                     item['prior']=history
@@ -182,6 +200,8 @@ def next_packet(db, *, limit=32, packet_budget=6000, budget=None):
                 body['company'].pop()
             if estimate(body)>cap:
                 item.pop('prior',None)
+            if estimate(body)>cap:
+                item.pop('priorProjects',None)
         if estimate(body)>cap:
             needed=estimate(body)
             body['items'].pop()
@@ -216,6 +236,7 @@ def apply(db,answer):
     choices=answer['decisions']
     if set(choices)!={i['id'] for i in body['items']}:
         raise ValueError('请逐项决定，不能漏项或添加编号。')
+    owners=set()
     for item,key in zip(body['items'],saved['keys']):
         value=choices[item['id']]
         if body['phase']=='align':
@@ -223,6 +244,8 @@ def apply(db,answer):
         else:
             unit=db.execute('SELECT * FROM units WHERE id=?',(key,)).fetchone()
             _personal(db,unit,value,'review')
+            owners.add(unit['owner'])
+    protect(db,owners)
     if body['phase']=='align':
         reconcile(db)
     db.execute('INSERT INTO receipts VALUES(?,?)',(batch,stamp))
@@ -239,15 +262,18 @@ def local(db,scope):
         if scope=='known':
             put(db,'sample_aligned',True)
         query="SELECT * FROM units WHERE source IS NULL ORDER BY id"
+        owners=set()
         for u in db.execute(query):
             proposal=json.loads(u['proposal'])
             if scope=='known':
                 # Reuse an exact approved decision for this person only.
-                if proposal==[None,[]] or not db.execute("""SELECT 1 FROM units
+                if len(proposal)>2 or '项目' in u['hint'] or proposal==[None,[]] or not db.execute("""SELECT 1 FROM units
                         WHERE owner=? AND source='review' AND topic IS ? AND phrases=? LIMIT 1""",
                         (u['owner'],proposal[0],compact(proposal[1]))).fetchone():
                     continue
             _personal(db,u,proposal,'local')
+            owners.add(u['owner'])
+        protect(db,owners)
     if scope in ('company','all') and get(db,'scope')=='company':
         pending=list(db.execute('SELECT kind,raw FROM vocab WHERE source IS NULL'))
         for kind,raw in pending:
@@ -276,8 +302,8 @@ def revisit(db,scope,kind,label,user=None,only_local=False):
             where='instr(hint,?)>0'
             args=[label]
         else:
-            where='id IN (SELECT unit FROM links WHERE kind=? AND raw=?)'
-            args=[kind,label]
+            where='id IN (SELECT unit FROM links WHERE kind IN (?,?) AND raw=?)'
+            args=[kind,'private_'+kind,label]
         if user:
             where+=' AND owner=?'
             args.append(digest('owner',user))

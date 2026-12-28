@@ -71,14 +71,24 @@ def personal_extra(reader, rows, user, end, *, lexicon=None, company=None):
     """复用单人使用习惯与对齐凭证。旧词表不参与话题和口头禅的选择。"""
     rows = list(messages(rows, user, end))
     candidates = {}
-    picks = reader.picks(user) if hasattr(reader,'picks') else {}
+    from project_memory import person_lexicon
+    picks = reader.picks(user,rows) if hasattr(reader,'picks') else {}
+    lexicon,conflicts=person_lexicon(reader,user,lexicon,picks)
+    if conflicts:
+        from project_memory import ProtectedForms
+        picks['conflicts']=ProtectedForms(conflicts)
     extra = make_extra(rows, user, end, lexicon=lexicon, language=False, review_out=candidates, picks=picks)
     data = extra['webText']
     topics, phrases = defaultdict(Counter), defaultdict(Counter)
     public_topics, public_phrases = set(), set()
     covered = Counter()
     projects=(lexicon or {}).get('projects')
-    stream=(reader.for_user(user, rows, projects=Projects(projects)) if projects else reader.for_user(user,rows))
+    options={}
+    if projects:
+        options['projects']=Projects(projects)
+    if conflicts:
+        options['conflicts']=picks['conflicts']
+    stream=reader.for_user(user,rows,**options)
     for day, topic, sayings, group, forms in stream:
         covered[day] += 1
         if topic is not None:

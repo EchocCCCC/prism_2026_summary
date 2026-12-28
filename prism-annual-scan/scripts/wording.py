@@ -1,4 +1,4 @@
-"""本人用词按消息重计。获准项目别名只在本地匹配，不进入公共词表。"""
+"""本人用词按消息重计。项目别名只在本地匹配，不进入公共词表。"""
 import re
 from unicodedata import normalize
 
@@ -21,7 +21,7 @@ def _key(s):
 
 
 class Projects:
-    """Only the final, private counter sees this explicitly supplied mapping."""
+    """Normalize aliases for this person, keeping company labels separate."""
     def __init__(self, entries):
         self.public, self.names = {}, {}
         if not isinstance(entries,list):
@@ -66,16 +66,28 @@ class Projects:
             return found
         return set()
 
-    def resolve(self,row,topic,phrases,group,forms,*,personal_reject=False,group_reject=False):
-        """同条多项目只计关键词。人工保留的具体业务话题优先，泛动作可由项目替代。"""
+    def mask(self,text):
+        """项目名中的「测试」「回滚」等字样不能算成额外的名词或动作。"""
+        return self.pattern.sub('\x00',text) if self.pattern else text
+
+    def resolve(self,row,topic,phrases,group,forms,*,personal_reject=False,group_reject=False,reviewed=False):
+        """复合话题只归一项目名。仅未复核的泛分类可由项目名补位。"""
         found=self.match(row)
         explicit=self.hits(topic)
         restricted=bool(explicit or self.hits(group))
-        if len(found)==1 and not personal_reject and (not topic or topic in GENERIC or explicit):
-            topic=next(iter(found))
-            group=None if group_reject else self.public[topic]
+        if len(found)==1 and not personal_reject and (not topic or (not reviewed and topic in GENERIC) or explicit==found):
+            name=next(iter(found))
+            label=self.pattern.sub(name,topic) if explicit else name
+            if ' ' not in name:
+                label=re.sub(r'(?<=[一-鿿]) +(?=[一-鿿])','',label)
+            if not reviewed and label in (name+'平台',name+'数据'):
+                label=name
+            topic=label if valid_topic(label) else name
+            group=None if group_reject else self.public[name]
         elif restricted:
-            topic,group=None,None
+            if explicit:
+                topic=None
+            group=None
         if found or restricted:
             forms=[]
         return topic,[s for s in phrases if not self.hits(s)],group,[s for s in forms if not self.hits(s)]
@@ -83,17 +95,18 @@ class Projects:
 
 def review_picks(picks, hint):
     """Agent proposes terms. The script verifies the literal evidence and counts it."""
-    if not isinstance(picks,dict) or set(picks)-{'terms','words'}:
-        raise ValueError('可选的用词提名只接受 terms 和 words。')
+    if not isinstance(picks,dict) or set(picks)-{'terms','verbs','words'}:
+        raise ValueError('可选的用词提名只接受 terms、verbs 和 words。')
     seen=set()
     for field,labels in picks.items():
         if not isinstance(labels,list) or len(labels)>3:
             raise ValueError('每条线索每类最多提名 3 个用词。')
         for word in labels:
+            # 动作是独立维度。同一词如「复现」也可以体现个人措辞习惯。
             if (not word_ok(word) or word not in hint or not _pattern(word).search(hint)
-                    or _key(word) in seen):
-                raise ValueError('关键词和常用词须为本人线索中不重复的完整词。')
-            seen.add(_key(word))
+                    or (field=='verbs',_key(word)) in seen):
+                raise ValueError('关键词、动作和常用词须为本人线索中不重复的完整词。')
+            seen.add((field=='verbs',_key(word)))
             yield field,word
 
 

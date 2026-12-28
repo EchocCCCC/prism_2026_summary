@@ -26,6 +26,10 @@ PHRASES = ('再短一点','再短点','再长一点','再来一版','说人话',
            '再改一下','再润色一下','不要改格式','去掉AI味','通俗一点','先给结论','分点说明')
 STARTERS = ('麻烦帮我','请帮我','帮我','麻烦你','请问','能不能','帮忙','能否','请你')
 VERBS = ('整理','分析','翻译','总结','优化','润色','检查','对比','解释','提取','校对','生成','改写','归纳','计算','合并')
+# 本地兜底。复核时可提名词表外的新动作，按每条消息的语境决定。
+LOCAL_ACTIONS = ('排查','标定','复现','核对','回滚','写脚本','验证','调试','修复','拆分','对齐')
+ACTION_PREFIX = re.compile(r'(?:^|[，,。！!？?、\s\x00]|帮我|请|先|再|然后|重新|如何|怎么|需要|尝试|进行|执行)$')
+NOUN_SUFFIX = re.compile(r'^(?:量|值|表|文件|工具|系统|平台|方案|参数|流程|步骤|方法|策略|记录|报告|数据集)')
 TERMS = ('Excel','SQL','Python','PPT','Word','PDF','周报','报表','会议纪要','邮件','合同','公式',
          '自动化','测试','脚本','图表','流程图','数据分析','需求文档','复盘','演示文稿','进度表')
 # 常用字按本人实际用字计数。略去助词、高频虚词、称呼和孤立的客套字。
@@ -153,6 +157,17 @@ def messages(rows,user,end=DEFAULT_END):
 def _pattern(s):
     return re.compile(r'(?<![a-z0-9_])'+re.escape(s)+r'(?![a-z0-9_])' if s.isascii()
                       else re.escape(s),re.I)
+
+
+def _local_action(word,pattern,text):
+    """离线建议尽量区分「标定电机」和「扭矩标定」「标定平台」。"""
+    for match in pattern.finditer(text):
+        before,after=text[:match.start()],text[match.end():].lstrip()
+        if word in ('复现','标定','回滚') and NOUN_SUFFIX.match(after) and not before.strip():
+            continue
+        if word not in LOCAL_ACTIONS or ACTION_PREFIX.search(before):
+            return True
+    return False
 
 
 def _has_phrase(phrase, text, clauses):
@@ -318,7 +333,14 @@ def make_extra(rows,user,end=DEFAULT_END,*,lexicon=None,review=None,review_out=N
     vocab = vocabulary(lexicon)
     picks = picks or {}
     projects = vocab['projects']
+    conflicts=picks.get('conflicts')
     custom_terms = patterns([*(lexicon or {}).get('terms',[]),*picks.get('terms',[])])
+    # key 为 (client, id)。给出空列表代表已判定该句没有动作。
+    evidence=picks.get('actionEvidence')
+    nominated=patterns(picks.get('verbs',[]))
+    reviewed={w.casefold(): (w,p) for w,p in nominated}
+    fallback={w:_pattern(w) for w in (*vocab['verbs'],*LOCAL_ACTIONS)
+              if w.casefold() not in reviewed}
     preferred = [s for s,_ in vocab['words']] + list(picks.get('words',[]))
     word_patterns = patterns([*preferred,*WRITING,*VERBS])
     preferred_keys={s.casefold() for s in preferred}
@@ -380,6 +402,10 @@ def make_extra(rows,user,end=DEFAULT_END,*,lexicon=None,review=None,review_out=N
         allowed = projects.match(row)
         clean_scope = ('\x00' not in marked and not _REPORTED.search(text)
                        and (bool(allowed) or not _private(text)))
+        if not clean_scope and not language and '项目' in text and (row['client'],row['id']) in picks.get('reviewedRows',()):
+            # A reviewed request can have an action and an object even when no name was given.
+            from discover_names import extract_for_review
+            clean_scope=bool(extract_for_review(row)['hint'])
         known, discovered = set(), set()
         if language and not allowed and clean_scope and not INDIRECT.search(text):
             clauses = CLAUSE.split(text) if denied else (text,)
@@ -404,30 +430,57 @@ def make_extra(rows,user,end=DEFAULT_END,*,lexicon=None,review=None,review_out=N
         for p in known:
             hit('phrase',p,day)
             phrase_days[p][day] += 1
-        for verb in vocab['verbs']:
-            if not denied and verb in text:
-                hit('verbs',verb,day)
+        # 先遮住项目别名，防止「复现平台」被拆成动作或一个别名被计入两次。
+        context=projects.mask(text)
+        if conflicts:
+            context=conflicts.mask(context)
+        actions=set()
+        if clean_scope and not denied:
+            key=(row['client'],row['id'])
+            if evidence is not None and key in evidence:
+                for literal in evidence[key]:
+                    item=reviewed.get(literal.casefold())
+                    if item and literal in raw and item[1].search(context):
+                        actions.add(item[0])
+            else:
+                actions.update(w for w,p in fallback.items() if _local_action(w,p,context))
+                if evidence is None:
+                    actions.update(w for w,p in nominated if p.search(context))
+            for action in actions:
+                hit('verbs',action,day)
         if not denied:
             for fmt in ('表格','列表','Markdown','JSON','大纲','分点','段落'):
                 if re.search(r'(?:用|输出|以|按|做成|整理成|转成|生成|写成|改成).{0,4}'+fmt, text,re.I):
                     hit('format',fmt,day)
         # 一条消息中同义项目只记一次。新提名必须在合格原文中有证据。
-        term_set = {w for w,p in base_terms.items() if p.search(text)}
+        term_set = {w for w,p in base_terms.items() if p.search(context)}
         subject = None
         if clean_scope:
-            term_set.update(w for w,p in custom_terms if p.search(text) and not projects.hits(w))
+            term_set.update(w for w,p in custom_terms if p.search(context))
             for word,pattern in word_patterns:
-                if pattern.search(text) and not projects.hits(word):
+                if pattern.search(context):
                     hit('words',word,day)
             if allowed:
                 term_set.update(allowed)
                 if len(allowed)==1:
                     subject=next(iter(allowed))
-            elif not denied:
+            if not denied:
                 # 只对可识别的对象做离线补充。自由提名由个人复核提供。
-                nouns={s for part in CLAUSE.split(text) if (s:=_topic(part.strip())) and noun_candidate(s)}
+                nouns=set()
+                for part in CLAUSE.split(context.replace('\x00','。')):
+                    if allowed:
+                        part=part.strip().removeprefix('的')
+                    s=_topic(part.strip())
+                    if not s:
+                        continue
+                    for action in sorted(actions,key=len,reverse=True):
+                        if s.startswith(action):
+                            s=s[len(action):].strip()
+                            break
+                    if noun_candidate(s):
+                        nouns.add(s)
                 term_set.update(nouns)
-                if len(nouns)==1:
+                if not allowed and len(nouns)==1:
                     subject=next(iter(nouns))
         terms = sorted({canonical.get(w.casefold(),w) for w in term_set})
         for word in terms:

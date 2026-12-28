@@ -74,7 +74,7 @@ python3 -B make.py --events events.jsonl --user u01 --web web.jsonl --out work/u
 
 网页和飞书卡片在正文中省略和话题重叠的关键词。口头禅、常用开场和常用词也会去重。个人汇总和网页「数据附页」保留各项计数。
 
-优先按具体对象归纳话题。需要补充项目别名或完整用词时，参见[项目名的使用范围](prism-annual-scan/references/handoff.md#项目名的使用范围)与[已跑批次的修正步骤](prism-annual-scan/references/memory.md#已有结果怎样修正)。
+内网智能体同时提取动作和对象，逐批学习项目名、缩写和别名。无需手工提供词表。使用旧库或需指定公司展示范围时，参见[项目名的使用范围](prism-annual-scan/references/handoff.md#项目名的使用范围)与[已跑批次的修正步骤](prism-annual-scan/references/memory.md#已有结果怎样修正)。
 
 ## 旧版公司词云与口头禅聚类
 

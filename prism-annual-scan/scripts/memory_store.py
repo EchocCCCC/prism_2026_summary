@@ -8,7 +8,7 @@ from pathlib import Path
 import sqlite3
 
 from message_flags import TEXT_CLIENTS, text_enabled
-from open_candidates import extract
+from discover_names import extract_for_review
 from scan_io import parse_json
 from text_scan import DEFAULT_END, messages, read_rows
 
@@ -125,20 +125,28 @@ def _stage(db,row,end,delta):
         action = 'deletions'
     else:
         day = entry['ts'][:10]
-        if old and old['fp']==fp:
+        # Old stores suppressed any line containing 项目. Reopen only previously
+        # filtered evidence when the same snapshot is supplied after upgrade.
+        unchanged = old and old['fp']==fp
+        if unchanged and (old['unit'] or '项目' not in entry['text']):
             action, unit = 'unchanged', old['unit']
         else:
             action = 'changed' if old else 'added'
             # Same person + same complete wording only. Truncated clues never form a cache key.
             unit = digest(owner,entry['text'],bool(entry.get('is_paste')))
             if not db.execute('SELECT 1 FROM units WHERE id=?',(unit,)).fetchone():
-                hint = extract(entry)
+                hint = extract_for_review(entry)
                 if hint['hint']:
+                    suggestion=[hint['topic'],hint['phrases']]
+                    if hint.get('projects'):
+                        suggestion.append({'projects':hint['projects']})
                     db.execute("""INSERT INTO units(id,owner,hint,can_quote,proposal,phrases,phase)
                                   VALUES(?,?,?,?,?,'[]','expand')""",
-                               (unit,owner,hint['hint'],hint.get('can_quote',True),compact([hint['topic'],hint['phrases']])))
+                               (unit,owner,hint['hint'],hint.get('can_quote',True),compact(suggestion)))
                 else:
                     unit = None
+            if unchanged:
+                action='recovered' if unit else 'unchanged'
     db.execute('INSERT INTO incoming VALUES(?,?,?,?,?)',(key,owner,day,fp,unit))
     return action
 
@@ -155,6 +163,30 @@ def _seed(db, sample):
       (SELECT id FROM ranked ORDER BY turn,id LIMIT ?)""",(sample,))
 
 
+def _upgrade_names(db,job):
+    """One-time, in-transaction refresh of older clues with explicit abbreviation evidence."""
+    if get(db,'projectDiscovery'):
+        return
+    count=0
+    for uid,hint,proposal in db.execute("""SELECT id,hint,proposal FROM units
+            WHERE source IS NOT NULL AND n>0 AND (instr(hint,'(') OR instr(hint,'（')
+            OR instr(hint,'称') OR instr(hint,'名') OR instr(hint,'缩写') OR instr(hint,'也叫')
+            OR instr(hint,'代号'))""").fetchall():
+        if len(json.loads(proposal))!=2:
+            continue
+        found=extract_for_review({'text':hint}).get('projects')
+        if not found:
+            continue
+        db.execute('DELETE FROM links WHERE unit=?',(uid,))
+        db.execute("""UPDATE units SET can_quote=0,proposal=?,topic=NULL,phrases='[]',
+                      source=NULL,phase='expand' WHERE id=?""",
+                   (compact([None,[],{'projects':found}]),uid))
+        count+=1
+    if count:
+        job['counts']['aliasCluesReopened']=count
+    put(db,'projectDiscovery',True)
+
+
 def _publish(db,job):
     # A partial update only needs the old and new units for changed message IDs.
     if not job['delta']:
@@ -162,7 +194,7 @@ def _publish(db,job):
                       WHERE mid NOT IN (SELECT mid FROM incoming)""")
     db.execute("""CREATE TEMP TABLE changed AS
                   SELECT i.*,e.unit AS previous FROM incoming i LEFT JOIN evidence e USING(mid)
-                  WHERE i.fp IS NOT e.fp""")
+                  WHERE i.fp IS NOT e.fp OR i.unit IS NOT e.unit""")
     db.execute("""CREATE TEMP TABLE touched AS SELECT previous AS id FROM changed
                   WHERE previous IS NOT NULL UNION SELECT unit FROM changed WHERE unit IS NOT NULL""")
     db.execute('DELETE FROM evidence WHERE mid IN (SELECT mid FROM changed WHERE fp IS NULL)')
@@ -176,6 +208,7 @@ def _publish(db,job):
     db.execute('DELETE FROM units WHERE id IN (SELECT id FROM touched) AND n=0')
     db.execute('DROP TABLE touched')
     db.execute('DROP TABLE changed')
+    _upgrade_names(db,job)
     clean_vocab(db)
     if not get(db,'seeded',False) and db.execute('SELECT 1 FROM units LIMIT 1').fetchone():
         if job['sample']:
@@ -293,7 +326,11 @@ def require_loaded(db):
 
 class Reader:
     """Read one consistent snapshot; reject stale, partial or mismatched source material."""
-    def __init__(self,folder,end,*,personal_only=False):
+    def __init__(self,folder,end,*,personal_only=False,company_projects=False):
+        if company_projects and personal_only:
+            raise ValueError('个人记忆库不能生成全员项目统计。')
+        self.company_projects=company_projects
+        self.public_projects=None
         self.personal_only=personal_only
         self.folder,self.end=folder,end
         self.total=0
@@ -312,6 +349,9 @@ class Reader:
                     self.db.execute('SELECT 1 FROM units WHERE source IS NULL LIMIT 1').fetchone() or
                     (not self.personal_only and self.db.execute('SELECT 1 FROM vocab WHERE source IS NULL LIMIT 1').fetchone())):
                 raise ValueError('还有待处理的个人或公司候选，请先完成复核或明确采用本地建议。')
+            if self.company_projects:
+                from project_memory import public_index
+                self.public_projects=public_index(self.db)
             self.size=self.db.execute('SELECT count(*) FROM evidence').fetchone()[0]
             return self
         except BaseException:
@@ -321,17 +361,40 @@ class Reader:
     def __exit__(self,*args):
         self.connection.__exit__(*args)
 
-    def picks(self,user):
+    def picks(self,user,rows=()):
+        from project_memory import names,key
         if get(self.db,'scope') not in ('company',digest('owner',user)):
             raise ValueError('单人记忆库与用户代号不符。')
-        result={'terms':[], 'words':[]}
-        for k,s in self.db.execute("""SELECT DISTINCT l.kind,l.raw FROM units u JOIN links l ON u.id=l.unit
-                  WHERE u.owner=? AND u.source='review' AND l.kind IN ('terms','words')
-                  ORDER BY l.kind,l.raw""",(digest('owner',user),)):
-            result[k].append(s)
+        owner=digest('owner',user)
+        result={'terms':[], 'words':[], 'verbs':[], 'projects':[], 'reviewedProjects':set()}
+        actions={}
+        for unit,k,s,source in self.db.execute("""SELECT u.id,l.kind,l.raw,u.source FROM units u
+                 JOIN links l ON u.id=l.unit WHERE u.owner=? AND u.source IS NOT NULL
+                 AND l.kind IN ('terms','words','verbs','project')
+                 ORDER BY l.kind,l.raw""",(owner,)):
+            if k=='project':
+                item=json.loads(s)
+                result['projects'].append(item)
+                if source=='review':
+                    result['reviewedProjects'].update(key(w) for w in names([item]))
+            elif source=='review':
+                if k=='verbs':
+                    bucket=actions.setdefault(unit,[])
+                    if s:
+                        bucket.append(s)
+                if s and (not result[k] or result[k][-1]!=s):
+                    result[k].append(s)
+        ids={identity(r):(r['client'],r['id']) for r in rows if actions or '项目' in r['text']}
+        if ids:
+            evidence={ids[mid]:unit for mid,unit in self.db.execute(
+                "SELECT e.mid,e.unit FROM evidence e JOIN units u ON e.unit=u.id WHERE e.owner=? AND u.source='review'",
+                (owner,)) if mid in ids}
+            result['reviewedRows']=evidence.keys()
+            if actions:
+                result['actionEvidence']={mid:actions[unit] for mid,unit in evidence.items() if unit in actions}
         return result
 
-    def for_user(self,user,rows,*,projects=None):
+    def for_user(self,user,rows,*,projects=None,conflicts=None):
         if get(self.db,'scope') not in ('company',digest('owner',user)):
             raise ValueError('单人记忆库与用户代号不符。')
         expected={identity(r):r for r in rows}
@@ -350,13 +413,21 @@ class Reader:
             phrases=json.loads(row['phrases'] or '[]')
             for p in phrases:
                 if p not in aliases:
-                    aliases[p]=self.db.execute(
-                        "SELECT target FROM vocab WHERE kind='phrase' AND raw=?",(p,)).fetchone()[0]
+                    mapped=self.db.execute(
+                        "SELECT target FROM vocab WHERE kind='phrase' AND raw=?",(p,)).fetchone()
+                    aliases[p]=mapped[0] if mapped else None
             decision=(row['topic'],phrases,row['company_topic'],sorted({aliases[p] for p in phrases if aliases[p]}))
             if projects:
-                decision=projects.resolve(original,*decision,
+                decision=projects.resolve(original,*decision,reviewed=row['personal_source']=='review',
                     personal_reject=row['personal_source']=='review' and row['topic'] is None,
                     group_reject=row['group_source']=='review' and row['company_topic'] is None)
+            if conflicts and any(conflicts.hits(s) for s in (original['text'],decision[0],decision[2])):
+                # Keep a valid action but do not count a disputed abbreviation by itself.
+                topic,quotes,group,forms=decision
+                decision=(None if conflicts.hits(topic) else topic,
+                          [s for s in quotes if not conflicts.hits(s)],
+                          None if conflicts.hits(group) else group,
+                          [s for s in forms if not conflicts.hits(s)])
             yield (row['day'],*decision)
         if size!=len(expected):
             raise ValueError('当前用户有未入库的消息，请先同步。')

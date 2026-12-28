@@ -176,6 +176,9 @@ def from_manifest(a, clusters):
             raise ValueError('记忆版的公司标签请在原记忆库复核，不能从个人前三句重建。')
         clusters = None
         manifest.pop('languageSource')
+        a.company_projects=manifest.pop('companyProjects',False)
+        if type(a.company_projects) is not bool:
+            raise ValueError('公司项目展示范围无效。')
     flags = ('demo','fullHistory','includeWebRegenerations')
     combined = isinstance(manifest, dict) and 'textTotal' in manifest
     totals = ('webChat','webCoverage','textTotal') if combined else ('webChat','webCoverage')
@@ -249,7 +252,7 @@ def publish(a):
         if a.memory.resolve() in a.out.resolve().parents or a.out.resolve() in a.memory.resolve().parents:
             raise ValueError('个人报告输出目录和记忆库需分别存放。')
         company = Company()
-        with Reader(a.memory, a.end) as reader:
+        with Reader(a.memory, a.end, company_projects=getattr(a,'company_projects',False)) as reader:
             profiles = compile_profiles(a, None, reader=reader, company=company)
             reader.finish()
         language = company.finish(a.threshold)
@@ -292,6 +295,8 @@ def publish(a):
             manifest['textTotal'] = total
         if memory_source:
             manifest['languageSource'] = 'memory'
+            if getattr(a,'company_projects',False):
+                manifest['companyProjects']=True
         for i,(user,profile) in enumerate(profiles.items(),1):
             name = f'{i:06d}/profile.json'
             write_json(folder/name,profile)
@@ -326,6 +331,7 @@ def main():
     parser.add_argument('--include-web-regenerations',action='store_true',help='计入网页手动重新生成')
     parser.add_argument('--company', action='store_true', required=True, help='确认使用同期全员导出')
     parser.add_argument('--texts','--web',dest='web',type=Path,help='按 user 升序的网页 Chat、Coworks 与飞书用户正文 JSONL')
+    parser.add_argument('--company-projects',action='store_true',help='仅当本批获准全员展示复核发现的项目名时启用。默认只在本人范围归并。')
     parser.add_argument('--memory',type=Path,help='从已完成的记忆库重建个人及公司话题和口头禅，需提供同一批次的 --events 和 --texts')
     parser.add_argument('--rsi',type=Path,help='可选的同期 RSI 个人反馈条数，单独补录到旧批次时保留公司词云')
     parser.add_argument('--lexicon', type=Path,help='已审核的本地扩展词表')
@@ -335,6 +341,8 @@ def main():
     parser.add_argument('--full-history',action='store_true',help='确认包含全员完整历史')
     parser.add_argument('--out',type=Path,required=True,help='本次运行的新目录')
     a = parser.parse_args()
+    if a.company_projects and not a.memory:
+        parser.error('--company-projects 仅支持完整的 --memory 迭代出报。')
     if a.memory and (a.from_manifest or not a.web or a.phrase_review or a.phrase_review_out):
         parser.error('--memory 需同时提供 --events 和 --texts，不能与 --from-manifest 或旧版口头禅复核混用。')
     if a.from_manifest:
