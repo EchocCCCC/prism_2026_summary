@@ -5,7 +5,6 @@
  --cloth:#fff8ec;--paper:#fff6e8;--thread:#4126140b;
  --aw:100vw;--ah:100dvh;--ph:46dvh;--off:0px;
  --digits:"Baskerville","Iowan Old Style","Times New Roman",serif;
- --hand:"Kaiti SC","STKaiti","KaiTi","Songti SC",serif;
  --serif:"Songti SC","STSong","Noto Serif CJK SC",SimSun,serif;
  --base:clamp(15px,min(1.32vw,2.23dvh),28px)
 }
@@ -153,7 +152,8 @@ dialog:not(.strip):not(.save),dialog:not(.strip):not(.save) .heading{background:
 [data-page=ports] .stamp,[data-page=habit] .stamp .figure,[data-page=peak] .stamp .figure{color:#b73720}
 [data-page=ports] #stage .stamp .figure em{font-size:.226em;writing-mode:vertical-rl;align-self:center}
 [data-page=ports] .prose{margin-bottom:9dvh}
-[data-page=words] #stage .stamp .figure strong,[data-page=compass] #stage .stamp .figure strong{font-family:var(--hand);font-style:normal;letter-spacing:.04em;line-height:1.18}
+[data-page=words] #stage .stamp .figure strong,[data-page=compass] #stage .stamp .figure strong{font-family:var(--sans);font-weight:700;font-style:normal;letter-spacing:.005em;line-height:1.2}
+:is([data-page=topics],[data-page=words]) #stage h1{font-family:var(--sans);font-weight:650;letter-spacing:0}
 [data-page=words] #stage .stamp .figure strong{color:#123f79}
 [data-page=topics] .print{color:#075a3d}
 [data-page=topics] .stamp small{font-size:.215em}
@@ -162,9 +162,9 @@ dialog:not(.strip):not(.save),dialog:not(.strip):not(.save) .heading{background:
 [data-page=topics] .keyline{gap:.5em .89em;font-size:.87em}
 [data-page=letter] .prose{rotate:-1.1deg}
 [data-page=letter] #stage .chapter{display:none}
-[data-page=letter] .letter{margin-top:.78em;font:500 1.28em/1.87 var(--hand)}
-[data-page=letter] h1{font-family:var(--hand);color:#84391e}
-.sign{font-family:var(--hand);margin-top:.82em}
+[data-page=letter] .letter{margin-top:.78em;font:400 1.22em/1.87 var(--sans)}
+[data-page=letter] h1{font-family:var(--sans);font-weight:650;color:#84391e}
+.sign{font:600 1.18em/1.5 var(--sans);margin-top:.82em}
 [data-page=rest] #stage .actions{margin-top:.75em}
 [data-page=rest] .story p b{color:#ac381c;font:800 1.7em/1.1 var(--digits),var(--serif);white-space:nowrap}
 [data-page=rest] .high{font-size:.9em}

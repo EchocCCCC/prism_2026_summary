@@ -308,8 +308,8 @@
 #stage .mail-facts div+div{padding-left:1.3em;border-left:1px solid var(--line)}
 #stage :is(.mail-facts,.log-totals) span{display:block;font-size:.88em;color:var(--muted);font-weight:550}
 #stage :is(.mail-facts,.log-totals) b{font:750 2.32em/1.28 var(--digits);color:var(--accent)}
-/* A short handwritten sign-off and the three figures that go with the poster. */
-[data-page=medal] #stage .copy h1{position:relative;width:max-content;line-height:1.3;font-size:min(5.5em,8.1vw,14dvh);font-family:var(--hand);color:#0a407c;letter-spacing:.06em;rotate:-4deg;margin-block:.1em .48em}
+/* A short sign-off and the three figures that go with the poster. */
+[data-page=medal] #stage .copy h1{position:relative;width:max-content;line-height:1.3;font-size:min(5.5em,8.1vw,14dvh);font-family:var(--sans);font-weight:700;color:#0a407c;letter-spacing:.01em;rotate:-2deg;margin-block:.1em .48em}
 #stage .wake{position:absolute;left:-.1em;top:89%;width:3.73em;height:auto;fill:none;stroke:var(--red);stroke-width:3;stroke-linecap:round}
 #stage .log-totals{margin:0 0 1.25em}
 #stage .log-totals div{padding-inline:1.32em;font-weight:650}
@@ -394,7 +394,7 @@
  #stage .topic-cloud{height:min(calc(var(--space)*var(--depth)),50dvh)}
 }
 #stage .single-topic{display:inline-block;position:relative;margin:.32em 0 .85em}
-#stage .single-topic strong{font:800 3.35em/1.28 var(--hand);letter-spacing:.04em;color:var(--accent)}
+#stage .single-topic strong{font:700 3.35em/1.28 var(--sans);letter-spacing:0;color:var(--accent)}
 #stage .single-topic:after{content:"";position:absolute;bottom:-.27em;left:-.22em;right:-.4em;height:.8em;border-top:3px solid #c14124;border-radius:55% 45%;rotate:-2deg}
 @media(max-aspect-ratio:11/10){
  #stage .single-topic strong{font-size:2.74em}
@@ -404,7 +404,7 @@ body.tiny[data-page=topics] #stage .story:has(.topic-cloud) .also-mentioned{disp
 /* The most frequent saying stays in the illustration. The remaining lines are captions. */
 #stage .other-phrases{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.52em 1em;margin-bottom:1.58em}
 #stage .other-phrases div{display:flex;flex-direction:column;gap:.21em}
-#stage .other-phrases strong{font:750 1.3em/1.4 var(--hand);color:#104787;margin-left:-.5em}
+#stage .other-phrases strong{font:600 1.24em/1.4 var(--sans);color:#104787;margin-left:-.5em}
 #stage .other-phrases span{color:var(--muted);font-weight:520;font-size:.88em}
 #stage .other-phrases.long{grid-template-columns:1fr}
 #stage .other-phrases.long div{flex-direction:row;justify-content:space-between;align-items:baseline}
@@ -412,7 +412,7 @@ body.tiny[data-page=topics] #stage .story:has(.topic-cloud) .also-mentioned{disp
 #stage .other-phrases.long span{flex:none}
 #stage .common-chars{display:flex;justify-content:space-between;gap:.6em;margin-top:.68em}
 #stage .common-chars span{color:var(--muted);font-size:.93em;white-space:nowrap}
-#stage .common-chars strong{font:800 1.6em/1.3 var(--hand);color:var(--accent);margin-right:.14em}
+#stage .common-chars strong{font:650 1.52em/1.3 var(--sans);color:var(--accent);margin-right:.14em}
 #stage .common-chars span:nth-child(2):last-child{margin-right:auto;margin-left:1.64em}
 #stage .common-chars+dl{padding-top:.84em;border-top:1px dashed var(--line)}
 @media(max-aspect-ratio:11/10){
@@ -443,8 +443,8 @@ body[data-page=company] #world .land:after{content:none}
 #peek .land.scene-company{width:130%}
 [data-page=company] #stage .prose{margin-bottom:2dvh}
 [data-page=company] #stage .chapter{margin:0 0 .75em;letter-spacing:.15em}
-[data-page=company] #stage h1{font:800 min(2.25em,3.05vw)/1.25 var(--serif);letter-spacing:.045em}
-[data-page=company] #stage h1 em{font:italic 700 1.31em/1 var(--digits);letter-spacing:-.025em;color:#0e416e}
+[data-page=company] #stage h1{font:650 min(2.19em,3.05vw)/1.28 var(--sans);letter-spacing:0}
+[data-page=company] #stage h1 em{font:700 1.19em/1 var(--sans);letter-spacing:-.035em;color:#0e416e}
 [data-page=company] #stage .story{margin-top:1.12em}
 #stage .company-tabs{position:relative;display:flex;align-items:center;gap:1.54em}
 #stage .company-tabs button{
@@ -460,22 +460,22 @@ body[data-page=company] #world .land:after{content:none}
 #stage .company-cloud{position:absolute;inset:0}
 #stage .company-cloud button,#stage .company-focus{
  position:absolute;translate:-50% -50%;display:block;text-align:center;white-space:nowrap;
- font:700 1em/1.15 var(--hand);letter-spacing:0;isolation:isolate;color:#10477d;opacity:var(--strength,1);
- text-shadow:0 1px 1px #fff9;transition:opacity .2s,color .2s;
+ font:500 1em/1.2 var(--sans);letter-spacing:0;isolation:isolate;color:#10477d;opacity:var(--strength,1);
+ transition:opacity .2s,color .2s;
 }
 #stage .company-cloud button:active{transform:none}
 #stage .company-cloud button[aria-pressed=true]{
- color:#a53418;opacity:1;text-decoration:underline;text-decoration-thickness:.07em;text-underline-offset:.13em;
+ color:#a53418;opacity:1;font-weight:600;text-decoration:underline;text-decoration-thickness:.07em;text-underline-offset:.13em;
 }
 #stage .company-focus{
  display:flex;align-items:center;justify-content:center;pointer-events:none;
- color:#062f60;font-weight:800;text-shadow:0 .02em #fffa;
+ color:#062f60;font-weight:700;letter-spacing:-.012em;
 }
 #stage .company-choice{
  position:absolute;translate:-50% -50%;left:50%;display:flex;align-items:baseline;justify-content:center;
  padding:.3em 0;gap:.24em;font:600 min(1.03em,1.46vw,2.5dvh)/1.45 var(--sans);white-space:nowrap;color:#183e65;pointer-events:none
 }
-#stage .company-choice b{font:800 1.64em/1 var(--digits);letter-spacing:-.012em;color:#b03414}
+#stage .company-choice b{font:700 1.54em/1 var(--sans);letter-spacing:-.025em;color:#b03414}
 #stage .company-cloud button:focus-visible{outline-offset:-2px;border-radius:.25em}
 @media(hover:hover){#stage .company-cloud button[aria-pressed=false]:hover{opacity:1;color:#072f60}}
 @media(max-aspect-ratio:11/10){

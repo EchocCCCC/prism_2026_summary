@@ -483,7 +483,7 @@ async function save(){
  g.drawImage(img,0,1560-height,1080,height);
  const line=(t,y,font,col='#0c3261')=>{g.fillStyle=col;g.textAlign='center';g.font=font;g.fillText(t,540,y,974)};
  line('P R I S M    /    2 0 2 6    航 海 日 志',96,'bold 38px sans-serif');
- line('同行 '+n(P.days)+' 天',278,'bold 150px "Kaiti SC","KaiTi","Songti SC",serif');
+ line('同行 '+n(P.days)+' 天',278,'bold 150px '+getComputedStyle(root).fontFamily);
  line(n(P.total)+' 条消息'+(P.weeks>1?'   ·   最长连续使用 '+n(P.weeks)+' 周':''),385,'bold 51px sans-serif','#8c3217');
  line(range+(P.demo?'   ·   模拟数据':''),457,'32px sans-serif');
  const uri=c.toDataURL('image/jpeg',.94);pop('你的年度海报','<img class="poster" alt="年度航海日志 · 使用 '+n(P.days)+' 天" src="'+uri+'"><a class="pick" download="PRISM-2026-航海日志.jpg" href="'+uri+'">下载海报 '+right+'</a>','save');
