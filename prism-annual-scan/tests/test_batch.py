@@ -116,6 +116,27 @@ class Batch(unittest.TestCase):
         self.assertEqual(profile['webText']['topics'],[[name,2] for name in sorted(topics)])
         self.assertEqual(len(profile['webText']['terms']),3)
 
+    def test_expressions_remain_personal_with_partial_text(self):
+        # One shared set of metadata, but only this person's nine messages
+        # contain all three phrases and the repeated characters.
+        texts = ['再短一点','直接给结论','举个例子']*3
+        for i, phrase in enumerate(texts):
+            r = event('u05',f'words-{i}',f'2026-02-{i+1:02} 10:00:00')
+            self.rows.append(r)
+            self.texts.append(dict(r,role='user',text=phrase+'。改、写、查'))
+        self.save(self.events,self.rows)
+        self.save(self.web,self.texts)
+        profiles = self.compare(web=True)
+        p = profiles['u05']['webText']
+        self.assertEqual((profiles['u05']['chat'],p['coverage']),(10,9))
+        self.assertEqual(dict(p['phrases']),{s:3 for s in set(texts)})
+        self.assertEqual(dict(p['annualChars']),{s:9 for s in '改写查'})
+        self.assertEqual(p['phrase'],p['phrases'][0])
+        self.assertEqual(p['annualChar'],p['annualChars'][0])
+        self.assertIn(p['phrase'][0],p['letter'])
+        self.assertEqual(profiles['u01']['webText']['phrases'],[['再短一点',3]])
+        self.assertEqual(profiles['u02']['webText'],{})
+
     def test_web_regenerations_and_manifest(self):
         self.rows.append(event('u05','regen','2026-01-19 10:00:30',is_regeneration=True))
         self.save(self.events,self.rows)

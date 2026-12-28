@@ -32,6 +32,11 @@ async function run(browser){
  await p.goto(uri());
  const demoText=JSON.parse(fs.readFileSync(path.join(base,'profile.json'),'utf8')).webText;
  assert.equal(demoText.topics.length,10);
+ assert.equal(demoText.phrases.length,3);assert.equal(demoText.annualChars.length,3);
+ const verifyExpressions=text=>{
+   for(const [say,n] of demoText.phrases)assert(text.includes(say)&&text.includes(n+' 条消息'),say);
+   for(const [ch,n] of demoText.annualChars)assert(text.includes(ch)&&text.includes(n+' 次'),ch);
+ };
  const idx=await p.evaluate(()=>pages.map(e=>e.id));
  assert.equal(idx.length,15);
  assert.deepEqual(idx.slice(10,13),['topics','words','voice']);
@@ -175,6 +180,9 @@ async function run(browser){
     await click('comic0');assert((await p.getAttribute('.reply','alt')).includes('董事长'));await closed()
   }
   if(id==='words'){
+    verifyExpressions(article);
+    assert.equal(await p.locator('.other-phrases div').count(),2);
+    assert.equal(await p.locator('.common-chars span').count(),3);
     assert(article.includes('年度口头禅')&&article.includes('再短一点')&&article.includes('7 条消息'));
     assert(!article.includes('戒掉'));assert.equal(await p.locator('.actions button').count(),0)
   }
@@ -202,7 +210,7 @@ async function run(browser){
     if(id==='record'){
      assert.equal(await opened.locator('tbody tr').count(),4);assert(text.includes('3,568'));await capture('appendix-record')
     }
-    if(id==='words')assert(text.includes('再短一点')&&text.includes('7 条'));
+    if(id==='words')for(const [label,n] of [...demoText.phrases,...demoText.annualChars])assert(text.includes(label)&&text.includes(String(n)));
     if(id==='words')assert(text.includes('书写习惯')&&text.includes('再短一点')&&text.includes('指定回复格式')&&text.includes('1,316'));
     if(id==='people')assert(!text.includes('前后各')&&text.includes('这一时刻')&&text.includes('1,286')&&text.includes('4,080'));
     if(id==='first')assert(text.includes('106 天')&&text.includes('21 天'));
@@ -249,7 +257,12 @@ async function run(browser){
    await toggle('letter');
    for(const [panel,children] of [['rest',['rest_holiday']],['voice',['voice_holiday','voice_models','voice_token']],['words',[]]]){
     await toggle(panel);
-    if(panel==='words')assert.equal(await part('words').locator('details').count(),0);
+    if(panel==='words'){
+      assert.equal(await part(panel).locator('details').count(),0);
+      verifyExpressions(await part(panel).innerText());
+      assert(await part(panel).evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+      if(w===390)await snap(panel,'words-card-'+w);
+    }
     if(panel==='voice')assert((await part('voice').innerText()).includes('用户年度心声'));
     if(w===390){
      await part(panel).evaluate(e=>e.scrollIntoView({block:'center'}));
@@ -381,6 +394,14 @@ async function run(browser){
  await see('topics');assert((await p.innerText('#stage')).includes('先聊代码'));
  await see('letter');assert((await p.innerText('#stage')).includes('再短一点'));
  const sample=JSON.parse(fs.readFileSync(path.join(base,'profile.json'),'utf8'));
+ // A two-item review, with no legacy aliases, controls order. Omit repeated words in the reading view.
+ await patch({webText:{coverage:16,phrases:[['换个方向试试',3],['先把顺序倒过来',5]],
+     annualChars:[['序',16],['帆',12],['桨',4]],starter:['先把顺序倒过来',4]}});
+ await see('words');
+ assert.equal(await p.innerText('.stamp strong'),'换个方向试试');
+ assert.equal(await p.locator('.other-phrases div').count(),1);
+ assert.equal(await p.locator('.pen-notes').count(),0);
+ assert.deepEqual(await p.locator('.common-chars strong').allInnerTexts(),['帆','桨']);
  // An overlap affects the reading view, never the full measurements.
  await patch({webText:{coverage:186,topics:[['写周报',11],['翻译',11]],terms:[['周报',5],['Excel',3],['EXCEL',2]],
     phrase:['再改改',5],starter:['再改改',3],annualChar:['改',12],characters:321}});

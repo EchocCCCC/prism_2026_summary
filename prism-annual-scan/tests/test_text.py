@@ -24,7 +24,9 @@ class WebTextTests(unittest.TestCase):
         self.assertEqual(data['coverage'],16)
         self.assertEqual(data['thanks'],3)
         self.assertEqual(data['phrase'],['再短一点',3])
-        self.assertEqual(data['annualChar'],['写',3])
+        self.assertEqual(data['annualChar'],['报',5])
+        self.assertEqual(data['annualChars'],[['报',5],['写',3],['周',3]])
+        self.assertEqual(data['phrases'],[['再短一点',3]])
         self.assertEqual(data['starter'],['帮我',7])
         self.assertEqual(dict(data['terms']),{'周报':3,'Excel':2,'Python':2})
         self.assertEqual(dict(data['topics']),{'整理表格':3,'写周报':2,'排查代码问题':2})
@@ -74,6 +76,60 @@ class WebTextTests(unittest.TestCase):
         self.assertEqual(text['terms'],[['周报',2]])
         self.assertEqual(extract(rows[::-1],'u'),text)
         self.assertNotIn('phrase',extract(rows[-2:],'u'))
+
+    def test_individual_discovery_without_lexicon(self):
+        a,b,c = '先把顺序倒过来','换个方向试试','再抠细一点'
+        self.assertFalse(set(PHRASES) & {a,b,c})
+        rows = messages(*([f'{a}，{a}。锚锚，帆，舵']*5+[f'{b}。帆，舵']*4+[c+'。舵']*3))
+        data = extract(rows,'u')
+        self.assertEqual(data['phrases'],[[a,5],[b,4],[c,3]])
+        self.assertEqual(data['annualChars'],[['舵',12],['锚',10],['帆',9]])
+        self.assertEqual(data['phrase'],data['phrases'][0])
+        self.assertEqual(data['annualChar'],data['annualChars'][0])
+        self.assertEqual(extract(rows[::-1],'u'),data)
+        other = [dict(r,user='v',text='留白多点，桨桨') for r in rows[:3]]
+        self.assertEqual(extract(rows+other,'u'),data)
+        self.assertEqual(extract(rows+other,'v')['phrases'],[['留白多点',3]])
+        self.assertEqual(extract(rows+other,'v')['annualChars'],[['桨',6]])
+
+    def test_varied_context_and_sparse_styles(self):
+        rows = messages('直奔主题，整理表格','写一封邮件。直奔主题','编写公式，直奔主题')
+        self.assertEqual(extract(rows,'u')['phrases'],[['直奔主题',3]])
+        self.assertNotIn('phrases',extract(rows[:2],'u'))
+        for row in rows:
+            row['ts']='2026-03-01 01:00:00'
+        self.assertNotIn('phrases',extract(rows,'u'))
+        for part in ('再说一遍客户姓名','请发给王经理','先检查项目代号','请联系周总','先填工号','请让张三回复','请王明签字','帮我找张三','用链接https://a.com','“先把顺序倒过来”'):
+            d = extract(messages(part,part,part),'u')
+            self.assertNotIn('phrases',d,part)
+        self.assertNotIn('phrases',extract([dict(r,is_paste=True) for r in messages(*['留白多点']*3)],'u'))
+        self.assertNotIn('annualChars',extract(messages('我的你我','的的我','你你我'),'u'))
+
+    def test_standalone_discovery_and_near_duplicates(self):
+        rows = messages('言简意赅','言简意赅!','言简意赅。','再短点','再短点','再短点','再短一点','再短一点','再短一点')
+        self.assertEqual(extract(rows,'u')['phrases'],[['再短一点',3],['言简意赅',3]])
+        self.assertNotIn('phrases',extract(messages(*['哈哈哈哈']*3),'u'))
+        self.assertNotIn('phrases',extract(messages(*['固定抬头，固定页脚']*3),'u'))
+
+    def test_multi_review_recounts_and_never_invents(self):
+        rows=messages(*(['先给结论，锚锚，帆，舵']*6+['再短一点']*5+['举个例子']*4+['多些留白']*3))
+        q={}
+        auto=extract(rows,'u',review_out=q)
+        self.assertEqual(len(auto['phrases']),3)
+        self.assertIn(['多些留白',3],q['phrase'])
+        check={'phrase':['多些留白','举个例子','先给结论'],'annualChar':['帆','锚','舵']}
+        selected=extract(rows,'u',review=check)
+        self.assertEqual(selected['phrases'],[['多些留白',3],['举个例子',4],['先给结论',6]])
+        self.assertEqual(selected['annualChars'],[['帆',6],['锚',12],['舵',6]])
+        self.assertIn('多些留白',selected['letter'])
+        single=extract(rows,'u',review={'phrase':'举个例子','annualChar':'锚'})
+        self.assertEqual(single['phrases'],[['举个例子',4]])
+        self.assertEqual(single['annualChars'],[['锚',12]])
+        blank=extract(rows,'u',review={'phrase':None,'annualChar':[]})
+        self.assertFalse(set(blank)&{'phrase','phrases','annualChar','annualChars'})
+        for bad in (['举个例子','举个例子'], ['没有说过'], [['再短一点',92]], True, check['phrase']+['再短一点']):
+            with self.assertRaises(ValueError):
+                extract(rows,'u',review={'phrase':bad})
 
     def test_top_ten_after_review_and_stable_ties(self):
         # 11 个话题都跨两天，第 11 个话题多一条，按条数排在最前。

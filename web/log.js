@@ -243,15 +243,27 @@ if(records.length)add('record','公司纪录','离公司纪录还差多少？',c
 else if(P.days>1)add('record','我的纪录','最长连续使用',writtenFigure(P.weeks,'周')+p(weekRange));
 // Only the foreground is condensed. The appendix keeps the original labels and counts.
 const foldLabel=s=>(s||'').trim().toLowerCase();
-const phrase=W.phrase;
-const opener=W.starter&&foldLabel(W.starter[0])!==foldLabel(phrase?.[0])?W.starter:null;
-const expressions=[phrase,opener].filter(Boolean).map(([text])=>foldLabel(text));
-const letterChar=W.annualChar&&!expressions.some(text=>text.includes(foldLabel(W.annualChar[0])))?W.annualChar:null;
+function languageItems(list,legacy){
+ const items=list??(legacy?[legacy]:[]),seen=new Set();
+ return items.filter(([text])=>{
+   const key=foldLabel(text);
+   if(!key||seen.has(key))return false;
+   seen.add(key);
+   return true;
+ }).slice(0,3);
+}
+const phrases=languageItems(W.phrases,W.phrase);
+const allChars=languageItems(W.annualChars,W.annualChar);
+const phrase=phrases[0], expressions=phrases.map(([text])=>foldLabel(text));
+const opener=W.starter&&!expressions.includes(foldLabel(W.starter[0]))?W.starter:null;
+if(opener)expressions.push(foldLabel(opener[0]));
+const visibleChars=allChars.filter(([ch])=>!expressions.some(text=>text.includes(foldLabel(ch))));
+const letterChar=visibleChars[0];
 const topics=(W.topics||[]).slice(0,10);
 const shownWords=new Set(expressions);
 const terms=(W.terms||[]).slice(0,3).filter(([term])=>{
  const key=foldLabel(term);
- if(shownWords.has(key)||topics.some(([topic])=>foldLabel(topic).includes(key)))return false;
+ if(shownWords.has(key)||expressions.some(text=>text.includes(key))||topics.some(([topic])=>foldLabel(topic).includes(key)))return false;
  shownWords.add(key);
  return true;
 });
@@ -286,13 +298,21 @@ function habits(){
   (quote||W.characters)&&W.longest&&['最长一条',W.longest,'字'],
   (quote||W.characters||W.longest)&&W.thanks&&['单独道谢',W.thanks,'次']
  ].filter(Boolean);
- const notes=[
-  phrase&&opener&&`<span><b>${n(opener[1])} 条</b>以「${esc(opener[0])}」开头</span>`,
-  (phrase||opener)&&letterChar&&`<span>「${esc(letterChar[0])}」出现 <b>${n(letterChar[1])} 次</b></span>`
- ].filter(Boolean);
- if(!numbers.length&&!notes.length)return '';
+ const more=phrases.slice(1);
+ const long=more.some(([text])=>Array.from(text).length>7);
+ const also=more.map(([text,count])=>`<div><strong>「${esc(text)}」</strong><span>${n(count)} 条消息</span></div>`).join('');
+ const chars=visibleChars.slice(phrase||opener?0:1).map(([ch,count])=>
+   `<span><strong>${esc(ch)}</strong> ${n(count)} 次</span>`).join('');
+ const openerLine=phrase&&opener?`<div class="pen-notes"><span><b>${n(opener[1])} 条消息</b>以「${esc(opener[0])}」开头</span></div>`:'';
  const stats=numbers.map(([label,value,unit])=>`<div><dt>${label}</dt><dd>${n(value)} <small>${unit}</small></dd></div>`).join('');
- return `<section class="habits"><h2>书写习惯</h2>${stats?'<dl>'+stats+'</dl>':''}${notes.length?'<div class="pen-notes">'+notes.join('')+'</div>':''}</section>`;
+ const details=!!(stats||chars||openerLine);
+ if(!also&&!details)return '';
+ return `<section class="habits">
+   ${also?`<div class="other-phrases${long?' long':''}">${also}</div>`:''}
+   ${details?'<h2>书写习惯</h2>':''}
+   ${chars?`<div class="common-chars" aria-label="常用字">${chars}</div>`:''}
+   ${stats?'<dl>'+stats+'</dl>':''}${openerLine}
+  </section>`;
 }
 const wordLabel=phrase?'年度口头禅':opener?'常用开场':letterChar?'常用字':'书写习惯';
 const quote=phrase||opener||letterChar;

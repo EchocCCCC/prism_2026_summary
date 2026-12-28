@@ -36,9 +36,13 @@ python3 -B make.py --events events.jsonl --user u01 --out work/u01
 - 用 `--end 2026-12-22` 调整截止日，`--calendar company.json` 采用公司日历，`--threshold 5` 调整公司时段和比较人群的最低展示人数。
 - 有同一用户的 [网页 Chat 正文](prism-annual-scan/references/text.md)时，加 `--web web.jsonl`。若已有正文脚本生成的汇总，改用 `--extra extra.json`。文件由本地脚本处理，不会自动调用外部模型。
 
-## 话题数量与旧版数据
+## 年度话题、口头禅和常用字
 
-年度话题由最多 3 个扩至 10 个，仍要求每个话题至少 2 条消息且跨 2 天。每条消息最多归入一个话题。最常出现的 3 个关键词按天数统计，另选 1 句口头禅和 1 个常用字。旧版的 `--profile` 和 `--extra` 只能显示原先保存的话题。若要取得更多话题，用新版脚本和原先的网页 Chat 正文重新生成，保留原先的用户、日期、公司范围、词表和复核选项。
+年度话题最多 10 个，每个至少 2 条消息且跨 2 天。每条消息最多归入一个话题。关键词按出现天数取前 3 个。
+
+从本人网页 Chat 消息中发现重复短句，结合已审核的常见说法，选最多 3 句口头禅。每句至少命中 3 条消息。常用字从实际输入中选最多 3 个，每个字至少出现 3 次。两类都须跨至少 2 天，不足时不补。候选和报告可能包含原话，先脱敏并在内网处理。
+
+旧版 `--profile` 和 `--extra` 可继续使用。要获取新增结果，用新版脚本和原网页 Chat 正文重新生成，保留原先的用户、日期、公司范围和词表，按新候选重新复核。
 
 ```sh
 python3 -B make.py --events events.jsonl --user u01 --web web.jsonl --out work/u01-v2
@@ -61,7 +65,7 @@ python3 -B make.py --events events.jsonl --user u01 --web web.jsonl --review-out
 python3 -B make.py --events events.jsonl --user u01 --web web.jsonl --review private/u01/decisions.json --out work/u01
 ```
 
-第一行生成规则版和候选文件。在授权环境里让智能体按[扫数技能](prism-annual-scan/SKILL.md)查看候选并生成 decisions.json，再执行第二行。两次使用相同的输入、日期和其他选项。如有审核过的补充词表，两次都加 `--lexicon vocabulary.json`。中间汇总运行结束后自动清理，显式请求的复核文件保留在指定路径。
+第一行生成规则版和候选文件。在授权环境里让智能体按[扫数技能](prism-annual-scan/SKILL.md)查看候选并生成 decisions.json，再执行第二行。`phrase` 和 `annualChar` 各可按顺序选 0 至 3 个原样标签。省略字段自动选择，`[]` 表示放弃该类。两次使用相同的输入、日期和其他选项。如有审核过的补充词表，两次都加 `--lexicon vocabulary.json`。中间汇总运行结束后自动清理，显式请求的复核文件保留在指定路径。
 
 想让船长的语气更贴近本人时，按[回信编辑](prism-annual-scan/references/letter.md)另存一份经过核对的个人汇总，然后重新渲染。保留数据范围和模拟标记。
 

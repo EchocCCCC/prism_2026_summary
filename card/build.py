@@ -374,19 +374,40 @@ def topic_rows(items):
     return grid(col(md(lines(items[:split], ' '))), col(md(lines(items[split:], ' '))), spacing='10px')
 
 
+def expressions(w, plural, single):
+    """Use the ranked list when present, or the single entry in older reports."""
+    rows = w.get(plural)
+    if rows is None:
+        return [w[single]] if w.get(single) else []
+    picked, seen = [], set()
+    for label, count in rows:
+        key = label.strip().casefold()
+        if key and key not in seen:
+            seen.add(key)
+            picked.append([label, count])
+            if len(picked) == 3:
+                break
+    return picked
+
+
 def writing(w, chat):
     result = []
     partial = w['coverage'] < chat
     subjects = w.get('topics', [])[:10]
     labels = [name.casefold() for name, _ in subjects]
-    phrase = w['phrase'][0].casefold() if w.get('phrase') else ''
-    starter = w['starter'][0].casefold() if w.get('starter') else ''
+    phrases = expressions(w, 'phrases', 'phrase')
+    sayings = {text.strip().casefold() for text, _ in phrases}
+    starter = w['starter'][0].strip().casefold() if w.get('starter') else ''
     # Presentation only. All measurements stay in the profile and web appendix.
-    seen = {phrase, starter}
+    used = sayings | {starter}
+    covered = labels + list(used)
+    chars = [(char, hits) for char, hits in expressions(w, 'annualChars', 'annualChar')
+             if not any(char.casefold() in text for text in used)]
+    seen = set()
     terms = []
     for word, days in w.get('terms', [])[:3]:
-        key = word.casefold()
-        if key not in seen and not any(key in label for label in labels):
+        key = word.strip().casefold()
+        if key not in seen and not any(key in label for label in covered):
             terms.append(f'{word} · {days} 天')
             seen.add(key)
     topics = []
@@ -401,27 +422,36 @@ def writing(w, chat):
         heading = '这一年，你常聊什么？' if subjects or w.get('topicChange') else '你常提到哪些词？'
         result.append(panel('topics', '话题', '这些消息里，你常聊什么？' if partial else heading, topics))
     words = []
-    heading = ('这些消息有多少字？' if partial else '你在网页 Chat 写了多少字？') if w.get('characters') else '这些消息里常说的话'
-    if w.get('phrase'):
-        term, hits = w['phrase']
-        count = {2: '两', 3: '三', 4: '四', 5: '五', 6: '六', 7: '七', 8: '八'}.get(len(term))
-        prompt = f'哪{count}个字' if count and re.fullmatch(r'[一-鿿]+', term) else '哪句话'
-        heading = f'{prompt}，出现在你的 **{hits:,} 条消息** 里？'
+    if phrases:
+        term, hits = phrases[0]
+        length = {2: '两', 3: '三', 4: '四', 5: '五', 6: '六', 7: '七', 8: '八'}.get(len(term))
+        prompt = f'哪{length}个字' if length and re.fullmatch(r'[一-鿿]+', term) else '哪句话'
+        heading = f'{prompt}出现在 **{hits:,} 条消息** 里？'
         words.append(md(emphasis('「'+term+'」', 'red'), 'heading-2', 'center'))
-    if w.get('annualChar') and not any(w['annualChar'][0].casefold() in s for s in (phrase, starter)):
-        char, hits = w['annualChar']
-        source = '这些消息' if partial else '网页 Chat'
-        words.append(md(f"{source}里，「**{char}**」出现了 **{hits:,} 次**。"))
+        for text, count in phrases[1:]:
+            words.append(grid(col(md(f'「{text}」'), weight=2),
+                              col(md(f'**{count:,} 条消息**', align='right'))))
+    elif chars:
+        heading = '你常写哪些字？' if len(chars) > 1 else '你常写哪个字？'
+    elif starter:
+        heading = '你习惯怎么开头？'
+    elif w.get('characters'):
+        heading = '这些消息有多少字？' if partial else '你在网页 Chat 写了多少字？'
+    else:
+        heading = '你说过几次谢谢？'
+    if chars:
+        words.append(grid(*(col(md(f'**{char}**  {hits:,} 次', align='center'))
+                            for char, hits in chars)))
     if w.get('characters'):
         words.append(kpis([('已分析的消息' if partial else '网页 Chat 输入', f"{w['characters']:,} 字", 'blue'),
                            ('最长一条', f"{w['longest']:,} 字", 'blue')], 'heading-3')
                      if w.get('longest') else md(f"共 **{w['characters']:,} 字**。"))
-    if starter and starter != phrase:
+    if starter and starter not in sayings:
         words.append(md(f"你有 **{w['starter'][1]:,} 条** 消息以「{w['starter'][0]}」开头。"))
     if w.get('thanks'):
-        words.append(note(f"还有 {w['thanks']:,} 条消息，只有「谢谢」。"))
+        words.append(note(f"有 {w['thanks']:,} 条消息，只有「谢谢」。"))
     if words:
-        result.append(panel('words', '口头禅' if phrase else '书写习惯', heading, words, 'orange'))
+        result.append(panel('words', '口头禅' if phrases else '书写习惯', heading, words, 'orange'))
     if w.get('letter') or w.get('oneLine'):
         result.append(panel('letter', '来信', '船长留给你的一封信',
                             [md(w.get('letter') or w['oneLine']), note('—— PRISM 船长', 'right')], 'red'))

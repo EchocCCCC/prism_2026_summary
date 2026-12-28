@@ -7,7 +7,7 @@ import re
 
 from annual_stats import CLIENTS, aggregate, dateof, read, weekly_run
 from message_flags import excluded, lark_triggered
-from text_scan import TERM_LIMIT, TOPIC_LIMIT, proof, read_rows
+from text_scan import EXPRESSION_LIMIT, TERM_LIMIT, TOPIC_LIMIT, proof, read_rows
 
 ROOT = Path(__file__).resolve().parent
 START, DEFAULT_END = '2026-01-01', '2026-12-22'
@@ -163,6 +163,8 @@ def safe_text(source, chat):
     if not number(n) or n > chat:
         raise ValueError('正文覆盖数超出可用网页 Chat 消息数。')
     if not n:
+        if any(k in source for k in ('phrases','phrase','annualChars','annualChar')):
+            raise ValueError('没有可用正文时不能提供口头禅或常用字。')
         return {}
     result = dict(coverage=n)
     def label(v):
@@ -190,17 +192,40 @@ def safe_text(source, chat):
         if isinstance(v,str) and v.strip() and len(v)<=cap and not re.search(
                 r'[<>@\x00-\x09\x0b-\x1f]|https?://|\d{7,}',v):
             result[k] = v.strip()
+    # Keep legacy profiles intact. In newer profiles the singular field is an alias,
+    # never a second observation. Preserve the order chosen in the review.
+    for plural, key, title, pattern in (
+            ('phrases','phrase','口头禅',r'[一-鿿A-Za-z0-9]{1,12}'),
+            ('annualChars','annualChar','常用字',r'[一-鿿]')):
+        if plural not in source and key not in source:
+            continue
+        items = source[plural] if plural in source else [source[key]]
+        if not isinstance(items,list) or not 1 <= len(items) <= EXPRESSION_LIMIT:
+            raise ValueError(f'{title}需提供 1 至 {EXPRESSION_LIMIT} 项，缺少候选时省略该字段。')
+        if not all(pair(v) and re.fullmatch(pattern,v[0]) and v[1]>=3 for v in items):
+            raise ValueError(f'{title}标签无效或计数未达 3。')
+        if len({s for s,_ in items}) != len(items):
+            raise ValueError(f'{title}不能重复。')
+        if key in source and result.get(key) != items[0]:
+            raise ValueError(f'{title}首项与单项字段不一致。')
+        if key=='phrase' and any(count>n for _,count in items):
+            raise ValueError('口头禅消息条数超出正文覆盖数。')
+        if key=='annualChar' and (n < 2 or ('characters' in result and
+                                          sum(c for _,c in items) > result['characters'])):
+            raise ValueError('常用字计数超出可分析范围。')
+        if plural in source:
+            result[plural] = items
     for k in ('short','long','english','shorter','detail','polite','thanks'):
         if result.get(k, 0) > n:
             raise ValueError('网页消息分类条数超出正文覆盖数。')
     if (result.get('short', 0) + result.get('long', 0) > n
-            or any(result.get(k, [None, 0])[1] > n for k in ('starter','phrase','format'))
+            or any(result.get(k, [None, 0])[1] > n for k in ('starter','format'))
             or result.get('months', ['',0])[1] > min(12, n)
             or result.get('together', ['','',0])[2] > n
             or sum(v for _,v in result.get('topics', [])) > n
             or any(v > n for _,v in result.get('terms', []))):
         raise ValueError('网页话题、短句或关键词的数量超出可分析范围。')
-    if 'characters' in result and max(result.get('longest', 0), result.get('annualChar', ['',0])[1]) > result['characters']:
+    if 'characters' in result and result.get('longest',0)>result['characters']:
         raise ValueError('网页字数统计不一致。')
     return result
 
@@ -215,7 +240,7 @@ def scoped_text(source, chat):
         result.pop(field, None)
     topics = result.get('topics', [])
     terms = result.get('terms', [])
-    phrase = result.get('phrase')
+    phrase = result['phrases'][0] if 'phrases' in result else result.get('phrase')
     if topics:
         name, count = topics[0]
         result['oneLine'] = f'这几页里，有 {count} 条消息聊到了「{name}」。'

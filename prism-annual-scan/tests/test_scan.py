@@ -8,8 +8,8 @@ import unittest
 
 TOOLS = Path(__file__).resolve().parents[1] / 'scripts'
 sys.path.insert(0, str(TOOLS))
-from scan import make_data
-from text_scan import proof
+from scan import make_data, safe_text, scoped_text
+from text_scan import make_extra, proof
 
 
 def row(mid, ts='2026-01-05 12:00:00', client='web_chat', user='private', **kw):
@@ -254,7 +254,6 @@ class Scan(unittest.TestCase):
                 self.data(rows, extra=self.save(dict(extra, webText={'coverage':3,field:value}),'extra.json'))
 
     def test_language_limits_and_coverage(self):
-        from scan import safe_text
         topics = [[f'话题{i}',2] for i in range(11)]
         terms = [[f'关键词{i}',2] for i in range(4)]
         text = dict(coverage=22,topics=topics,terms=terms)
@@ -263,6 +262,55 @@ class Scan(unittest.TestCase):
         self.assertEqual(result['terms'],terms[:3])
         with self.assertRaises(ValueError):
             safe_text(dict(text,coverage=19),22)
+
+    def test_expressions_legacy_review_and_partial_profiles(self):
+        # More than one phrase may occur in the same message. The reviewed
+        # order can differ from frequency order and determines the lead phrase.
+        phrases = [['举个例子',3],['再短一点',5],['直接给结论',4]]
+        chars = [['查',4],['改',7],['写',5]]
+        legacy = dict(coverage=6, characters=130, phrase=phrases[0], annualChar=chars[0])
+        multiple = dict(legacy,phrases=phrases,annualChars=chars)
+        arrays = dict(coverage=6,characters=130,phrases=phrases,annualChars=chars)
+        for text in (legacy, multiple, arrays):
+            with self.subTest(fields=list(text)):
+                self.assertEqual(safe_text(text,6),text)
+                part = scoped_text(dict(text,letter='今年常说的话。'),8)
+                self.assertIn('举个例子',part['letter'])
+                self.assertNotIn('今年',part['letter'])
+                self.assertEqual({k:part[k] for k in text},text)
+
+    def test_reviewed_expressions_keep_order_through_metadata_merge(self):
+        rows = [row(i, f'2026-01-{i:02} 09:00:00') for i in range(1,14)]
+        phrases = ['举个例子']*3+['再来一版']*4+['直接给结论']*5
+        messages = [dict(r, role='user', text=s+'。改、写、查') for r,s in zip(rows,phrases)]
+        extra = make_extra(messages,'private',review={'phrase':['举个例子','再来一版'],
+                                                      'annualChar':['查','写']})
+        text = self.data(rows,extra=self.save(extra,'reviewed.json'))['webText']
+        self.assertEqual(text['phrases'],[['举个例子',3],['再来一版',4]])
+        self.assertEqual(text['annualChars'],[['查',12],['写',12]])
+        self.assertEqual(text['phrase'],text['phrases'][0])
+        self.assertEqual(text['annualChar'],text['annualChars'][0])
+        self.assertIn('举个例子',text['letter'])
+        self.assertNotIn('直接给结论',text['letter'])
+
+    def test_invalid_expression_entries_and_counts(self):
+        invalid = [
+            dict(phrases=[]), dict(annualChars=None), dict(phrases=['继续',3]),
+            dict(phrases=[[p,3] for p in ('继续','再来一版','再短一点','接着说')]),
+            dict(annualChars=[[s,4] for s in '改写查算']),
+            dict(phrases=[['继续',3],['继续',4]]), dict(annualChars=[['改',4],['改',4]]),
+            dict(phrases=[['继续',3],['<b>',3]]), dict(annualChars=[['查',4],['改写',4]]),
+            dict(annualChars=[['a',4]]), dict(phrases=[['再短一点',3.0]]),
+            dict(phrases=[['继续',3],['再来一版',2]]), dict(annualChars=[['查',4],['改',2]]),
+            dict(phrases=[['继续',3],['再来一版',6]]),
+            dict(annualChars=[['改',4],['查',7]],characters=10),
+            dict(phrases=[['继续',3]],phrase=['继续',4]),
+            dict(annualChars=[['查',3]],annualChar=['改',3]),
+            dict(coverage=0,phrases=[['继续',3]]), dict(coverage=1,annualChars=[['改',4]])
+        ]
+        for values in invalid:
+            with self.subTest(values=values), self.assertRaises(ValueError):
+                safe_text(dict({'coverage':5},**values),8)
 
     def test_explicit_web_regeneration_policy(self):
         rows=[row('a'), row('b',is_regeneration=True), row('b',is_regeneration=1),

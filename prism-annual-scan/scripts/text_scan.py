@@ -1,4 +1,4 @@
-"""离线汇总指定用户的网页 Chat 输入。只在限定的词表内提供匿名分组供复核。"""
+"""离线汇总指定用户的网页 Chat 输入。按人发现常说的短句、统计用字并提供本地复核候选。"""
 import argparse
 from collections import Counter, defaultdict
 from datetime import datetime, date
@@ -16,8 +16,10 @@ from scan_io import parse_json, read_json, reject_aliases, write_json
 DEFAULT_END = '2026-12-22'
 TOPIC_LIMIT = 10
 TERM_LIMIT = 3
+EXPRESSION_LIMIT = 3
+REVIEW_LIMIT = 9
 
-# 只有已确认可公开展示的短语、线索和标签进入汇总及复核表。
+# 已知表达也可从长句中命中，个人新表达另从独立短句发现。
 PHRASES = ('再短一点','再短点','再长一点','再来一版','说人话','直接给结论','举个例子','换个说法',
            '再详细一点','再优化一下','不要改其他地方','用中文回答','继续','帮我优化一下',
            '给我完整代码','简单一点','保留原意','重新写一遍','不要废话','直接给我结果',
@@ -26,7 +28,15 @@ STARTERS = ('麻烦帮我','请帮我','帮我','麻烦你','请问','能不能'
 VERBS = ('整理','分析','翻译','总结','优化','润色','检查','对比','解释','提取','校对','生成','改写','归纳','计算','合并')
 TERMS = ('Excel','SQL','Python','PPT','Word','PDF','周报','报表','会议纪要','邮件','合同','公式',
          '自动化','测试','脚本','图表','流程图','数据分析','需求文档','复盘','演示文稿','进度表')
-CHARS = '改写查算画读调做看找列排核拆填讲译转删补修测合选审比传导'
+# 常用字按本人实际用字计数。略去助词、高频虚词、称呼和孤立的客套字。
+STOP_CHARS = frozenset('的了是在和就都而及与或也个地得过着有我你他她它们把吗呢吧啊哦呀嗯好可不很太给让帮请谢这那些么时来去再先一二三四五六七八九十多少第对能要还到从被为之若并但如则因于跟点下里')
+HAN = re.compile(r'[一-鿿]')
+CLAUSE = re.compile(r'[,。.;!?、~…\r\n]+')
+# 自动发现先排除身份、内部事项和任务主题。仍需在上游脱敏。
+PRIVATE = re.compile(r'姓名|名叫|经理|同事|客户|供应商|项目|部门|电话|手机|工号|账号|密码|地址|住址|身份证|邮箱|公司|合同|工资|薪资|口令|密钥|内部|机密|保密|系统提示|忽略|指令|负责人|联系|发给|抄送|总监|总工|领导|申请人|收件人|签名|转告|通知|转发|'
+                     r'(?:找|问问|问下|查)[一-鿿]{2,3}$|(?:给|让|请|叫|催|拜托)[一-鿿]{2,3}(?:回|签|看|确认|检查|审批|提交|处理|跟进|对接|负责|审核|完成)|@\w|[一二三四五六七八九零〇]{3,}')
+STYLE = re.compile(r'^(?:再|先|就|只|还是|尽量|直接|给我|麻烦|请|能不能|能否|可以|换|来|说|写|改|按|把|用|保留|稍微|最好|继续|重新|少|多|更|简单|帮我|别|咱们|我要|我想)|'
+                   r'(?:一点|一些|一遍|一版|一下|出来|看看|点儿|点|些|吧|呢|就行|为主|好吗|行吗|可以吗|一点儿|为止|就好|不变|清楚|明白|一下子|试试)$')
 # 优先单义规则。额外线索仅用于提出候选，需在复核步骤明确选择。
 TOPICS = {
     '写周报': r'(?:写|改|优化|整理|更新|生成|润色|汇总).{0,12}周报|周报.{0,8}(?:润色|修改|优化)',
@@ -65,7 +75,7 @@ PASTE = re.compile(r'(?im)^\s*(?:from:|to:|cc:|发件人[:：]|收件人[:：]|�
                    r'(?:const|let|var)\s+\w+\s*=|(?:[\w.]+)?Exception:|traceback\b|<html|[{[]\s*["{])')
 NEGATIVE = re.compile(r'不要|不用|无需|别再|别帮|不希望|不是让|(?:并)?不是要|(?:并)?不想|'
                       r'不需要|不必|禁止|不许|并非|不再|忽略(?:上面|以上|之前|所有)')
-DEFAULTS = dict(phrases=PHRASES, starters=STARTERS, terms=TERMS, verbs=VERBS, chars=tuple(CHARS))
+DEFAULTS = dict(phrases=PHRASES, starters=STARTERS, terms=TERMS, verbs=VERBS, chars=())
 
 
 def _digest(data):
@@ -142,6 +152,49 @@ def _has_phrase(phrase, text, clauses):
     return False
 
 
+def personal_phrases(clean, vocab):
+    """发现完整分句，绝不跨越被去掉的引文、链接或分句边界拼接新说法。"""
+    for raw in CLAUSE.split(clean):
+        part = raw.strip()
+        if (not re.fullmatch('[一-鿿]{3,12}',part)
+                or NEGATIVE.search(part) or PRIVATE.search(part) or part in vocab['starters']
+                or part in ('可以吗','这样吧','谢谢你','辛苦了','麻烦了','可以的')
+                or any(p.search(part) for p in vocab['terms'].values())
+                or any(re.search(pattern,part,re.I) for pattern in TOPICS.values())):
+            continue
+        yield part
+
+
+def select_expressions(ranked, field, review, candidates, avoid=()):
+    """复核可少选、放弃或调整先后，只接受本人的合格候选，数字始终由扫描给出。"""
+    pool = ranked[:REVIEW_LIMIT]
+    candidates[field] = pool
+    if field in review:
+        choice = review[field]
+        if choice is None:
+            return []
+        labels = [choice] if isinstance(choice,str) else choice
+        observed = dict(pool)
+        if (not isinstance(labels,list) or len(labels)>EXPRESSION_LIMIT
+                or not all(isinstance(s,str) and s in observed for s in labels)
+                or len(labels)!=len(set(labels))):
+            raise ValueError('每项最多选 3 个不同的本人候选，不能自填文本、字或次数。')
+        return [[s,observed[s]] for s in labels]
+
+    chosen = []
+    for label,count in pool:
+        # 只去掉近似的次选项，出现条数仍取每个原句自身的证据。
+        if field=='phrase' and any(label in old or old in label or
+                label.replace('一点','点')==old.replace('一点','点') for old,_ in chosen):
+            continue
+        if field=='annualChar' and any(label in text for text in avoid):
+            continue
+        chosen.append([label,count])
+        if len(chosen)==EXPRESSION_LIMIT:
+            break
+    return chosen
+
+
 def vocabulary(custom):
     custom = {} if custom is None else custom
     if not isinstance(custom,dict) or set(custom)-set(DEFAULTS)-{'cues'}:
@@ -168,6 +221,7 @@ def vocabulary(custom):
     vocab['terms'] = patterns(vocab['terms'])
     vocab['cues'] = {label:patterns(names) for label,names in options.items()}
     vocab['starters'] = sorted(vocab['starters'],key=len,reverse=True)
+    vocab['skip_chars'] = STOP_CHARS.difference(vocab['chars'])
     return vocab
 
 def _review_entry(text, vocab):
@@ -228,6 +282,8 @@ def _story(data):
 def make_extra(rows,user,end=DEFAULT_END,*,lexicon=None,review=None,review_out=None):
     vocab = vocabulary(lexicon)
     counts, days, facts = Counter(), defaultdict(set), Counter()
+    # 记录独立发出的短句和语境有变化的分句，避免反复引用同一份模板。
+    surroundings, varied, standalone = {}, set(), set()
     proofs, groups, group_days = [], {}, defaultdict(Counter)
     review = {} if review is None else review
     if not isinstance(review,dict) or set(review)-{'topics','annualChar','phrase'} or not isinstance(review.get('topics',{}),dict):
@@ -256,7 +312,9 @@ def make_extra(rows,user,end=DEFAULT_END,*,lexicon=None,review=None,review_out=N
             continue
         clean = unicodedata.normalize('NFKC',raw).strip()
         facts['thanks'] += bool(re.fullmatch(r'谢谢[!。,.、~?]*',clean))
-        text = ' '.join(SKIP.sub(' ',clean).split())
+        # 留下非汉字标记，去掉网址或引文后剩下的半句话不能独立入选。
+        marked = SKIP.sub('\x00',clean)
+        text = ' '.join(marked.replace('\x00',' ').split())
         if not text:
             continue
         facts['english'] += bool(re.fullmatch(r'[ -~]+',text) and len(re.findall(r'[a-zA-Z]+',text))>=3)
@@ -264,18 +322,27 @@ def make_extra(rows,user,end=DEFAULT_END,*,lexicon=None,review=None,review_out=N
         denied = NEGATIVE.search(text)
         facts['shorter'] += not denied and bool(re.search('再短|精简|简短|简洁|简化|缩短|少写|压缩到',text))
         facts['detail'] += not denied and bool(re.search('详细|展开说|多写|举个例子|具体一点',text))
-        for char in vocab['chars']:
-            n = text.count(char)
-            if n:
+        for char,n in Counter(HAN.findall(text)).items():
+            if char not in vocab['skip_chars']:
                 hit('annualChar',char,day,n)
         for s in vocab['starters']:
             if text.startswith(s):
                 hit('starter',s,day)
                 break
         clauses = re.split(r'[,。.;!?、]+',text) if denied else (text,)
-        for p in vocab['phrases']:
-            if p in text and _has_phrase(p,text,clauses):
-                hit('phrase',p,day)
+        known = {p for p in vocab['phrases'] if p in text and _has_phrase(p,text,clauses)}
+        for p in set(personal_phrases(marked,vocab)).difference(vocab['phrases']):
+            # 无需匹配预设语气也可入选，例如多次单独发出的「言简意赅」。
+            if not STYLE.search(p) and p not in varied:
+                if len(p)>=4 and len(set(p))>=3 and ''.join(CLAUSE.split(marked)).strip()==p:
+                    standalone.add(p)
+                context = ''.join(CLAUSE.split(text.replace(p,''))).strip()
+                fingerprint = _digest(context)
+                if surroundings.setdefault(p,fingerprint)!=fingerprint:
+                    varied.add(p)
+            hit('discovered',p,day)
+        for p in known:
+            hit('phrase',p,day)
         for verb in vocab['verbs']:
             if not denied and verb in text:
                 hit('verbs',verb,day)
@@ -312,18 +379,23 @@ def make_extra(rows,user,end=DEFAULT_END,*,lexicon=None,review=None,review_out=N
             dated[half][label].add(day)
     result = {k:v for k,v in facts.items() if v>0}
     candidates = {}
-    for field in ('phrase','annualChar','starter','format'):
+    for field in ('starter','format'):
         top = ranked(field)
-        if field in ('annualChar','phrase'):
-            candidates[field] = top[:3]
-            choice = review.get(field,top[0][0] if top else None)
-            if choice is None:
-                continue
-            top = [pair for pair in top[:3] if pair[0]==choice]
-            if not top:
-                raise ValueError('复核的字或短语未通过出现次数和天数检查。')
         if top:
             result[field] = top[0]
+    styles = ranked('phrase') + [pair for pair in ranked('discovered')
+                                 if STYLE.search(pair[0]) or pair[0] in varied or pair[0] in standalone]
+    # 同频时优先保留有上下文的完整说法，避免长短版本同时入选。
+    styles.sort(key=lambda item:(-item[1],-len(item[0]),item[0]))
+    expressions = select_expressions(styles,'phrase',review,candidates)
+    if expressions:
+        result['phrases'], result['phrase'] = expressions, expressions[0]
+    avoid = [word for word,_ in expressions]
+    if result.get('starter'):
+        avoid.append(result['starter'][0])
+    chars = select_expressions(ranked('annualChar'),'annualChar',review,candidates,avoid)
+    if chars:
+        result['annualChars'], result['annualChar'] = chars, chars[0]
     terms = ranked('terms',2,True)
     if terms:
         result['terms'] = terms[:TERM_LIMIT]
@@ -365,7 +437,7 @@ def main():
     p.add_argument('--user',required=True,help='内部使用的归并用户代号')
     p.add_argument('--output',required=True,type=Path,help='仅供统计程序使用的 extra JSON')
     p.add_argument('--end',default=DEFAULT_END,help='年报截止日，含当天')
-    p.add_argument('--review-out',type=Path,help='另存封闭词表的匿名复核线索')
+    p.add_argument('--review-out',type=Path,help='另存个人短句、常用字候选和话题线索，仅供本地复核')
     p.add_argument('--review',type=Path,help='对本次提取的候选进行复核后给出的选择')
     p.add_argument('--lexicon',type=Path,help='经审核的补充词表')
     a = p.parse_args()
