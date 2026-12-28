@@ -9,7 +9,25 @@ def render(data):
     def encoded(path,fmt='webp'):
         return 'data:image/'+fmt+';base64,'+base64.b64encode(path.read_bytes()).decode('ascii')
     art={name:encoded(HERE/'silk'/(name+'.webp'))
-         for name in ('night','horizon','upward','induction','welcome','devices','tides','memory','letters','manuscript','summit','title')}
+         for name in ('horizon','upward','induction','welcome','devices','memory','letterdesk','stationery','manuscript','summit','title')}
+    # Standalone close-ups only travel with the chapters that use them.
+    if data.get('met') and data.get('first'):
+        art['passcard']=encoded(HERE/'silk/passcard.webp')
+    if data.get('days',0)>1 or data.get('months',0)>1:
+        art['diary']=encoded(HERE/'silk/diary.webp')
+    if data.get('total',0)>1:
+        art['inbox']=encoded(HERE/'silk/inbox.webp')
+        # The daytime version shares the clock with the weekday page.
+        hour=(data.get('late') or '')[-5:-3]
+        at_night=hour.isdigit() and not 6<=int(hour)<19
+        if at_night:
+            art['night']=encoded(HERE/'silk/night.webp')
+        if data.get('days',0)>1 or not at_night:
+            art['alarms']=encoded(HERE/'silk/alarms.webp')
+    words=data.get('webText') or {}
+    if any(words.get(k) for k in ('phrases','phrase','starter','annualChars','annualChar','characters','longest','thanks')):
+        for name in ('airwaves','seaweave'):
+            art[name]=encoded(HERE/'silk'/(name+'.webp'))
     if data.get('companyLanguage'):
         for name in ('broadcast','cloud'):
             art[name]=encoded(HERE/'silk'/(name+'.webp'))
@@ -20,7 +38,7 @@ def render(data):
     art['replies']=[encoded(HERE.parent/'card'/'images'/(name+'.jpg'),'jpeg') for name in names]
     parts={'art':js(art),'report':js(data),'style':read('style.css')+'\n'+read('poster.css')+'\n'+read('reading.css')+'\n'+read('appendix.css'),'logo':read('logo.svg')}
     parts['style']+='\n'+read('voice.css')
-    if len((data.get('webText') or {}).get('topics') or [])>1:
+    if len(words.get('topics') or [])>1:
         yarn=encoded(HERE/'silk/yarn.webp')
         parts['style']+='\n.topic-cloud{--yarn:url("'+yarn+'")}'
     for page in ('music','voice','log','appendix','site'):

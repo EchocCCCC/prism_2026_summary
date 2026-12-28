@@ -12,11 +12,11 @@ const cover=`<div class="hero"><div class="cover-text">
 const afterHours=nightHours;
 // Each background uses picture coordinates. Values are rendered as live type in the illustration.
 const scenes={
- cover:['horizon',0,'sky'],first:['induction',0,'sky'],ports:['devices',0,'sky'],habit:['devices',1,'paper'],
- compass:['tides',1,'paper'],clock:afterHours?['night',0,'midnight']:['tides',1,'paper'],rest:['cove',0,'sky'],
- peak:['summit',1,'paper'],people:['memory',0,'sky'],record:['summit',0,'sky'],topics:['manuscript',0,'mint'],company:['broadcast',0,'sky'],
- words:['letters',1,'sky'],voice:['memory',1,'sky'],
- letter:['letters',0,'sand'],medal:['memory',1,'sky']
+ cover:['horizon',0,'sky'],first:['induction',0,'sky'],ports:['devices',0,'sky'],habit:['diary',0,'paper'],
+ compass:['alarms',0,'paper'],clock:afterHours?['night',0,'midnight']:['alarms',0,'paper'],rest:['cove',0,'sky'],
+ peak:['inbox',0,'paper'],people:['memory',0,'sky'],record:['summit',0,'sky'],topics:['manuscript',0,'mint'],company:['broadcast',0,'sky'],
+ words:['airwaves',0,'sky'],voice:['memory',1,'sky'],
+ letter:['letterdesk',0,'sand'],medal:['memory',1,'sky']
 };
 function landscape(id){
  const [file,cell]=scenes[id], frame=document.createElement('div');
@@ -24,7 +24,7 @@ function landscape(id){
  function panel(name,slot,extra=''){
    const el=document.createElement('div'),img=new Image();
    el.className='panel tile-'+name+' cell'+slot+extra;
-   if(['horizon','induction','upward','welcome','broadcast','cove'].includes(name))el.classList.add('full');
+   if(!['devices','manuscript','night','memory','summit'].includes(name))el.classList.add('full');
    img.alt='';img.draggable=false;img.src=art[name];el.append(img);frame.append(el)
  }
  panel(file,cell);
@@ -39,13 +39,13 @@ function hang(item){
  // Coordinates of the blank objects inside each panorama, relative to the full artwork.
  const slots={
   ports:[73.1,42,20.7,23,0,'',''],
-  habit:[66.6,37,29,35,0,'最长连续使用',''],
-  compass:[69.7,65.9,19,15,0,'',''],
-  clock:afterHours?[50,24,76,24,0,'','']:[69.7,66,20,15,0,'',''],
-  peak:[71,68.7,30,30,0,'单日最多',P.peakDay],
+  habit:[56,42,39.3,33,0,'最长连续使用',''],
+  compass:[49.6,65.2,29,14.6,0,'',''],
+  clock:afterHours?[50,24,76,24,0,'','']:[49.6,65.2,30,14.6,0,'',''],
+  peak:[52.2,66.2,46,31.8,0,'单日最多',P.peakDay],
   topics:[78.6,40.3,29.8,43,0,terms[0]?'关键词':topics.length>1?'我们聊过':'常聊的话题',
      terms[0]?n(terms[0][1])+' 天提起':topics.length>1?'个常见话题':n(topics[0]?.[1])+' 条消息'],
-  words:[68.6,22.5,42,26,-1,'','']
+  words:[47.7,22.6,71,23.7,-1,'','']
  };
  const slot=slots[id];if(!slot)return;
  const [x,y,w,h,angle,pre,post]=slot;
@@ -63,6 +63,9 @@ function hang(item){
 function setScene(id,instant){
  const [,,theme]=scenes[id];
  root.dataset.theme=theme;root.classList.remove('awake');
+ const backing=id==='letter'?art.stationery:id==='words'?art.seaweave:null;
+ if(backing)world.style.setProperty('--backing','url("'+backing+'")');
+ else world.style.removeProperty('--backing');
  const next=landscape(id),old=world.lastElementChild;
  if(old)world.replaceChildren(old);
  world.append(next);
@@ -352,12 +355,30 @@ function fitCompanyDetail(cloud){
 // A short report can omit scenes. Only count stitches that are reachable.
 const stitches={
  first:['工牌',70.2,73.3,60.2,84.7],
- habit:['笔筒',93.8,80.7],
+ habit:['笔筒',91.1,74.9],
  rest:['电脑贴纸',77.05,61.0],
- peak:['信箱',95.8,83.8]
+ peak:['信箱',91,77.3]
 };
 const foundStitches=new Set();
 const stitchCount=pages.filter(page=>stitches[page.id]).length;
+// Take the starting position from the stitched badge in the current orientation.
+function unfoldPass(){
+ const pass=stage.querySelector('.boarding-pass'),pin=stage.querySelector('.thread-u');
+ if(!pass||!pin||!effects)return;
+ pass.getAnimations().forEach(a=>a.cancel());
+ const a=pin.getBoundingClientRect(),b=pass.getBoundingClientRect();
+ const dx=a.left+a.width/2-b.left-b.width/2,dy=a.top+a.height/2-b.top-b.height/2;
+ pass.animate([
+   {opacity:0,transform:`translate(${dx}px,${dy}px) scale(.13) rotate(-12deg)`},
+   {opacity:1,offset:.24},
+   {transform:'translate(0,0) scale(1.035) rotate(1.4deg)',offset:.8},
+   {opacity:1,transform:'none'}
+ ],{duration:820,easing:'cubic-bezier(.2,.76,.3,1)',fill:'backwards'});
+}
+function zoomPass(button,expanded){
+ button.setAttribute('aria-pressed',String(expanded));
+ button.title=expanded?'缩小工牌':'放大工牌';
+}
 function bindIllustration(id){
  const seat=stage.querySelector('.mount');
  if(!seat)return;
@@ -369,11 +390,20 @@ function bindIllustration(id){
    pin.setAttribute('aria-label',label+'上的 U');
    pin.setAttribute('aria-pressed',String(foundStitches.has(id)));
    pin.onclick=()=>{
+     if(id==='first'&&earlyMeet){
+       zoomPass(stage.querySelector('.boarding-pass'),false);
+       unfoldPass();
+     }
      foundStitches.add(id);
      pin.setAttribute('aria-pressed','true');
      message(foundStitches.size===stitchCount?'U 都找齐了！':label+'上的 U　'+foundStitches.size+' / '+stitchCount);
    };
    seat.append(pin);
+ }
+ if(id==='first'&&earlyMeet){
+   const pass=stage.querySelector('.boarding-pass');
+   pass.onclick=()=>zoomPass(pass,pass.getAttribute('aria-pressed')!=='true');
+   pass.onblur=()=>zoomPass(pass,false);
  }
  if(id!=='ports')return;
  // The wheel remains a native button, with the hub at (579,407) in the 1254 × 627 panel.
@@ -428,11 +458,13 @@ function go(id,instant=false){
  }
  if(id==='cover')stage.insertAdjacentHTML('beforeend','<button class="ride" data-act="ride" aria-label="乘 Enter 键开船"></button>');
  stage.scrollTop=0;fit();
+ if(id==='first'&&earlyMeet)unfoldPass();
  if(!instant){
   VoyageSound.chime(at);
   if(effects){
    const mode={duration:585,easing:'cubic-bezier(.16,1,.3,1)',fill:'backwards'};
    [...stage.querySelectorAll('.chapter,h1,.story>*,.actions,.edition,.stamp')].forEach((el,i)=>{
+     if(el.matches('h1:has(.boarding-pass)'))return;
      if(el.matches('.company-tabs,.cloud-stage')){
        // Allow taps at their final coordinates even during page entry.
        el.animate([{opacity:0},{opacity:1}],{duration:360,easing:'ease-out'});
@@ -443,7 +475,7 @@ function go(id,instant=false){
    stage.querySelectorAll('.topic-cloud li').forEach((el,i)=>{
      el.animate([{opacity:0,scale:'.72'},{opacity:1,scale:'1'}],{...mode,duration:410,delay:170+i*31});
    });
-   const number=id==='topics'?null:stage.querySelector('.figure strong, .time-together strong');
+   const number=id==='topics'?null:stage.querySelector('.figure strong');
    if(number&&/^[0-9,]+$/.test(number.textContent)){
      const final=number.textContent,value=Number(final.replaceAll(',','')),start=performance.now();
      function count(t){
@@ -466,7 +498,7 @@ function fit(){
  const voice=id==='voice',clock=id==='clock'&&afterHours;
  const speech=port&&id==='words';
  if(speech)sizing.setProperty('--ph','0px');
- const extent=port?(id==='company'?h*.58:voice?h*.86:clock?h*.50:id==='first'?h*.425:h*.53):h*(id==='letter'?.82:.76);
+ const extent=port?(id==='company'?h*.58:voice?h*.86:clock?h*.50:id==='first'?h*.52:h*.53):h*(id==='letter'?.82:.76);
  for (const c of ['snug','crisp','tiny']){
    if(prose.offsetHeight<=extent)break;
    root.classList.add(c)
@@ -474,7 +506,7 @@ function fit(){
  // Leave the entire dynamic illustration visible even on a 320px-wide phone.
  if(port){
    const available=h-prose.offsetHeight-Math.max(59,h*.09)-(speech?h*.05:0);
-   const ratio={first:.99,words:1.04,letter:.85,ports:.80,peak:.86,record:.80,people:.97,topics:.87,company:.8,rest:.97,habit:.79,compass:.96,medal:.98};
+   const ratio={first:.99,words:1,letter:1,ports:.80,peak:1,record:.80,people:.97,topics:.87,company:.8,rest:.97,habit:1,compass:1,clock:1,medal:.98};
    const wanted=clock?.53*h:Math.min(w*(ratio[id]||.9),h*.534);
    const low=Math.min(w*.56,h*(['record','rest'].includes(id)?.24:.32));
    sizing.setProperty('--ph',Math.round(Math.max(low,Math.min(available,wanted)))+'px');
@@ -558,6 +590,10 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('keydown',e=>{
  if(dialog.open||e.metaKey||e.altKey||e.ctrlKey||e.target.matches?.('input[type=range]')||e.repeat)return;
+ if(e.key==='Escape'&&stage.querySelector('.boarding-pass[aria-pressed=true]')){
+   zoomPass(stage.querySelector('.boarding-pass'),false);
+   return;
+ }
  if(root.classList.contains('awake')&&e.key==='Escape'){openLamp();return}
  if(e.key==='Enter'&&!e.target.closest('button,a,input')){
    if(!at)startReading();

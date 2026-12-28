@@ -263,7 +263,7 @@
  #stage .crew-peaks{padding-top:1.15em}
  #stage .crew-peaks b{font-size:1.95em}
  #stage .later{margin-top:1.15em;font-size:max(12px,.89em)}
- body[data-page=words]{--cloth:#c5e4fe;--aw:158vw;--off:0px}
+ body[data-page=words]{--cloth:#c5e4fe}
  body[data-page=words] #stage .spread .copy{padding-bottom:3.5dvh}
  body[data-page=words] #stage .copy .prose{padding:0}
  body[data-page=words] #stage .story{margin-top:.63em}
@@ -271,7 +271,10 @@
  body[data-page=words] #stage h1{font-size:1.52em;line-height:1.32}
  body[data-page=words] #stage .quote-space{height:var(--ph)}
  body[data-page=words] #stage .mount,body[data-page=words] #world .land{top:var(--quote-y);bottom:auto}
- body[data-page=words]:not(.cover) #world .land.scene-words{mask-image:linear-gradient(transparent 0%,black 8%,black 80%,transparent 100%)}
+ body[data-page=words]:not(.cover) #world .land.scene-words{
+  mask-image:linear-gradient(transparent 0%,black 4%,black 90%,transparent 100%),linear-gradient(90deg,transparent,black min(var(--off),4%),black calc(100% - min(var(--off),5%)),transparent);
+  mask-composite:intersect
+ }
  body[data-page=words] #stage .habits{margin-top:.64em}
  body[data-page=words] #stage .habits dl{margin-top:.66em}
  body[data-page=words] #stage .habits dd{font-size:1.61em}

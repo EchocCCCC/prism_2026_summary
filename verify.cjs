@@ -178,20 +178,45 @@ async function run(browser){
    if(w/h>1.1&&['ports','habit'].includes(id)){
      const gap=await p.evaluate(()=>{
        const art=document.querySelector('.mount').getBoundingClientRect();
-       // The feather begins at 21% of the helm panorama and 23% of the calendar.
-       const hat=art.left+art.width*(document.body.dataset.page==='ports'?.21:.23);
+       // Use the leftmost feather in each source artwork.
+       const hat=art.left+art.width*(document.body.dataset.page==='ports'?.21:.045);
        return hat-document.querySelector('.prose').getBoundingClientRect().right;
      });
      assert(gap>=8,w+'px '+id+' data over captain');
    }
    if(id==='first'){
      assert.equal(await p.textContent('.time-together strong'),'457');
-     assert.equal(await p.locator('.mount .print').count(),0);
+     const card=p.locator('.boarding-pass');
+     assert.equal(await card.locator('.pass-period').textContent(),'2025.09.22 — 2026.12.22');
+     const small=await card.boundingBox();
+     assert(small.y>=0&&small.y+small.height<=(await p.locator('.visits').boundingBox()).y+2,'pass overlaps timeline');
+     await card.click();
+     const large=await card.boundingBox();
+     assert(large.width>small.width&&large.x>=0&&large.x+large.width<w&&large.y>=0&&large.y+large.height<h,w+'px zoomed pass clipped');
+     assert(large.y+large.height+4<(await p.locator('.visits time').first().boundingBox()).y,w+'px zoom over first date');
+     await p.keyboard.press('Escape');
+     assert.equal(await card.getAttribute('aria-pressed'),'false');
+     await card.blur();
      assert(await p.locator('.mount').evaluate(art=>{
        const r=art.getBoundingClientRect();
        const ratio=matchMedia('(max-aspect-ratio:11/10)').matches?909/1730:1672/941;
        return Math.abs(r.width/r.height-ratio)<.002;
      }),w+'px stretched captain');
+   }
+   if(['habit','compass','peak','words','letter'].includes(id)){
+     const ok=await p.evaluate(async()=>{
+       const img=document.querySelector('#world .land:last-child .panel.full img');
+       if(!img)return false;
+       await img.decode();
+       const r=img.getBoundingClientRect(),mount=document.querySelector('.mount').getBoundingClientRect();
+       return img.naturalHeight>=1200&&Math.abs(r.width/r.height-img.naturalWidth/img.naturalHeight)<.002&&
+         ['width','height','x','y'].every(k=>Math.abs(r[k]-mount[k])<1);
+     });
+     assert(ok,w+'px '+id+' cropped or stretched');
+     if(id==='letter'&&w/h<=1.1){
+       const room=await p.evaluate(()=>parseFloat(getComputedStyle(document.querySelector('#world'),':after').height)-document.querySelector('.sign').getBoundingClientRect().bottom);
+       assert(room>14,w+'px signature outside paper');
+     }
    }
    if(['first','habit','peak','rest','ports'].includes(id)){
      const hit=await p.locator('.thread-u,.helm').evaluate(element=>{
@@ -232,7 +257,7 @@ async function run(browser){
         const frame=document.querySelector('.scene-words').getBoundingClientRect();
         const title=document.querySelector('.copy h1').getBoundingClientRect();
         const data=document.querySelector('.habits').getBoundingClientRect();
-        if(speech.top<title.bottom||speech.bottom>data.top||Math.abs(frame.bottom-data.top)>24||Math.abs((speech.top+speech.bottom)/2-frame.top-.225*frame.height)>2)problem.push('speech bubble');
+        if(speech.top<title.bottom||speech.bottom>data.top||Math.abs(frame.bottom-data.top)>24||Math.abs((speech.top+speech.bottom)/2-frame.top-.226*frame.height)>2)problem.push('speech bubble');
       }
       return problem
    });

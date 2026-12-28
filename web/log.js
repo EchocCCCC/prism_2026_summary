@@ -68,7 +68,14 @@ function visitTimeline(){
 }
 const brief=(...items)=>items.filter(Boolean).map(t=>'<div class="brief">'+t+'</div>').join('');
 const meetingTitle=earlyMeet?
- `我们认识 <span class="time-together"><strong>${n(P.met)}</strong> 天</span>了`:'统计期内的第一次见面';
+ `<button class="boarding-pass" type="button" aria-pressed="false" title="放大工牌">
+    <img alt="" draggable="false" src="${art.passcard}">
+    <span class="time-together">
+      <span>我们已经认识了</span>
+      <span class="days-onboard"><strong>${n(P.met)}</strong> 天</span>
+      <span class="pass-period">${esc(P.first.slice(0,10))} — ${esc(P.end)}</span>
+    </span>
+  </button>`:'统计期内的第一次见面';
 add('first','登船那天',meetingTitle,visitTimeline());
 const samePeriod=P.previousWeb!=null&&P.previousWeb+P.web>0;
 add('ports','三个入口',`这一年，有 <b>${n(P.days)} 天</b><br>你捎来了消息`,
