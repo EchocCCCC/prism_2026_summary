@@ -215,6 +215,9 @@ async function run(browser){
  await p.goto(uri());
  const demo=JSON.parse(fs.readFileSync(path.join(base,'profile.json'),'utf8'));
  const {webText:demoText,companyLanguage:demoCompany}=demo;
+ assert.equal(demo.chat,186);
+ assert.equal(demo.textTotal,demo.web+demo.lark);
+ assert.equal(demoText.coverage,demo.textTotal);
  const wheelStates=[['全年',demo.total],['网页端',demo.web],['飞书端',demo.lark],['桌面端',demo.desktop]];
  const assertWheel=async(turn,notice=true)=>{
    const [label,count]=wheelStates[turn%wheelStates.length];
@@ -482,6 +485,10 @@ async function run(browser){
     assert(boats.every(Boolean),'boats must sit at personal value / company high');
     for(const text of ['还差','35','49','4,206','3,578','268','176','191','155','92.7%','3,568'])assert(article.includes(text));
   }
+  if(['topics','words','company'].includes(id)){
+   assert((await p.textContent('#stage .chapter')).includes('网页与飞书'));
+   assert.equal(await p.locator('#stage .scope').count(),0);
+  }
   if(id==='topics'){
    assert(article.includes('年度话题')&&article.includes('19 天提起')&&article.includes('SQL'));
    assert.equal((article.match(/周报/g)||[]).length,1);
@@ -581,8 +588,13 @@ async function run(browser){
       for(const [name] of [...demoText.topics,...demoText.terms])assert(text.includes(name));
       assert(text.includes('13 天'));
     }
+    if(['topics','words','company'].includes(id)){
+      assert((await opened.locator('summary').textContent()).includes('网页与飞书'));
+      for(const source of ['网页 Chat','网页 Coworks Pi','飞书 Pi（含群聊）','暂不含桌面端'])assert(text.includes(source));
+      assert(!text.includes('样本输入'));
+    }
     if(id==='company'){
-      assert(text.includes('公司词云')&&text.includes('网页 Chat'));
+      assert(text.includes('公司词云'));
       const headings=await opened.locator('h3').allTextContents();
       assert(headings.some(s=>s.includes('话题'))&&headings.some(s=>s.includes('口头禅')));
       const rows=await opened.locator('dl > div').evaluateAll(items=>items.map(row=>
@@ -616,6 +628,7 @@ async function run(browser){
    };
    await toggle('topics');
    const shown=await part('topics').innerText();
+   assert(shown.includes('网页与飞书')&&!shown.includes('网页 Chat'));
    assert(shown.includes('Excel · 19 天')&&shown.includes('SQL · 9 天')&&!shown.includes('周报 · 13 天'));
    const columns=await part('topics').locator('.grid .stack .md').allInnerTexts();
    assert.deepEqual(columns.flatMap(v=>v.split('\n')),demoText.topics.map(([t,c])=>t+' '+c+' 条'));
@@ -630,6 +643,7 @@ async function run(browser){
     await toggle(panel);
     if(panel==='words'){
       assert.equal(await part(panel).locator('details').count(),0);
+      assert((await part(panel).innerText()).includes('网页与飞书'));
       verifyExpressions(await part(panel).innerText());
       assert(await part(panel).evaluate(e=>e.scrollWidth<=e.clientWidth+1));
       if(w===390)await snap(panel,'words-card-'+w);
@@ -727,7 +741,10 @@ async function run(browser){
       assert.equal((data.match(/2026\.05\.01/g)||[]).length,1);
       assert(data.includes('10:45'));await closed()
     }
-    if(id==='topics'&&key==='small')assert((await p.innerText('body')).includes('16 / 186'));
+    if(id==='topics'&&key==='small'){
+      const total=await p.evaluate(()=>P.textTotal??P.chat);
+      assert((await p.innerText('body')).includes('16 / '+total));
+    }
     if(key==='small'&&['words','topics','first','ports'].includes(id)){
      for (const [width,height] of [[320,568],[390,844],[1366,820]]) {
        await p.setViewportSize({width,height});
@@ -779,6 +796,40 @@ async function run(browser){
  await see('topics');assert((await p.innerText('#stage')).includes('先聊代码'));
  await see('letter');assert((await p.innerText('#stage')).includes('再短一点'));
  const sample=JSON.parse(fs.readFileSync(path.join(base,'profile.json'),'utf8'));
+ // Partial coverage can exceed all web Chat messages. Legacy profiles retain their own denominator.
+ for(const [textTotal,coverage,scope] of [[463,300,'网页与飞书'],[undefined,150,'网页 Chat'],[undefined,186,'网页 Chat']]){
+   const total=textTotal??sample.chat,partial=coverage<total;
+   const letter='这几页里，你说过「再短一点」。\n我记住了。';
+   await patch({textTotal,webText:{coverage,topics:[['翻译',6],['写周报',5]],phrases:[['再短一点',3]],characters:720,letter}});
+   for(const id of ['topics','words','letter']){
+     await see(id);
+     const caption=p.locator('#stage .scope');
+     if(partial){
+       assert.equal(await caption.innerText(),scope+' · 已分析 '+coverage+' / '+total+' 条');
+       assert(!/年度话题|年度口头禅|累计输入/.test(await p.innerText('#stage')));
+     }else{
+       assert.equal(await caption.count(),0);
+       if(id!=='letter')assert((await p.textContent('#stage .chapter')).includes(scope));
+     }
+     if(id==='letter')assert.equal(await p.innerText('#stage .letter'),letter);
+   }
+   await see('company');
+   assert((await p.textContent('#stage .chapter')).includes(scope));
+   assert.equal(await p.locator('#stage .scope').count(),0);
+   await click('list');await click('ledger');
+   for(const id of ['topics','words','company']){
+     const entry=p.locator('dialog.ledger details[data-chapter="'+id+'"]');
+     const body=await entry.textContent();
+     assert((await entry.locator('summary').textContent()).includes(scope));
+     assert.equal(body.includes('飞书 Pi'),textTotal!==undefined);
+     assert.equal(body.includes(coverage+' / '+total),partial&&id!=='company');
+   }
+   await closed();
+ }
+ await patch({web:0,chat:0,lark:0,desktop:sample.total,textTotal:0,webText:{letter:'我在日志里记下了你的消息。\n共 92 天。'}});
+ await see('letter');assert((await p.innerText('#stage .letter')).includes('92 天'));
+ assert.equal(await p.locator('#stage .scope').count(),0);
+ assert(!await p.evaluate(()=>pages.some(item=>['topics','words'].includes(item.id))));
  // A two-item review, with no legacy aliases, controls order. Omit repeated words in the reading view.
  await patch({webText:{coverage:16,phrases:[['换个方向试试',3],['先把顺序倒过来',5]],
      annualChars:[['序',16],['帆',12],['桨',4]],starter:['先把顺序倒过来',4]}});
@@ -798,7 +849,7 @@ async function run(browser){
  for(const [text] of moreSayings)assert(fullSayings.includes(text));
  await closed();
  // An overlap affects the reading view, never the full measurements.
- await patch({webText:{coverage:186,topics:[['写周报',11],['翻译',11]],terms:[['周报',5],['Excel',3],['EXCEL',2]],
+ await patch({webText:{coverage:sample.textTotal,topics:[['写周报',11],['翻译',11]],terms:[['周报',5],['Excel',3],['EXCEL',2]],
     phrase:['再改改',5],starter:['再改改',3],annualChar:['改',12],characters:321}});
  await see('topics');
  await assertTopicCloud([['写周报',11],['翻译',11]]);
@@ -812,16 +863,16 @@ async function run(browser){
  const appendix=await p.innerText('dialog.ledger details[open]');
  assert(appendix.includes('常用字')&&appendix.includes('12 次')&&appendix.includes('常用开场'));
  await closed();
- await patch({webText:{coverage:186,topics:[['写周报',12]],terms:[['周报',4]]}});
+ await patch({webText:{coverage:sample.textTotal,topics:[['写周报',12]],terms:[['周报',4]]}});
  await see('topics');assert.equal(await p.innerText('.stamp strong'),'写周报');
  assert.equal(await p.locator('.topic-list').count(),0);
  // Without a separate keyword the leading topic must stay in the cloud.
  const tiedTopics=[['整理表格',21],['排查代码问题',21],['做演示文稿',13],['翻译',6],['写周报',6]];
- await patch({webText:{coverage:186,topics:tiedTopics}});
+ await patch({webText:{coverage:sample.textTotal,topics:tiedTopics}});
  await see('topics');await assertTopicCloud(tiedTopics);
  // Long custom labels and large numbers need to fit without dropping a topic.
  const longTopics=Array.from({length:10},(_,i)=>['梳理季度经营情况报'+String.fromCharCode(65+i),1200-i]);
- await patch({chat:20000,webText:{coverage:18000,
+ await patch({textTotal:20000,webText:{coverage:18000,
    topics:longTopics,
    terms:[['Python',12],['数据处理',10],['跨行业研究',9]]}});
  await see('topics');

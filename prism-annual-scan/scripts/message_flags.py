@@ -1,4 +1,7 @@
-"""元数据和网页正文采用相同的标记类型与排除规则。"""
+"""元数据与网页、飞书正文共用标记类型与排除规则。"""
+
+LARK_CLIENTS = ('lark', 'lark_private', 'lark_group')
+TEXT_CLIENTS = ('web_chat', 'web_coworks', *LARK_CLIENTS)
 
 EXCLUSIONS = (
     'is_auto', 'is_regeneration', 'is_retry', 'is_control', 'is_bot',
@@ -29,3 +32,10 @@ def lark_triggered(row, index):
     if type(turns) is not int:
         raise ValueError(f'第 {index} 条的 total_turns 须为整数。')
     return flag(row, 'triggered', index, default=True) and turns > 0
+
+
+def text_enabled(row, index):
+    """正文需要明确的本人入站角色，桌面端和来源未细分的 web 仅做元数据统计。"""
+    client = row.get('client')
+    return (client in TEXT_CLIENTS and row.get('role') == 'user' and not excluded(row, index)
+            and (client not in LARK_CLIENTS or lark_triggered(row, index)))

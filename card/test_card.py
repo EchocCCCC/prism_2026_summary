@@ -151,7 +151,7 @@ class FeishuTests(unittest.TestCase):
         self.assertIn('Excel · 2 天', topics)
         self.assertNotIn('sql', topics.casefold())
         self.assertNotIn('simple', topics.casefold())
-        self.assertIn('网页 Chat 共 186 条，仅 100 条可分析。', words)
+        self.assertIn('网页与飞书 共 463 条，仅 100 条可分析。', words)
         self.assertIn('「请给SQL」', words)
         self.assertEqual(words.casefold().count('simple'), 1)
         self.assertIn('**写**  4 次', words)
@@ -160,17 +160,17 @@ class FeishuTests(unittest.TestCase):
 
     def test_few_expressions_and_no_padding(self):
         d = data()
-        d['webText'] = dict(coverage=186, annualChars=[['填', 4], ['拆', 3]])
+        d['webText'] = dict(coverage=d['textTotal'], annualChars=[['填', 4], ['拆', 3]])
         words = panels_in(make_card(d)['body'])['panel_words']
         self.assertIn('书写习惯', dumps(words['header']))
         self.assertNotIn('口头禅', dumps(words))
         self.assertEqual(len(words['elements'][0]['columns']), 2)
-        d['webText'] = dict(coverage=186, phrases=[['继续', 4], ['继续', 4], ['再来一次', 3]])
+        d['webText'] = dict(coverage=d['textTotal'], phrases=[['继续', 4], ['继续', 4], ['再来一次', 3]])
         words = dumps(panels_in(make_card(d)['body'])['panel_words'])
         self.assertEqual(words.count('「继续」'), 1)
         self.assertIn('「再来一次」', words)
         self.assertNotIn('「再短一点」', words)
-        d['webText'] = dict(coverage=186, phrases=[], annualChars=[])
+        d['webText'] = dict(coverage=d['textTotal'], phrases=[], annualChars=[])
         self.assertNotIn('panel_words', panels_in(make_card(d)['body']))
 
     def test_weekly_record(self):
@@ -295,20 +295,54 @@ class FeishuTests(unittest.TestCase):
         self.assert_voice(card, COMICS)
         self.assertEqual(raw.count(COMICS['holiday']), 2)
 
-    def test_partial_web_coverage(self):
+    def test_partial_text_coverage(self):
+        for legacy, coverage in [(True, 150), (False, 186), (False, 300)]:
+            with self.subTest(legacy=legacy, coverage=coverage):
+                d = data()
+                if legacy:
+                    d.pop('textTotal')
+                d['webText']['coverage'] = coverage
+                total = '网页 Chat 共 186' if legacy else '网页与飞书 共 463'
+                sections = panels_in(make_card(d)['body'])
+                flagged = {key for key, panel in sections.items() if '条可分析' in dumps(panel)}
+                self.assertEqual(flagged, {'panel_words', 'panel_topics', 'panel_letter'})
+                for key in flagged:
+                    self.assertIn(f'{total} 条，仅 {coverage} 条可分析。', sections[key]['elements'][0]['content'])
+                self.assertIn('这些消息里', dumps(sections['panel_topics']['header']))
+                self.assertEqual(sections['panel_letter']['elements'][1]['content'], d['webText']['letter'])
+
+    def test_full_text_coverage(self):
+        for legacy, scope in [(False, '网页与飞书'), (True, '网页 Chat')]:
+            with self.subTest(scope=scope):
+                d = data()
+                if legacy:
+                    d.pop('textTotal')
+                    d['webText']['coverage'] = d['chat']
+                sections = panels_in(make_card(d)['body'])
+                self.assertIn(f'{scope} · 各话题的消息数', dumps(sections['panel_topics']))
+                self.assertIn(f'{scope} 输入', dumps(sections['panel_words']))
+                self.assertNotIn('条可分析', dumps(sections))
+                self.assertEqual(sections['panel_letter']['elements'][0]['content'], d['webText']['letter'])
+
+    def test_text_without_web_chat(self):
         d = data()
-        d['webText']['coverage'] = 150
-        panels = [x for x in make_card(d)['body']['elements'] if x['tag'] == 'collapsible_panel']
-        found = set()
-        for panel in panels:
-            key = panel['element_id']
-            if key in ('panel_words', 'panel_topics', 'panel_letter'):
-                self.assertIn('网页 Chat 共 186 条，仅 150 条可分析。', panel['elements'][0]['content'])
-                found.add(key)
-            else:
-                self.assertNotIn('条可分析', dumps(panel))
-        self.assertEqual(len(found), 3)
-        self.assertNotIn('条可分析', dumps(make_card(data())))
+        d.update(web=0, chat=0, lark=463, textTotal=463)
+        d['webText'] = dict(coverage=463, terms=[['Excel', 5]], phrases=[['再短一点', 3]])
+        sections = panels_in(make_card(d)['body'])
+        for key in ('panel_topics', 'panel_words'):
+            self.assertIn('统计范围为网页与飞书', dumps(sections[key]))
+            self.assertNotIn('网页 Chat', dumps(sections[key]))
+        d['webText']['coverage'] = 464
+        self.assertNotIn('panel_words', dumps(make_card(d)))
+
+    def test_usage_letter_without_text(self):
+        d = data()
+        body = '今年有 92 天收到你的消息。\n我把这几页折了个角。'
+        d.update(web=0, chat=0, lark=0, desktop=d['total'], textTotal=0, webText={'letter': body})
+        sections = panels_in(make_card(d)['body'])
+        self.assertNotIn('panel_words', sections)
+        self.assertNotIn('panel_topics', sections)
+        self.assertEqual(sections['panel_letter']['elements'][0]['content'], body)
 
     def test_word_units(self):
         d = data()
@@ -350,7 +384,7 @@ class FeishuTests(unittest.TestCase):
 
     def test_overlapping_words(self):
         d = data()
-        d['webText'] = dict(coverage=186, topics=[['排查 SQL 问题', 7]],
+        d['webText'] = dict(coverage=d['textTotal'], topics=[['排查 SQL 问题', 7]],
                             terms=[['sql', 4], ['帮我', 3], ['请写', 2]],
                             starter=['帮我', 8], phrase=['请写', 6], annualChar=['帮', 12])
         panels = panels_in(make_card(d)['body'])
@@ -358,7 +392,7 @@ class FeishuTests(unittest.TestCase):
         words = dumps(panels['panel_words'])
         self.assertIn('「帮我」开头', words)
         self.assertNotIn('**帮**  12 次', words)
-        d['webText'] = dict(coverage=186, phrase=['帮我', 8], starter=['帮我', 8],
+        d['webText'] = dict(coverage=d['textTotal'], phrase=['帮我', 8], starter=['帮我', 8],
                             terms=[['帮我', 4]], annualChar=['改', 63])
         panels = panels_in(make_card(d)['body'])
         self.assertNotIn('panel_topics', panels)
@@ -389,7 +423,7 @@ class FeishuTests(unittest.TestCase):
 
     def test_single_message(self):
         d = data()
-        d.update(demo=False, total=1, days=1, web=0, lark=1, desktop=0, chat=0,
+        d.update(demo=False, total=1, days=1, web=0, lark=1, desktop=0, chat=0, textTotal=1,
                  run=1, first=d['yearFirst'], firstPort='飞书端', yearPort='飞书端', met=4,
                  firstByPort=dict(web=None, desktop=None, lark=d['yearFirst']),
                  previousChat=0, previousWeb=0, first100=0, last100=0, returnTime=None, gapDays=0,

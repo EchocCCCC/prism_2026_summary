@@ -244,6 +244,10 @@ function rankings(){
 if(records.length)add('record','公司纪录','离公司纪录还差多少？',courses());
 else if(P.days>1)add('record','我的纪录','最长连续使用',writtenFigure(P.weeks,'周')+p(weekRange));
 // Only the foreground is condensed. The appendix keeps the original labels and counts.
+// Profiles made before textTotal only covered web Chat, even when other ports had messages.
+const textTotal=P.textTotal??P.chat, textScope=P.textTotal==null?'网页 Chat':'网页与飞书';
+const partialText=W.coverage>0&&W.coverage<textTotal;
+const topicLabel=partialText?'常聊话题':'年度话题', phraseLabel=partialText?'口头禅':'年度口头禅';
 const foldLabel=s=>(s||'').trim().toLowerCase();
 function languageItems(list,legacy,limit=3){
  const items=list??(legacy?[legacy]:[]),seen=new Set();
@@ -285,17 +289,18 @@ if(topics.length||terms.length||W.topicChange){
  const caption=rest.length?'<div class="also-mentioned">'+rest.map(([word,days])=>
   `<span>有 <b>${n(days)} 天</b>提到过 ${esc(word)}</span>`).join('')+'</div>':'';
  const title=single?`有 <b>${n(q[1])} 条消息</b>聊到了`:
-  q?(W.coverage<P.chat?'这些消息里，常聊什么？':'这一年，我们常聊什么？'):t?'你常提到哪些词？':'这一年，聊过什么？';
+  partialText?(q||!t?'这些消息里，常聊什么？':'这些消息里，常提到哪些词？'):
+  q?'这一年，我们常聊什么？':t?'你常提到哪些词？':'这一年，聊过什么？';
  const subjects=single?`<div class="single-topic"><strong>${esc(q[0])}</strong></div>`+line:
    line+topicChart(topics);
  const lens=t?t[0]:topics.length>1?topics.length:q?.[0];
- add('topics',q||W.topicChange?'年度话题':'关键词',title,
+ add('topics',q||W.topicChange?topicLabel:'关键词',title,
   (lens?hero(lens):'')+subjects+caption);
 }
 const writingData=!!(phrase||opener||letterChar||W.characters||W.longest||W.thanks);
 function habits(){
  const numbers=[
-  quote&&W.characters&&[W.coverage<P.chat?'已分析字数':'累计输入',W.characters,'字'],
+  quote&&W.characters&&[partialText?'已分析字数':'累计输入',W.characters,'字'],
   (quote||W.characters)&&W.longest&&['最长一条',W.longest,'字'],
   (quote||W.characters||W.longest)&&W.thanks&&['单独道谢',W.thanks,'次']
  ].filter(Boolean);
@@ -316,7 +321,7 @@ function habits(){
    ${stats?'<dl>'+stats+'</dl>':''}${openerLine}
   </section>`;
 }
-const wordLabel=phrase?'年度口头禅':opener?'常用开场':letterChar?'常用字':'书写习惯';
+const wordLabel=phrase?phraseLabel:opener?'常用开场':letterChar?'常用字':'书写习惯';
 const quote=phrase||opener||letterChar;
 const countOnly=W.characters?['你在这些消息里写了',n(W.characters)+' 字']:
  W.longest?['最长的那条消息，写了',n(W.longest)+' 字']:['你单独说「谢谢」的次数',n(W.thanks)+' 次'];

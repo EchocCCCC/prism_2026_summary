@@ -6,7 +6,7 @@
 python3 -B make.py --demo
 ```
 
-打开 `out/card.html`，点各行标题展开或收起，再点「查看完整版」进入 `out/full.html`。两个 HTML 放在同一目录。演示数据由模拟消息、模拟公司汇总和虚构的网页 Chat 分析结果组成。
+打开 `out/card.html`，点各行标题展开或收起，再点「查看完整版」进入 `out/full.html`。两个 HTML 放在同一目录。演示数据由模拟消息、模拟公司汇总和虚构的网页和飞书正文分析结果组成。
 
 每次明确选择 `--demo`、`--events` 或 `--profile` 其中一项。默认输出到当前工作目录的 `out/`。用 `--out` 为不同收件人分别指定目录。重新生成会覆盖该目录的以下四个同名文件，保留其他文件。
 
@@ -23,7 +23,7 @@ python3 -B make.py --demo
 
 ## 使用导出的消息
 
-已含 `firstByPort`、`previousWeb` 和 `windowSeconds=600` 的上一版个人资料可以继续使用。更早的资料无法用同一分钟的人数还原前后各 10 分钟内的去重人数，请重新导出或复用逐条元数据，运行新版 `scan.py`、`batch.py` 或 `make.py --events`。已核对的网页正文汇总仍可用 `--extra` 复用。
+已含 `firstByPort`、`previousWeb` 和 `windowSeconds=600` 的上一版个人资料可以继续使用。更早的资料无法用同一分钟的人数还原前后各 10 分钟内的去重人数，请重新导出或复用逐条元数据，运行新版 `scan.py`、`batch.py` 或 `make.py --events`。已核对的正文汇总仍可用 `--extra` 复用。
 
 ```sh
 python3 -B make.py --events events.jsonl --user u01 --out work/u01
@@ -34,7 +34,7 @@ python3 -B make.py --events events.jsonl --user u01 --out work/u01
 - 默认不计重新生成。若沿用早期网页 job_id 口径，先确认手动重新生成与自动重试标记，再在使用 `--events` 时加 `--include-web-regenerations`，正文不会重复计数。
 - 有全公司同期数据时加 `--company`。有完整历史时加 `--full-history`。两项同时使用需要全员完整历史。
 - 用 `--end 2026-12-22` 调整截止日，`--calendar company.json` 采用公司日历，`--threshold 5` 调整公司时段和比较人群的最低展示人数。
-- 有同一用户的 [网页 Chat 正文](prism-annual-scan/references/text.md)时，加 `--web web.jsonl`。若已有正文脚本生成的汇总，改用 `--extra extra.json`。文件由本地脚本处理，不会自动调用外部模型。
+- 有[归一化的正文](prism-annual-scan/references/text.md)时，加 `--texts texts.jsonl`，也兼容旧参数 `--web`。若已有正文脚本生成的汇总，改用 `--extra extra.json`。文件由本地脚本处理，不会自动调用外部模型。
 
 ## 用户年度心声中的 RSI 反馈数
 
@@ -56,7 +56,7 @@ python3 -B make.py --profile work/with-rsi/000001/profile.json --out preview/000
 在公司先按[执行指南](prism-annual-scan/references/handoff.md)核对数据源和口径。参考脚本的操作见[迭代扫描](prism-annual-scan/references/memory.md)。在技能目录内完成抽样、复核和增量同步。随后在项目根目录执行以下命令。使用当前完整的事件和正文文件，按清单选择个人编号。状态库只交给取数脚本，渲染时只传最后的个人资料。
 
 ```sh
-python3 -B prism-annual-scan/scripts/batch.py --company --events input/events.jsonl --web input/web.jsonl --memory work/memory --out work/final-01
+python3 -B prism-annual-scan/scripts/batch.py --company --events input/events.jsonl --texts input/texts.jsonl --memory work/memory --out work/final-01
 python3 -B make.py --profile work/final-01/000001/profile.json --out preview/000001
 ```
 
@@ -64,9 +64,9 @@ python3 -B make.py --profile work/final-01/000001/profile.json --out preview/000
 
 年度话题最多 10 个，每个至少 2 条消息且跨 2 天。每条消息最多归入一个话题。关键词按出现天数取前 3 个。
 
-个人口头禅按本人网页 Chat 消息的原话统计，迭代版数据附页最多 10 句，旧版仍最多 3 句。每句至少命中 3 条消息。常用字从实际输入中选最多 3 个，每个字至少出现 3 次。两类都须跨至少 2 天，不足时不补。候选和报告可能包含原话，先脱敏并在内网处理。
+个人口头禅按本人合并后的有效消息原话统计，迭代版数据附页最多 10 句，旧版仍最多 3 句。每句至少命中 3 条消息。常用字从实际输入中选最多 3 个，每个字至少出现 3 次。两类都须跨至少 2 天，不足时不补。候选和报告可能包含原话，先脱敏并在内网处理。
 
-旧版 `--profile` 和 `--extra` 可继续使用。要获取新增结果，用新版脚本和原网页 Chat 正文重新生成，保留原先的用户、日期、公司范围和词表，按新候选重新复核。
+旧版 `--profile` 和 `--extra` 可继续使用。要获取新增结果，用新版脚本和当前三路正文重新生成，保留原先的用户、日期、公司范围和词表，按新候选重新复核。
 
 ```sh
 python3 -B make.py --events events.jsonl --user u01 --web web.jsonl --out work/u01-v2
@@ -88,15 +88,45 @@ python3 -B make.py --profile work/final/000001/profile.json --out preview/000001
 
 已完成全员统计时，两轮可将 `--events events.jsonl --web web.jsonl` 换成 `--from-manifest work/old/manifest.json`。复用旧批次只能统计当时保存下来的口头禅，无法补出未入选个人前三的说法。完整正文扫描还可统计不同人各自只说了一次的相近表达。
 
+## 合并三路正文
+
+网页普通 Chat 读取用户文本。网页 Coworks、飞书私聊与群聊读取 Pi 会话中本人当次发送的内容。桌面端暂时没有正文。使用[内网字段对照](prism-annual-scan/references/text.md)先确认实际发送者、入口和原消息 ID，移除系统拼接、他人引用与历史重放。三个文件都按 `user` 升序，已合并的扁平文件可以直接传给 `--texts`。
+
+```sh
+python3 -B prism-annual-scan/scripts/prepare_texts.py --chat input/chat.jsonl --coworks input/coworks.jsonl --lark input/lark.jsonl --out work/texts.jsonl
+python3 -B make.py --events input/events.jsonl --user u01 --texts work/texts.jsonl --out preview/u01
+```
+
+新资料按 `webText.coverage / textTotal` 计算覆盖率。模拟年报里，网页 Chat 186 条、Coworks 60 条、飞书 217 条，合计 463 条。桌面端 165 条只进入三端使用统计。旧资料如果没有 `textTotal` 就沿用 `chat` 作为旧分母。要计入 Pi 内容请从同一批元数据和三路正文重新扫数。
+
 ## 船长来信如何生成
+
+### 用独立技能写信
+
+完成最终扫数后，使用 [船长来信](prism-captain-letter/SKILL.md)。两项技能文件夹应并排放置。可以直接交给获准的内部智能体，脚本本身不访问模型。单人用该人的资料，批量用最终清单。两者只选一条准备命令，状态文件放在原批次之外。
+
+```sh
+python3 -B prism-captain-letter/scripts/letters.py --state private/person.sqlite3 prepare --profile work/u01/profile.json
+python3 -B prism-captain-letter/scripts/letters.py --state private/team.sqlite3 prepare --manifest work/final/manifest.json
+```
+
+让智能体以同一状态文件执行 [取材、写作、核对和另存](prism-captain-letter/references/run.md)。仅运行准备命令不会生成 AI 文案。新目录使用与原件相同的身份映射，网页与飞书只读取本人的 `webText.letter`。没有正文时，纯统计信也用这一字段，保留原有覆盖口径。需要使用本包新版校验器和卡片构建器。
+
+```sh
+python3 -B make.py --profile work/with-letters/profile.json --out preview/person
+```
+
+批次示例路径改为 `work/with-letters/000001/profile.json`，编号以新清单为准。预览打开 `full.html#letter` 和 `card.html` 的来信折叠区。
+
+### 未调用写信技能时
 
 迭代版按核实过的话题、口头禅、频次和上下半年变化生成回信。旧规则版的写法见下。
 
-演示版的信取自模拟汇总。使用 `--events` 和 `--web` 时，本地脚本会从个人的网页 Chat 中统计话题、关键词与常说短句。默认写信无需模型，卡片和网页版共用 `profile.json` 里的 `webText.letter`。
+演示版的信取自模拟汇总。使用 `--events` 和 `--web` 时，本地脚本会从本人的网页和飞书输入中统计话题、关键词与常说短句。默认写信无需模型，卡片和网页版共用 `profile.json` 里的 `webText.letter`。
 
 - 先选一件值得写的事。上下半年的第一话题各自明确且发生变化时写变化，否则取常见话题。没有话题时可用关键词或口头禅。
 - 有跨至少两天、出现在至少三条消息里的候选口头禅时，可在信中引用。遇到「再短一点」等表达会用短句回应。结尾按主要话题选一句祝福。
-- 只有部分网页 Chat 正文时，脚本只描述已分析的几页。没有足够线索时，飞书卡片省略来信。若汇总仅有 `webText.oneLine`，两端都使用该句。两者均缺时，网页版按使用天数写一段简短致谢。
+- 只有部分有效正文时，脚本只描述已分析的几页。没有足够线索时，飞书卡片省略来信。若汇总仅有 `webText.oneLine`，两端都使用该句。两者均缺时，网页版按使用天数写一段简短致谢。
 
 ## 可选的 AI 复核和回信
 

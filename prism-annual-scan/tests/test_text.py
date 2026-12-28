@@ -7,7 +7,7 @@ import unittest
 
 SCRIPTS = Path(__file__).resolve().parents[1]/'scripts'
 sys.path.insert(0,str(SCRIPTS))
-from text_scan import PHRASES, extract, make_extra, read_rows
+from text_scan import PHRASES, extract, make_extra, proof, read_rows
 
 
 def messages(*texts):
@@ -36,6 +36,7 @@ class WebTextTests(unittest.TestCase):
             result = make_data(SCRIPTS/'fixtures/events.json','demo',fp)
             self.assertTrue(result['demo'])
             self.assertEqual(result['chat'],186)
+            self.assertEqual(result['textTotal'],463)
             combined = result['webText']
             counts = lambda d: {k:v for k,v in d.items() if k not in ('oneLine','letter')}
             self.assertEqual(counts(combined),counts(data))
@@ -50,8 +51,8 @@ class WebTextTests(unittest.TestCase):
 
     def test_scope(self):
         r = messages('谢谢。')[0]
-        changes = [{'user':'v'},{'role':'assistant'},{'role':'system'},{'client':'web_coworks'},
-                   {'client':'lark'},{'client':'desktop'},{'client':'web'},{'is_auto':True},
+        changes = [{'user':'v'},{'role':'assistant'},{'role':'system'},{'client':'web_coworks','role':'tool'},
+                   {'client':'lark','total_turns':0},{'client':'desktop'},{'client':'web'},{'is_auto':True},
                    {'is_regeneration':True},{'ts':'2025-12-31 23:59:59'},{'ts':'2026-12-23 00:00:00'},
                    {'text':'  '},{'role':None},{'text':None},{'is_retry':True},{'is_shared':True},
                    {'text':'/new'},{'is_test':True},{'is_anonymous':True}]
@@ -62,6 +63,22 @@ class WebTextTests(unittest.TestCase):
         for delta in ({'id':None},{'ts':'bad date'},{'text':'不同内容'},{'is_paste':True}):
             with self.assertRaises(ValueError):
                 extract([r,dict(r,**delta)],'u')
+
+    def test_shared_message_ids_across_sources(self):
+        clients = ('web_chat','web_coworks','lark_private','lark_group','lark')
+        rows = [dict(r, client=c, id='same') for c, r in
+                zip(clients, messages(*['帮我写周报，再短一点']*5))]
+        # Same ID and timestamp are still separate messages on different clients.
+        rows[-1]['ts'] = rows[-2]['ts']
+        out = make_extra(rows + rows[::-1], 'u')
+        self.assertEqual(out['webProof'], sorted({proof(r) for r in rows}))
+        self.assertEqual(len(out['webProof']), 5)
+        self.assertEqual(out['webText']['coverage'], 5)
+        self.assertEqual(out['webText']['phrases'], [['再短一点',5]])
+        self.assertEqual(out['webText']['terms'], [['周报',4]])
+        self.assertEqual(out['webText']['topics'], [['写周报',5]])
+        with self.assertRaises(ValueError):
+            make_extra(rows + [dict(rows[-1],text='报错了')], 'u')
 
     def test_repetition_and_sparse_days(self):
         rows = messages(*(['帮我改改周报，再短一点，再短一点。']*4))
@@ -131,7 +148,7 @@ class WebTextTests(unittest.TestCase):
                     '你太蠢了，https://example.com','邮件原文：你太蠢了','你的工号是多少')
         rows = messages(*filtered)
         for change in ({'is_paste':True},{'is_auto':True},{'role':'assistant'},
-                       {'client':'lark'},{'user':'v'},{'client':'desktop'}):
+                       {'client':'lark','triggered':False},{'user':'v'},{'client':'desktop'}):
             rows.append(dict(rows[0],id=str(len(rows)),text='你太蠢了',**change))
         out = []
         make_extra(rows,'u',phrase_sink=lambda user, words:out.append((user, words)))
@@ -273,10 +290,11 @@ class WebTextTests(unittest.TestCase):
             rows = messages('写周报','写周报','写周报')
             blob = '\n'.join(json.dumps(row) for row in rows)
             source.write_text(blob,encoding='utf-8-sig')
-            cmd = [sys.executable,'-B',str(SCRIPTS/'text_scan.py'),'--user','u',
-                   '--input',str(source),'--output']
-            subprocess.run(cmd+[str(target),'--review-out',str(queue)],check=True)
-            self.assertEqual(json.loads(target.read_text(encoding='utf-8')),make_extra(rows,'u'))
+            for option in ('--input','--texts'):
+                cmd = [sys.executable,'-B',str(SCRIPTS/'text_scan.py'),'--user','u',
+                       option,str(source),'--output']
+                subprocess.run(cmd+[str(target),'--review-out',str(queue)],check=True)
+                self.assertEqual(json.loads(target.read_text(encoding='utf-8')),make_extra(rows,'u'))
             self.assertTrue(json.loads(queue.read_text(encoding='utf-8'))['groups'])
             self.assertNotEqual(subprocess.run(cmd+[str(source)],capture_output=True).returncode,0)
             self.assertEqual(source.read_text(encoding='utf-8-sig'),blob)

@@ -14,7 +14,7 @@ def parser():
     p.add_argument('--state',required=True,type=Path,help='本年报专用的私有工作目录')
     commands=p.add_subparsers(dest='command',required=True)
     sync=commands.add_parser('sync',help='导入完整快照，或显式追加差量')
-    sync.add_argument('--web',required=True,type=Path)
+    sync.add_argument('--web','--texts',required=True,type=Path,help='网页 Chat、网页 Coworks 和飞书 Pi 的本人消息')
     sync.add_argument('--end')
     sync.add_argument('--user',help='只导入该归并代号，并将状态目录锁定在此人范围')
     sync.add_argument('--delta',action='store_true')

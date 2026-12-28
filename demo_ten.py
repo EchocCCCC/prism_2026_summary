@@ -25,12 +25,12 @@ items = [
  ('11-19 14:03:14', 'web_chat', '按数量从多到少排一下。'),
  ('11-28 10:58:18', 'desktop', ''),
  ('11-28 11:20:22', 'web_chat', '这周的进展怎么写得更简短？'),
- ('12-03 15:27:18', 'lark_private', ''),
+ ('12-03 15:27:18', 'lark_private', '换个更简短的标题。'),
 ]
 who = 'synthetic-only'
 me = [dict(user=who,id=str(i),client=client,ts='2026-'+stamp,role='user')
       for i,(stamp,client,_) in enumerate(items,1)]
-chat = [dict(row,text=item[2]) for row,item in zip(me,items) if item[1]=='web_chat']
+chat = [dict(row,text=item[2]) for row,item in zip(me,items) if item[2]]
 center = datetime.fromisoformat(me[-1]['ts'])
 
 def colleagues(small):

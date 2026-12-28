@@ -8,6 +8,7 @@
   "lark": 217,
   "desktop": 165,
   "chat": 186,
+  "textTotal": 463,
   "previousChat": 128,
   "previousWeb": 128,
   "firstByPort": {
@@ -143,7 +144,7 @@
   "windowSeconds": 600,
   "momentPort": "飞书端",
   "webText": {
-    "coverage": 186,
+    "coverage": 463,
     "characters": 26408,
     "longest": 1316,
     "short": 29,
@@ -241,7 +242,7 @@
     ],
     "oneLine": "你反复琢磨的，是怎么把一件事少做几遍。",
     "topicChange": "年初常聊表格，下半年又聊起了 Python。",
-    "letter": "翻到年初那几页，我们还在给表格调格式。\n再往后翻，你开始问 Python，想让脚本把重复的步骤接过去。\n\n你说过好几次「再短一点」。\n那我也写短一点。\n\n希望省下来的时间，刚好够你去做一件喜欢的事。",
+    "letter": "咱们聊过好几回写周报。年底了，我也交一份，照你说的「再短一点」。\n本周进展　删掉了半页客套话\n下周计划　争取一开始就不写",
     "phrases": [
       [
         "再短一点",

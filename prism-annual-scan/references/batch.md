@@ -1,26 +1,30 @@
 # 全员批量执行与核对
 
-**有网页 Chat 正文时，先读[公司执行指南](handoff.md)，再按[迭代扫描命令](memory.md)操作**。先用 `memory.py` 建库、抽样和分批复核，再为下方全员正式命令加 `--memory ../work/memory`。仅元数据时省略 `--web` 和 `--memory`。下方不带 `--memory` 的正文示例用于验证旧规则版。
+**有网页 Chat、网页 Coworks Pi 或飞书 Pi 正文时，先读[公司执行指南](handoff.md)，再按[迭代扫描命令](memory.md)操作**。先用 `memory.py` 建库、抽样和分批复核，再为下方全员正式命令加 `--memory ../work/memory`。仅元数据时省略 `--texts` 和 `--memory`。下方不带 `--memory` 的正文示例用于验证旧规则版。
 
-解压后进入 `prism-annual-scan` 根目录。仅需 Python 3.9+ 标准库。脚本只处理本地导出，无需密钥或联网。需要生成飞书卡片和 HTML 时另用完整交接包。
+解压后进入 `prism-annual-scan` 根目录。仅需 Python 3.9+ 标准库。脚本只处理本地导出，无需密钥或联网。`--texts` 使用合并后的正文文件，旧参数 `--web` 是同一选项的别名。需要生成飞书卡片和 HTML 时另用完整交接包。
 
 ## 先在本地检查
 
 ```sh
 python3 -B -m unittest discover -s tests -q
-python3 -B scripts/batch.py --company --events scripts/fixtures/events.json --web scripts/fixtures/web.json --out ../work/trial-01
+python3 -B scripts/batch.py --company --events scripts/fixtures/events.json --texts scripts/fixtures/web.json --out ../work/trial-01
 ```
 
-试跑应产生一份带 `demo=true` 的个人资料，合计 628 条，92 天，最长连续 14 周。正文覆盖 16/186 条，口头禅「再短一点」命中 3 条。只有一人，默认不显示公司比较。独立的 `scan.py --demo` 使用虚构的完整汇总，数值与这份小样本有区别。
+试跑应产生一份带 `demo=true` 的个人资料，合计 628 条，92 天，最长连续 14 周。`web.json` 仅含 16 条网页 Chat 样本。网页 Chat 186 条、Coworks 60 条、飞书 217 条，桌面 165 条仅计使用量。正文覆盖 16/463 条，口头禅「再短一点」命中 3 条。只有一人，默认不显示公司比较。独立的 `scan.py --demo` 使用虚构的完整汇总，正文覆盖 463/463 条。
+
+## 扫数和写信的交接点
+
+需要船长来信时，完成下面的统计、语义复核与可选补录后，用 `$prism-captain-letter` 读取最终批次的 `manifest.json`。在[新目录出报](letter.md)，不修改原批次。内容变化或撤回后用更新的资料重新写信。
 
 ## 使用公司导出
 
-1. 先按[三端字段和口径](events.md)完成身份归并、账号排除和事件标记。元数据覆盖同期主动使用者。桌面匿名记录不补量。若有本人网页 Chat 正文，按[语言提取](text.md)另备一份文件。两份文件使用相同的代号、消息 ID 和北京时间。
-2. 大文件使用 UTF-8 JSONL。两份文件分别按 `user` 字符串升序连续排列，遵循 Unicode 码点顺序，建议代号使用固定宽度的英数字。个人组内不用按时间排序。逆序、正文用户缺少元数据或时间和 ID 对不上都会停止。JSON 数组也支持，但需整份载入内存。
-3. 用本次独立的私有输出路径运行下列命令。没有网页正文时去掉 `--web` 和它的路径。仅在已有全员完整历史时加 `--full-history`。需要使用公司日历时加 `--calendar company.json`。默认截止 2026-12-22，支持 `--end`。如统计网页手动重新生成，按上一节链接核对标记与开关。
+1. 先按[三端字段和口径](events.md)完成身份归并、账号排除和事件标记。元数据覆盖同期主动使用者。桌面匿名记录不补量。按[正文导出规范](text.md#换用公司导出)合并网页 Chat、网页 Coworks 和飞书私聊、群聊的原始输入。两份文件使用相同的代号、入口、消息 ID 和北京时间。
+2. 大文件使用 UTF-8 JSONL。两份文件分别按 `user` 字符串升序连续排列，遵循 Unicode 码点顺序，建议代号使用固定宽度的英数字。个人组内不用按时间排序。逆序、正文用户缺少元数据或入口、时间、ID 对不上都会停止。JSON 数组也支持，但需整份载入内存。
+3. 用本次独立的私有输出路径运行下列命令。没有可用正文时去掉 `--texts` 和它的路径。仅在已有全员完整历史时加 `--full-history`。需要使用公司日历时加 `--calendar company.json`。默认截止 2026-12-22，支持 `--end`。如统计网页手动重新生成，按上一节链接核对标记与开关。
 
 ```sh
-python3 -B scripts/batch.py --events ../input/events.jsonl --web ../input/web.jsonl --company --out ../work/run-01
+python3 -B scripts/batch.py --events ../input/events.jsonl --texts ../work/texts.jsonl --company --out ../work/run-01
 ```
 
 未指定 `--memory` 的批量运行用旧离线规则，逐人独立提取最多 3 句口头禅和 3 个常用字。输入须先脱敏，报告可能包含该用户的原话。`--lexicon` 可补充审核过的通用词。需要模型复核时先选取获准的个人样本，按单人流程复核并重算。勿将原始消息、个人短句、身份映射或文件目录交给外部服务。
@@ -52,7 +56,7 @@ python3 -B scripts/batch.py --company --from-manifest ../work/run-01/manifest.js
 
 迭代版从个人样本试归组，扩展个人后再按全部有效证据汇总。内部候选不限前十。每人每组一票，出报时各类取前十。个人口头禅主画面和飞书保留前 3，数据附页最多 10 句。用 `--from-manifest` 复用带有 `languageSource=memory` 的批次时保留原公司词云。调整分组请在状态库中执行 `revisit`，再用当前完整输入和 `--memory` 出报。
 
-旧规则版有网页正文时，批量脚本把每人的年度话题和公司范围内相近的口头禅分别按人数汇总。每类最多展示 10 项，每项至少达到本批 `--threshold` 人，默认 5 人。个人词频和公司人数分开。用词云中的代表说法查看相近表达人数，不能据此认定所有人都打过相同的字。语义复核按[口头禅聚类步骤](phrase-clusters.md)执行。
+旧规则版有可用正文时，批量脚本把每人的年度话题和公司范围内相近的口头禅分别按人数汇总。每类最多展示 10 项，每项至少达到本批 `--threshold` 人，默认 5 人。个人词频和公司人数分开。用词云中的代表说法查看相近表达人数，不能据此认定所有人都打过相同的字。语义复核按[口头禅聚类步骤](phrase-clusters.md)执行。
 
 有旧版完整批次时可以保留原目录，用现成资料生成新批次。不会重新扫描正文，未入选个人口头禅的说法无法还原。若需要覆盖只说过一次的反馈，使用上面的原始输入流程。
 
@@ -62,7 +66,7 @@ python3 -B scripts/batch.py --company --from-manifest ../work/run-01/manifest.js
 
 ## 核对成功批次
 
-只用退出码为 0 的新目录。`manifest.json` 的 `profiles` 记录本批归并代号和相对路径，`webCoverage`、`webChat` 记录正文覆盖条数和可分析的 Chat 消息总数。仅有历史记录的用户不生成当年报告。编号只在本批次内有效，严禁按文件顺序或上批编号分发。个人资料不包含代号、完整消息记录、消息 ID 或校验列表，入选口头禅可能是本人原话。
+只用退出码为 0 的新目录。`manifest.json` 的 `profiles` 记录本批归并代号和相对路径，`webChat` 为全员网页 Chat 原始发送条数，`textTotal` 为全员可分析来源的原始发送总条数，`webCoverage` 为全员实际对齐的正文总条数。核对清单与各人 `chat`、`textTotal`、`webText.coverage` 之和，缺失的覆盖数按 0 计。旧清单或旧个人资料缺少 `textTotal` 时，分母分别沿用 `webChat` 或 `chat`。仅有历史记录的用户不生成当年报告。编号只在本批次内有效，严禁按文件顺序或上批编号分发。个人资料不包含代号、完整消息记录、消息 ID 或校验列表，入选口头禅可能是本人原话。
 
 核对总人数、三端合计、三端首次、正文覆盖率以及所选日期范围。启用完整历史时确认网页同期包含 Coworks。旧版分钟人数不能用于新版前后各 10 分钟的统计，请重新扫数。抽检至少一位多端用户和一位缺正文的用户。低于展示人数门槛时公司纪录自动隐藏。发现不一致时先修正输入，另选新目录重跑。保留上次成功目录直至完成核验。脚本使用私有目录暂存并在成功后整体改名，POSIX 上新建目录权限为 0700，资料为 0600。
 

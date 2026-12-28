@@ -6,7 +6,7 @@ from pathlib import Path
 import re
 
 from annual_stats import CLIENTS, aggregate, dateof, read, week, weekly_run
-from message_flags import excluded, lark_triggered
+from message_flags import TEXT_CLIENTS, excluded, lark_triggered
 from open_candidates import valid_phrase, valid_topic
 from text_scan import EXPRESSION_LIMIT, TERM_LIMIT, TOPIC_LIMIT, proof, read_rows
 
@@ -63,7 +63,7 @@ def read_rsi_counts(path, end):
 
 
 def events_of(path, person, end, history, include_web_regenerations=False):
-    """仅保留目标范围内的必要字段。镜像须共享去重 ID，不能直接用 session。"""
+    """仅保留目标范围内的必要字段。独立入口按消息 ID 分开计数。镜像在上游归回原始入口。"""
     yield from filter_events(read_rows(path), person, end, history, include_web_regenerations)
 
 
@@ -95,13 +95,13 @@ def filter_events(rows, person, end, history, include_web_regenerations=False):
             raise ValueError(f'第 {i} 条请用北京时间 YYYY-MM-DD HH:MM:SS。') from None
         if ts[:10] > end or (not history and ts[:10] < START):
             continue
-        key = user, mid
+        key = user, client, mid
         regen = bool(row.get("is_regeneration"))
         if key in seen:
-            if seen[key] != (client, ts, regen):
-                raise ValueError(f'第 {i} 条消息与先前相同用户和 ID 的时间、入口或重新生成标记冲突。')
+            if seen[key] != (ts, regen):
+                raise ValueError(f'第 {i} 条消息与先前同一用户、入口和 ID 的时间或重新生成标记冲突。')
             continue
-        seen[key] = client, ts, regen
+        seen[key] = ts, regen
         event = dict(user=user, id=mid, ts=ts, client=client)
         if regen:
             event['is_regeneration'] = True
@@ -239,7 +239,7 @@ def safe_text(source, chat):
     number = lambda n: type(n) is int and n >= 0
     n = source.get('coverage')
     if not number(n) or n > chat:
-        raise ValueError('正文覆盖数超出可用网页 Chat 消息数。')
+        raise ValueError('正文覆盖数超出可取正文的网页和飞书消息数。')
     if not n:
         if any(k in source for k in ('phrases','phrase','annualChars','annualChar')):
             raise ValueError('没有可用正文时不能提供口头禅或常用字。')
@@ -295,7 +295,7 @@ def safe_text(source, chat):
             result[plural] = items
     for k in ('short','long','english','shorter','detail','polite','thanks'):
         if result.get(k, 0) > n:
-            raise ValueError('网页消息分类条数超出正文覆盖数。')
+            raise ValueError('消息分类条数超出正文覆盖数。')
     if (result.get('short', 0) + result.get('long', 0) > n
             or any(result.get(k, [None, 0])[1] > n for k in ('starter','format'))
             or result.get('months', ['',0])[1] > min(12, n)
@@ -309,7 +309,7 @@ def safe_text(source, chat):
 
 
 def scoped_text(source, chat):
-    """正文只覆盖部分网页消息时，保留样本计数，不外推全年或上下半年。"""
+    """正文只覆盖部分消息时，保留样本计数，不外推全年或上下半年。"""
     result = safe_text(source, chat)
     if not result or result['coverage'] == chat:
         return result
@@ -394,6 +394,8 @@ def profile_from_rows(personal, user, cal, end, full_history, attrs, is_sample,
     s = aggregate(personal, user, cal, end=end)
     if s is None:
         raise ValueError('该用户在统计期内没有有效消息。')
+    eligible = [r for r in personal if r['client'] in TEXT_CLIENTS
+                and not r.get('is_regeneration') and r['ts'][:10] >= START]
     if attrs is not None:
         if not isinstance(attrs, dict) or attrs.get('user') != user or attrs.get('end') != end:
             raise ValueError('附加汇总与当前用户或统计截止日期不符。')
@@ -402,11 +404,11 @@ def profile_from_rows(personal, user, cal, end, full_history, attrs, is_sample,
         if not demo:
             supplied = attrs.get('webProof')
             expected = attrs['webText'].get('coverage', 0)
-            actual = {proof(row) for row in personal if row['client']=='web_chat' and not row.get('is_regeneration') and row['ts'][:10]>=START}
+            actual = {proof(row) for row in eligible}
             if (not isinstance(supplied,list) or type(expected) is not int or len(supplied)!=expected
                     or not all(isinstance(v,str) for v in supplied)
                     or len(set(supplied))!=expected or not set(supplied)<=actual):
-                raise ValueError('网页正文与消息元数据未对齐，请用本批数据重新生成含 webProof 的汇总。')
+                raise ValueError('正文与消息元数据未对齐，请用本批数据重新生成含 webProof 的汇总。')
     else:
         attrs = {}
     first, jan, nth = s['first'], s['yearFirst'], s['nth']
@@ -433,7 +435,7 @@ def profile_from_rows(personal, user, cal, end, full_history, attrs, is_sample,
     result = dict(
         demo=is_sample, start=day(s['start']), end=day(s['end']), days=s['days'], total=s['total'],
         web=labels['网页端'], lark=labels['飞书端'], desktop=labels['桌面端'],
-        chat=s['chat'], previousChat=previous_chat if full_history else None,
+        chat=s['chat'], textTotal=len(eligible), previousChat=previous_chat if full_history else None,
         previousWeb=previous_web if full_history else None,
         firstByPort={key: moment(first_by_label[label]) if label in first_by_label else None
                      for key, label in PORTS.items()},
@@ -462,7 +464,7 @@ def profile_from_rows(personal, user, cal, end, full_history, attrs, is_sample,
         burstEnd=et.strftime('%H:%M') if bt.date() == et.date() else '24:00',
         milestone=s['milestone'], moment=moment(nth), windowSeconds=WINDOW_SECONDS,
         momentPort=None if s['tied'] else CLIENTS[nth['client']],
-        webText=scoped_text(attrs.get('webText'),s['chat']),
+        webText=scoped_text(attrs.get('webText'),len(eligible)),
         **company_fields(group,mine,threshold,full_history)
     )
     if demo and 'rsiFeedbackCount' in attrs:
@@ -510,12 +512,28 @@ def verify_profile(data):
     if (type(data.get('windowSeconds')) is not int or data['windowSeconds'] != WINDOW_SECONDS
             or not {'firstByPort','previousWeb'} <= data.keys()):
         raise ValueError('个人资料版本或统计口径不匹配。旧版无法还原三端首次、网页同期和前后各 10 分钟的人数，请用新版 scan.py 或 batch.py 重新扫数。')
-    if type(data.get('demo')) is not bool or set(data) - {'companyLanguage','rsiFeedbackCount'} != PROFILE_FIELDS:
+    if type(data.get('demo')) is not bool or set(data) - {'companyLanguage','rsiFeedbackCount','textTotal'} != PROFILE_FIELDS:
         raise ValueError('需要本包 scan.py 生成的完整个人资料，不能加入额外标识或正文。')
     if 'rsiFeedbackCount' in data:
         validate_rsi_count(data['rsiFeedbackCount'])
-    if safe_text(data['webText'],data['chat']) != data['webText']:
-        raise ValueError('请核对网页 Chat 汇总和回信，去除未审核字段。')
+    # 旧资料只有网页 Chat，不能从端总量反推其余正文的有效条数。
+    eligible = data.get('textTotal', data['chat'])
+    if (any(type(data[k]) is not int or data[k] < 0 for k in ('chat','web','lark','desktop','total'))
+            or data['total'] != data['web'] + data['lark'] + data['desktop']
+            or type(eligible) is not int or data['chat'] > data['web']
+            or not data['chat'] <= eligible <= data['web'] + data['lark']
+            or ('textTotal' in data and eligible < data['chat'] + data['lark'])):
+        raise ValueError('请核对三端总数、网页 Chat 和可取正文的消息条数。')
+    text = data['webText']
+    # 只有最终副本允许纯统计信。原始 --extra 与 scoped_text 仍要求正文证据。
+    if isinstance(text, dict) and set(text) == {'letter'}:
+        letter = text['letter']
+        if (not isinstance(letter, str) or not 1 <= len(letter) <= 140
+                or not letter.strip() or letter != letter.strip()
+                or re.search(r'[<>\x00-\x09\x0b-\x1f\x7f\[\]{}*|\x60@\\「」]|https?://|\d{7,}', letter, re.I)):
+            raise ValueError('纯统计回信只能是无引语的短文本。')
+    elif safe_text(text, eligible) != text:
+        raise ValueError('请核对正文汇总和回信，去除未审核字段。')
 
     def parse_day(value):
         day = datetime.strptime(value, '%Y.%m.%d').date()
@@ -601,7 +619,7 @@ def main():
         reject_aliases(inputs, [target])
         data = make_data(**a)
         write_json(target, data)
-        print(f"网页 Chat 正文覆盖 {data['webText'].get('coverage',0)}/{data['chat']} 条。")
+        print(f"网页与飞书正文覆盖 {data['webText'].get('coverage',0)}/{data['textTotal']} 条。")
         if a['company'] and data['records'] is None:
             print("当前人数未达到公司展示门槛，已省略同期纪录。")
     except (ValueError, OSError) as e:

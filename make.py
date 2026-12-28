@@ -30,8 +30,8 @@ def parse():
     a.add_argument('--rsi', type=Path, help='可选的同期 RSI 个人反馈条数，JSON 数组或 JSONL')
     txt = a.add_mutually_exclusive_group()
     txt.add_argument('--extra', type=Path, help='同一人的正文扫描中间结果')
-    txt.add_argument('--web', type=Path, help='网页 Chat 用户正文，JSON 数组或 JSONL')
-    a.add_argument('--lexicon', type=Path, help='网页正文补充词表')
+    txt.add_argument('--texts', '--web', dest='web', type=Path, help='网页 Chat、Coworks 和飞书的用户正文，JSON 数组或 JSONL')
+    a.add_argument('--lexicon', type=Path, help='正文补充词表')
     a.add_argument('--review', type=Path, help='正文候选的审核结果')
     a.add_argument('--review-out', type=Path, help='另存复核候选文件')
     p.add_argument('--out', type=Path, default=Path('out'), help='当前工作目录下的 out 或指定目录')
@@ -46,7 +46,7 @@ def parse():
     if args.events and not (args.user or '').strip():
         p.error('--events 需要同时指定 --user。')
     if (args.review or args.review_out or args.lexicon) and not args.web:
-        p.error('正文复核和补充词表需要 --web。')
+        p.error('正文复核和补充词表需要 --texts。')
     return p, args
 
 
@@ -72,7 +72,7 @@ def check_paths(a):
     # 仅保留显式使用目标目录中 profile.json 原地重建的兼容行为。
     if a.profile and a.profile.resolve() != dest/'profile.json':
         inputs.append(a.profile)
-    protected = (ROOT/'card', ROOT/'web', SCRIPTS.parent)
+    protected = (ROOT/'card', ROOT/'web', SCRIPTS.parent, ROOT/'prism-captain-letter')
     outputs = [dest/f for f in FILES]
     if a.review_out:
         outputs.append(a.review_out)
@@ -103,7 +103,7 @@ def scan_data(a, stage):
                           threshold=5 if a.threshold is None else a.threshold,
                           company=a.company, full_history=a.full_history, calendar=a.calendar,
                           include_web_regenerations=a.include_web_regenerations)
-    # 即使直接传入演示事件或随包网页正文，也保留预览标记。
+    # 即使直接传入演示事件或随包正文，也保留预览标记。
     if any((SCRIPTS/'fixtures') in v.resolve().parents for v in (a.events,a.web,a.extra) if v):
         data['demo'] = True
     return data, review
@@ -148,9 +148,11 @@ def generate(a):
             (stage/name).chmod(0o600)
             (stage/name).replace(a.out/name)
     print(('模拟数据' if data['demo'] else '个人年报') + '已生成。')
-    print(f"网页 Chat 正文覆盖 {data['webText'].get('coverage',0)}/{data['chat']} 条。")
-    if a.web and data['chat'] and not data['webText'].get('coverage'):
-        print('未匹配到有效网页正文，请检查 user、role、client、日期和正文。')
+    total = data.get('textTotal', data['chat'])
+    label = '网页与飞书' if 'textTotal' in data else '网页 Chat'
+    print(f"{label}正文覆盖 {data['webText'].get('coverage',0)}/{total} 条。")
+    if a.web and total and not data['webText'].get('coverage'):
+        print('未匹配到有效正文，请检查 user、role、client、日期和正文。')
     print('输出目录', a.out)
     print(' '.join(FILES))
     if not a.url or not a.img_key or not a.comic_keys:

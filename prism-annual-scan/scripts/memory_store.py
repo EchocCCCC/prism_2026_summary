@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import sqlite3
 
+from message_flags import TEXT_CLIENTS, text_enabled
 from open_candidates import extract
 from scan_io import parse_json
 from text_scan import DEFAULT_END, messages, read_rows
@@ -85,17 +86,20 @@ def fingerprint(row):
 
 
 def identity(row):
-    return digest('web_chat',row['user'],row['id'])
+    # Preserve existing web_chat mids. Different clients can reuse the same upstream ID.
+    return digest(row['client'],row['user'],row['id'])
 
 
 def _stage(db,row,end,delta):
     if not isinstance(row,dict):
         raise ValueError('正文行须为 JSON 对象。')
     user, mid = row.get('user'), row.get('id')
-    if row.get('client')!='web_chat' or ('deleted' not in row and row.get('role')!='user'):
+    if row.get('client') not in TEXT_CLIENTS or ('deleted' not in row and row.get('role')!='user'):
         return 'skipped'
     if not isinstance(user,str) or not user or user.strip()!=user:
-        raise ValueError('缺少有效归并代号或网页消息 ID。')
+        if 'deleted' not in row and not text_enabled(row, 1):
+            return 'skipped'
+        raise ValueError('缺少有效归并代号。')
     if 'deleted' in row:
         if (not delta or row.get('deleted') is not True or set(row)!={'user','client','id','deleted'}
                 or not isinstance(mid,str) or not mid or mid.strip()!=mid):
@@ -113,7 +117,7 @@ def _stage(db,row,end,delta):
     old = db.execute('SELECT fp FROM incoming WHERE mid=?',(key,)).fetchone()
     if old:
         if old['fp']!=fp:
-            raise ValueError('同批同一用户的同 ID 消息有冲突。')
+            raise ValueError('同批同一用户、同来源的同 ID 消息有冲突。')
         return 'duplicates'
     old = db.execute('SELECT fp,unit FROM evidence WHERE mid=?',(key,)).fetchone()
     day, unit = None, None
@@ -232,7 +236,8 @@ def ingest(db, path, *, end=None, delta=False, sample=96, chunk_size=2000,
     if chunk_size<1 or sample<0 or (max_chunks is not None and max_chunks<1):
         raise ValueError('分块和暂停参数不正确。')
     source = path.stat()
-    args = dict(end=end,delta=delta,sample=sample,scope=scope,signature=_signature(path),
+    # Never resume an unfinished Chat-only import halfway through a mixed input.
+    args = dict(end=end,delta=delta,sample=sample,scope=scope,clients=list(TEXT_CLIENTS),signature=_signature(path),
                 array=path.suffix.lower()=='.json')
     with db:
         db.execute('BEGIN IMMEDIATE')
@@ -242,7 +247,7 @@ def ingest(db, path, *, end=None, delta=False, sample=96, chunk_size=2000,
         if get(db,'packet'):
             raise ValueError('请先提交或取消待处理的复核包。')
         job=get(db,'import')
-        if job and not restart and any(job[k]!=v for k,v in args.items()):
+        if job and not restart and any(job.get(k)!=v for k,v in args.items()):
             raise ValueError('断点与文件或参数不符。用原文件续扫，或修正输入后加 --restart-import。')
         if not job or restart:
             if restart:
@@ -329,7 +334,7 @@ class Reader:
         aliases={}
         for row in result:
             if expected.get(row['mid'])!=row['fp']:
-                raise ValueError('网页正文与缓存有差异，请先同步对应快照或增量。')
+                raise ValueError('本人消息正文与缓存有差异，请先同步对应快照或增量。')
             size+=1
             phrases=json.loads(row['phrases'] or '[]')
             for p in phrases:

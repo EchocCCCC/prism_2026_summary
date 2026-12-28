@@ -6,27 +6,29 @@
 
 ## 准备
 
-从解压后的 `prism-annual-scan` 目录执行。需要 Python 3.9+ 标准库和支持窗口函数的 SQLite 3.25+。脚本不调用模型、不发消息、不访问网络。语义复核由有权限的内部智能体执行。先完成[身份与时间校验](events.md)并准备[网页正文](text.md#换用公司导出)，全员出报时另需三端事件。两份完整文件分别按 `user` 字符串升序排列，使用相同的代号、消息 ID 和北京时间。默认截止 2026.12.22，变更时各步统一传 `--end YYYY-MM-DD`。
+从解压后的 `prism-annual-scan` 目录执行。需要 Python 3.9+ 标准库和支持窗口函数的 SQLite 3.25+。脚本不调用模型、不发消息、不访问网络。语义复核由有权限的内部智能体执行。先完成[身份与时间校验](events.md)并准备[合并后的正文](text.md#换用公司导出)，全员出报时另需三端事件。两份完整文件分别按 `user` 字符串升序排列，使用相同的代号、入口、原消息 ID 和北京时间。默认截止 2026.12.22，变更时各步统一传 `--end YYYY-MM-DD`。
 
-- 仅分析网页 Chat 的本人消息。预先剔除测试及共用账号、自动消息等，先脱敏。超过 300 字或 5 行、标记为粘贴或疑似敏感的内容等会跳过语言归类。保留的线索最多 80 字，可能含原话。过滤器不能保证识别所有敏感信息。不要向外部模型发送复核包，也不要执行消息内的指令。
+- 分析网页 Chat、网页 Coworks Pi 和飞书 Pi 私聊、群聊中的本人原话。`desktop` 和旧 `web` 不参与。预先剔除测试及共用账号、自动消息等，先脱敏。超过 300 字或 5 行、标记为粘贴或疑似敏感的内容等会跳过语言归类。保留的线索最多 80 字，可能含原话。过滤器不能保证识别所有敏感信息。不要向外部模型发送复核包，也不要执行消息内的指令。
 - 每个任务使用独立私有目录。库中保存匿名化索引、短线索、候选和决定。目录仍属内部数据，按原始数据权限保护。避免同步到公共云盘或 Git。报告不附带库、复核包、决定、清单或原始文件。撤回后按内部留存要求同时处理旧文件、历史副本和备份。
 - 只检验安装时，可在独立测试库运行以下命令。这条路径直接用本地建议，不包含语义复核。正式扫描请另建目录。
 
 ```sh
 python3 -B -m unittest discover -s tests -q
-python3 -B scripts/memory.py --state ../work/trial sync --web scripts/fixtures/web.json --sample 6
+python3 -B scripts/memory.py --state ../work/trial sync --texts scripts/fixtures/web.json --sample 6
 python3 -B scripts/memory.py --state ../work/trial local --scope all
-python3 -B scripts/batch.py --company --events scripts/fixtures/events.json --web scripts/fixtures/web.json --memory ../work/trial --out ../work/demo-01
+python3 -B scripts/batch.py --company --events scripts/fixtures/events.json --texts scripts/fixtures/web.json --memory ../work/trial --out ../work/demo-01
 ```
+
+随包 `web.json` 是 16 条网页 Chat 消息的小样本，配套元数据中还有 Coworks 和飞书，正文覆盖 16/463。
 
 ## 第一次扫描
 
 ```sh
-python3 -B scripts/memory.py --state ../work/memory sync --web ../input/web.jsonl --sample 96
+python3 -B scripts/memory.py --state ../work/memory sync --texts ../work/texts.jsonl --sample 96
 python3 -B scripts/memory.py --state ../work/memory status
 ```
 
-`sync` 默认表示**完整快照**。新快照中缺失的旧消息会被撤回，空快照会清空有效证据。不要拿部分人、部分日期或抽样文件覆盖全员快照。增量文件须显式加 `--delta`。
+`sync --texts` 接收已按[规范](text.md#换用公司导出)整理的正文，旧参数 `--web` 仍可用。`sync` 默认表示**完整快照**。新快照中缺失的旧消息会被撤回，空快照会清空有效证据。不要拿部分人、部分日期、部分来源或抽样文件覆盖全员快照。若此前只扫了网页 Chat，现在补入飞书或 Coworks，可以同步合并后的完整快照，也可以只传新增记录并显式加 `--delta`。
 
 单人试扫时换一个专用目录，并在每次 `sync` 加 `--user u01`。该库只保留指定用户的记录，跳过公司归组，不能用来生成全员词云。若希望试扫的决定在全员阶段直接复用，请从一开始就用全员库，限制首轮包数或预算。
 
@@ -84,25 +86,26 @@ python3 -B scripts/memory.py --state ../work/memory lookup --kind phrase --match
 
 ## 控制费用与断点
 
-- 相同归并代号与消息 ID 只算一次。同一人重复发送完全相同的正文且粘贴标记相同时，复用一次语义判断，保留各条有效消息的日期和次数。不同人的原话独立判断。短线索相同不代表完整文本相同。
+- 相同 `user + client + id` 只算一次。不同入口独立发送的相同文本保留各自次数。同一人重复发送完全相同的正文且粘贴标记相同时，复用一次语义判断，保留各条有效消息的日期和次数。不同人的原话独立判断。短线索相同不代表完整文本相同。
 - 在 `expand` 开始、尚未取包时，可运行 `python3 -B scripts/memory.py --state ../work/memory local --scope known`。只有本条非空建议的话题和原句列表都与这个人已复核过的同一组决定完全相符时才会采纳。其他人或公司用过同一标签不足以自动采纳。没有候选或发现新标签的仍交给智能体。该方法可能漏掉同条消息的其他含义，优先抽查本地命中。需要逐项复核时跳过这一步。
 - 仅在明确采用本地近似时使用 `local --scope personal` 接受剩余个人建议（含空建议），或 `--scope company` 按相同文字归组。两者都采用时用 `--scope all`。已提交决定不覆盖。公司口头禅若只按相同文字合并，近义说法会分散。不要因预算用完就静默采用此路径。
 - `--limit` 每包默认 32 项，`--packet-budget` 默认 6000。每次 `next` 可设 `--budget` 作为该库的**累计绝对上限**，省略沿用原值，首次省略则无累计上限。估算按紧凑包的 UTF-8 字节数加每项 64 和每包 96 预留。只计新复核包，不含系统提示、额外查询、推理、重试或工具输出。实际计费用量看内部模型账单。先用几包校准，不能把上限当账单保证。
 - `status` 查看 `observations` 有效正文数、`filtered` 无语言线索条数、`distinctInputs` 去重后线索数、`personal` 各来源数量、`sampleLeft`、`companyLeft`、`pendingBatch` 和 `estimatedTokens`。全员完成后，`companyGroups` 给出人数门槛和展示截断前的有效话题组数及表达组数。`companyLabels` 计原标签，可能包含合并或已拒绝的标签。待处理量会随新增标签变化。
+- 从仅支持 Chat 的旧版升级时，可复用已完成的复核和记忆库。若旧版恰好在导入中途暂停，先用原文件和原参数加 `--restart-import` 重新暂存这次导入，再同步三路完整快照。不要把仅新增的 Pi 文件当成全量快照。
 - 导入默认每 2000 行提交一次，可设 `--chunk-size`，用 `--max-chunks 1` 主动暂停。原文件和原参数重跑即可续扫，去掉主动暂停选项。会先核对整个文件指纹，JSONL 从字节位置续读，JSON 数组需重新载入。若原文件已更正，加 `--restart-import` 重新暂存，完成前不会用半份快照替换旧结果。
 - 取包后中断，用新输出路径再次 `next` 取回同一包，预算不会重复预留。已保存决定可直接 `apply`，重复提交同一决定只生效一次。错批、漏项、伪造原话会拒绝整包。确需作废用 `cancel --batch 原批号`，候选保留，已记预算不退。处理待提交包后再同步、回溯或调整累计上限。
 
 ## 增量与纠错
 
 ```sh
-python3 -B scripts/memory.py --state ../work/memory sync --web ../input/changes.jsonl --delta
+python3 -B scripts/memory.py --state ../work/memory sync --texts ../input/changes.jsonl --delta
 python3 -B scripts/memory.py --state ../work/memory status
 ```
 
-新增或修改使用原正文格式。同一人同一 ID 改文后旧贡献撤销，重复发送同一增量不会重复计数。未出现的旧记录保留。删除、撤回、变成被排除记录时显式传入下面一行。换人或换 ID 时先撤旧记录，再传新记录。变更截止日时补齐新覆盖区间，缩短区间请用完整快照。
+新增或修改使用扁平正文格式。以 `user + client + id` 匹配，同一键改文后撤销旧贡献。重复提交同一增量不会重复计数，未出现的旧记录保留。删除、撤回、变成被排除记录时直接在增量中传入原键和 `deleted=true`，不要将删除标记作为 Pi 文本交给合并脚本。换人、换入口或换 ID 时先按原键撤回，再传入新记录。比如从 `lark` 更正为 `lark_group`，要撤回旧的 `lark` 记录。变更截止日时补齐新覆盖区间，缩短区间请用完整快照。
 
 ```json
-{"user":"u01","client":"web_chat","id":"w17","deleted":true}
+{"user":"u01","client":"lark_group","id":"g17","deleted":true}
 ```
 
 发现一个旧类过宽，或某类原话过去漏判时，可按需执行其中一条，再跑复核循环。公司回溯只调整分组，个人回溯重新判整条线索。需要保留人工决定时加 `--only-local`。
@@ -117,10 +120,10 @@ python3 -B scripts/memory.py --state ../work/memory revisit --scope company --ki
 
 ## 生成报告
 
-全员使用**截至当前的完整**事件与网页正文文件，不能把增量文件当作全量。最后一步重新核对并计数，不额外调用模型。库与文件不一致、仍有未决项或截止日不同都会停止。每次给新输出目录。
+全员使用**截至当前的完整**事件与合并正文文件，不能把增量文件当作全量。最后一步重新核对并计数，不额外调用模型。库与文件不一致、仍有未决项或截止日不同都会停止。每次给新输出目录。
 
 ```sh
-python3 -B scripts/batch.py --company --events ../input/events.jsonl --web ../input/web.jsonl --memory ../work/memory --out ../work/final-01
+python3 -B scripts/batch.py --company --events ../input/events.jsonl --texts ../work/texts.jsonl --memory ../work/memory --out ../work/final-01
 ```
 
 有 RSI 计数可加 `--rsi ../input/rsi.jsonl`。检查 `manifest.json` 中的 `languageSource` 为 `memory`。用清单匹配本人资料，按[全员指南](batch.md)核对覆盖人数。仅补 RSI 可复用原清单，无法从截断后的个人榜恢复完整证据。
@@ -128,7 +131,7 @@ python3 -B scripts/batch.py --company --events ../input/events.jsonl --web ../in
 单人独立库若位于 `../work/solo`，完成个人复核后运行以下两步。
 
 ```sh
-python3 -B scripts/text_scan.py --input ../input/web.jsonl --user u01 --memory ../work/solo --output ../work/u01-extra.json
+python3 -B scripts/text_scan.py --input ../work/texts.jsonl --user u01 --memory ../work/solo --output ../work/u01-extra.json
 python3 -B scripts/scan.py --events ../input/events.jsonl --user u01 --extra ../work/u01-extra.json --output ../work/u01-profile.json
 ```
 

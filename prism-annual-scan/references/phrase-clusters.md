@@ -6,8 +6,8 @@
 
 ## 选择输入
 
-- 有全员事件与网页 Chat 正文时，用同一批脱敏文件运行下方两轮命令。公司口头禅独立提取，一人只说过一次也可能贡献一票。个人口头禅仍需至少 3 条消息且跨 2 天。飞书、桌面和网页 Coworks 不提供正文。
-- 只有本技能以前生成的全员批次时，两轮都把 `--events … --web …` 换成 `--from-manifest ../work/old/manifest.json`，沿用旧批次参数。只能用当时已入选个人汇总的说法，通常每人最多 3 句。不要把这一结果解释为扫描了全部消息。
+- 有全员事件与[归一化正文](text.md#换用公司导出)时，用同一批脱敏文件运行下方两轮命令。公司口头禅独立提取，一人只说过一次也可能贡献一票。个人口头禅仍需至少 3 条消息且跨 2 天。合并网页 Chat、网页 Coworks Pi、飞书 Pi 私聊和群聊的有效原话，桌面端暂不参与。
+- 只有本技能以前生成的全员批次时，两轮都把 `--events … --texts …` 换成 `--from-manifest ../work/old/manifest.json`，沿用旧批次参数。只能用当时已入选个人汇总的说法，通常每人最多 3 句。不要把这一结果解释为扫描了全部消息。
 - 只有单个人的资料时，不推算全员结果。缺少判断依据的句子可以放弃。不要将员工原始消息、候选表、清单或复核结果传给外部服务。
 
 ## 先提取候选
@@ -15,7 +15,7 @@
 在解压后的技能根目录运行。两轮使用相同的源文件和选项，分别使用全新的输出目录。先确认归并代号正确，上游已删除身份信息、内部代号、粘贴资料和引用。
 
 ```sh
-python3 -B scripts/batch.py --company --events ../input/events.jsonl --web ../input/web.jsonl --phrase-review-out ../work/candidates.json --out ../work/draft
+python3 -B scripts/batch.py --company --events ../input/events.jsonl --texts ../work/texts.jsonl --phrase-review-out ../work/candidates.json --out ../work/draft
 ```
 
 不需要语义复核时，省去 `--phrase-review-out` 及路径。脚本不调用模型。它先按规则合并常见说法，仅默认发布内置的通用标签。其余说法需要复核才能进入公司词云。
@@ -54,9 +54,9 @@ python3 -B scripts/batch.py --company --events ../input/events.jsonl --web ../in
 ## 从原输入重算人数
 
 ```sh
-python3 -B scripts/batch.py --company --events ../input/events.jsonl --web ../input/web.jsonl --phrase-review ../work/decisions.json --out ../work/final
+python3 -B scripts/batch.py --company --events ../input/events.jsonl --texts ../work/texts.jsonl --phrase-review ../work/decisions.json --out ../work/final
 ```
 
 脚本拒绝重复编号、未知编号、错误批次、非本组代表说法或自填人数。它对同组的用户集合取并集，再按 `--threshold` 逐组筛选，默认至少 5 人。若 3 人说过甲句，4 人说过乙句，其中 2 人说过两句，合计 5 人。
 
-只检查成功批次的 `profile.json`。`companyLanguage.people` 是有有效网页正文的去重人数。`topics` 和 `phrases` 分别最多 10 项，格式为 `[标签, 人数]`，按人数降序，同人数按标签排序。话题按个人年度话题入选人数计。两类都为空则省略整个公司页。正文缺失的收件人也可看到同一份公司统计。只交付聚合结果，不将候选表或映射附到报告中。
+只检查成功批次的 `profile.json`。`companyLanguage.people` 是有有效正文的归并人数。`topics` 和 `phrases` 分别最多 10 项，格式为 `[标签, 人数]`，按人数降序，同人数按标签排序。话题按个人年度话题入选人数计。两类都为空则省略整个公司页。正文缺失的收件人也可看到同一份公司统计。只交付聚合结果，不将候选表或映射附到报告中。

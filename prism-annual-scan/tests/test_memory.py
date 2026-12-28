@@ -8,7 +8,7 @@ import unittest
 SCRIPTS = Path(__file__).resolve().parents[1] / 'scripts'
 sys.path.insert(0, str(SCRIPTS))
 from memory_review import next_packet, apply, status, local, revisit, phase, lookup
-from memory_store import connect, ingest, get, Reader
+from memory_store import connect, digest, ingest, get, identity, Reader
 from memory_render import personal_extra, Company
 from text_scan import DEFAULT_END
 
@@ -135,6 +135,54 @@ class Memory(unittest.TestCase):
         self.sync([])
         self.assertEqual(status(self.db)['distinctInputs'],0)
         self.assertEqual(status(self.db)['companyLabels'],0)
+
+    def test_mixed_sources_edit_withdraw_and_replay(self):
+        clients = ('web_chat','web_coworks','lark_private','lark_group','lark')
+        rows = [dict(row('a',7,'再短一点',f'01-0{i}'),client=c)
+                for i,c in enumerate(clients,1)]
+        self.assertEqual(identity(rows[0]), digest('web_chat','a','7'))
+        self.sync(rows[:1])
+        self.use(local,'all')
+        self.sync(rows[1:] + [dict(rows[0],client='desktop'), dict(rows[3], user=None, is_bot=True)],
+                  delta=True)
+        # Identical wording reuses the old decision, never the old message count.
+        self.assertEqual(status(self.db)['distinctInputs'],1)
+        self.assertEqual(self.results(rows)[0]['a']['phrase'],['再短一点',5])
+        revised = dict(rows[1],text='帮我写周报')
+        self.sync([revised, dict(rows[2],role='assistant'), dict(rows[3],triggered=False),
+                   dict(rows[4],role='tool')], delta=True)
+        self.use(local,'all')
+        rows[1] = revised
+        self.assertEqual(self.results(rows)[0]['a']['phrase'],['再短一点',4])
+        self.sync([dict(user='a',client='lark_group',id='7',deleted=True)], delta=True)
+        with self.assertRaises(ValueError):
+            self.results(rows)
+        rows.pop(3)
+        self.assertEqual(self.results(rows)[0]['a']['phrase'],['再短一点',3])
+        # A full snapshot drops entries that lost their trigger, even with the same ID.
+        rows[2]['total_turns'] = 0
+        self.sync(rows)
+        counts = self.results(rows)[0]['a']
+        self.assertEqual(counts['coverage'],3)
+        self.assertNotIn('phrase', counts)
+        with self.assertRaises(ValueError):
+            self.results([dict(rows[0], client='lark_private'),*rows[1:]])
+
+    def test_company_votes_cross_sources_once_per_person(self):
+        rows = [dict(row('a',1,'帮我写周报，再短一点',f'03-0{i}'),client=c)
+                for i,c in enumerate(('web_chat','web_coworks','lark_group'),1)]
+        rows.extend([dict(row('b',1,'帮我写周报，再短一点'),client='lark_private'),
+                     dict(row('c',1,'帮我写周报，再短一点'),client='desktop'),
+                     dict(row('d',1,'帮我写周报，再短一点'),client='lark_group',triggered=0)])
+        self.sync(rows + [rows[1]])
+        self.use(local,'all')
+        profiles, board = self.results(rows,2)
+        self.assertEqual(profiles['a']['phrases'],[['再短一点',3]])
+        self.assertEqual(profiles['a']['topics'],[['周报',3]])
+        self.assertNotIn('phrases',profiles['b'])
+        self.assertEqual(profiles['c'],{})
+        self.assertEqual(profiles['d'],{})
+        self.assertEqual(board, dict(people=2,threshold=2,topics=[['周报',2]],phrases=[['再短一点',2]]))
 
     def test_no_hint_or_identity_leaks(self):
         rows=[row('a',1,'你再看看呀'),row('a',2,' '*320+'你再看看呀'),

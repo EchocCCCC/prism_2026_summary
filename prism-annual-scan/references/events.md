@@ -8,7 +8,7 @@ python3 -B scripts/scan.py --events events.jsonl --user u01 --output report.json
 python3 -B scripts/scan.py --events all.jsonl --user u01 --company --full-history --extra u01_extra.json --calendar company.json --end 2026-12-22 --output report.json
 ```
 
-演示中的个人指标由模拟消息计算。公司、语言习惯、署名回信和 12 条 RSI 反馈取自另行构造的模拟汇总。正式运行不会继承这些值。
+`scan.py --demo` 的个人指标由模拟消息计算，合计 628 条、92 天、最长连续 14 周。网页 Chat 186 条，网页 Coworks 60 条，飞书 217 条（私聊 145 条、群聊 72 条），桌面 165 条。公司、语言习惯、署名回信和 12 条 RSI 反馈取自另行构造的模拟汇总。模拟正文覆盖 463/463 条，正式运行不会继承这些值。随包 `web.json` 则只有 16 条正文，见[小样本试跑](text.md#试跑)。
 
 ## 元数据
 
@@ -21,14 +21,14 @@ python3 -B scripts/scan.py --events all.jsonl --user u01 --company --full-histor
 | 字段 | 取值约定 |
 |---|---|
 | user | 三端先归并，再替换为一致的非空用户代号。勿用邮箱或员工姓名做文件名。 |
-| id | 字符串，标识一次原始主动发送，在同一用户下唯一。重复导出的同一条只算一次，入口或时间冲突会报错。来源 ID 可能碰撞时给独立消息添加来源前缀，镜像记录先在上游选定一个入口。 |
+| id | 字符串，使用原始发送的稳定消息 ID。同一 `user + client + id` 仅计一次，原始发送时间与重生成标记须一致。不同入口独立发送的同号消息分别保留。同一次发送被多处镜像时，上游先统一到原始入口。 |
 | ts | 北京时间 YYYY-MM-DD HH:MM:SS，无时区换算，统计区间为 2026.01.01 至 --end，含首尾两天。 |
-| client | web_chat、web_coworks、lark_private、lark_group、desktop。仅能分辨大类时也兼容 web 和 lark，web 不进入网页 Chat 专项。 |
+| client | `web_chat`、`web_coworks`、`lark_private`、`lark_group`、`desktop`。无法区分飞书私聊与群聊时用 `lark`。旧 `web` 只算网页总量，无法区分入口时不要假设为 Chat。 |
 
 - 一条用户主动发送计一条，追问计入。排除测试、共用、机器人账号及系统通知、自动续跑、纯控制命令、工具调用、重试和重新生成。无角色和标记的行视为上游已清洗过的用户消息。
 - 可选字段 `role` 若存在须为 user。布尔标记 is_auto、is_retry、is_regeneration、is_control、is_tool、is_system、is_bot、is_test、is_shared、is_anonymous 任一为 true 时默认跳过。所有标记包括 triggered 和 is_paste 只接受 JSON 布尔值或整数 0、1。字符串和 null 会报错。没有标记时请直接省略对应字段。仅在导出中恰有 text 字段时辅助识别 /new 等命令，不依赖正文。
 - 飞书只保留实际触发 PRISM 的用户消息，按发送者归属。可传布尔值 triggered 或整数 total_turns，false 或非正轮次不计。桌面匿名行跳过，不补量。三端会话定义不同，报告不推算会话数或最长会话。
-- 只有网页 Chat 用户消息用于[语言与话题分析](text.md)。正文文件与元数据须共用相同代号、ID、时间及统计范围。`--extra` 接正文脚本生成的内部汇总文件，必须包含 user、end、webProof、webText，并逐条核对归属。旧版缺少核对信息时须用同一批正文重新提取。正文覆盖可以小于网页 Chat 条数。最终报告仅保留已审核的 webText 汇总，删除代号、原始 ID、校验值和原文。不要将任意原文粘贴进 letter 等展示字段。
+- [语言与话题分析](text.md#换用公司导出)可用网页 Chat、网页 Coworks Pi、飞书 Pi（私聊和群聊）的用户原话。正文和元数据须使用相同的归并代号、入口、原消息 ID、发送时间及统计范围。`--extra` 接正文脚本生成的内部汇总文件，必须包含 user、end、webProof、webText，并逐条核对归属。旧版缺少核对信息时须用同一批正文重新提取。`webProof` 和 `webText` 沿用历史字段名，涵盖所有可分析入口。最终报告仅保留已审核的 webText 汇总，删除代号、原始 ID、校验值和原文。不要将任意原文粘贴进 letter 等展示字段。
 
 ## RSI 反馈条数
 
@@ -53,9 +53,9 @@ python3 -B scripts/scan.py --events events.jsonl --user u01 --rsi rsi.jsonl --ou
 
 ## 网页手动重新生成
 
-默认以主动发送的消息为准，排除重新生成。早期口径如需包含手动重新生成，在 `scan.py`、`batch.py` 或交接包的 `make.py --events` 后附加 `--include-web-regenerations`。仅在上游能识别手动动作时启用。网页每次手动重生成使用独立的 job_id 作为 id、标记 `is_regeneration=true`，自动重试仍标记 `is_retry=true` 或 `is_auto=true`。重复 job_id 不重复计数，入口、时间或重生成标记冲突时停止。
+默认以主动发送的消息为准，排除重新生成。早期口径如需包含手动重新生成，在 `scan.py`、`batch.py` 或交接包的 `make.py --events` 后附加 `--include-web-regenerations`。仅在上游能识别手动动作时启用。网页每次手动重生成使用独立的 job_id 作为 id、标记 `is_regeneration=true`，自动重试仍标记 `is_retry=true` 或 `is_auto=true`。在同一归并用户和入口内，重复 job_id 只计一次。时间或重生成标记冲突时停止。
 
-该选项影响总量、网页次数、各使用时刻和公司纪录。`chat`、`previousChat` 仍只统计可对应原始输入的网页 Chat 消息。正文导出不重复放入重生成的原问题，避免口头禅和话题虚高。飞书、桌面端不补算重生成。
+该选项影响总量、网页次数、各使用时刻和公司纪录。`chat`、`previousChat` 仍只统计可对应原始输入的网页 Chat 消息。`textTotal` 同样排除重生成。正文导出不重复放入重生成的原问题，避免口头禅和话题虚高。飞书、桌面端不补算重生成。
 
 ## 数据范围开关
 
@@ -69,6 +69,7 @@ python3 -B scripts/scan.py --events events.jsonl --user u01 --rsi rsi.jsonl --ou
 ## 读数约定
 
 - `total = web + lark + desktop`。days 按自然日取并集。只有至少 200 条才对比首尾 100 条用时，跨度含首尾两天。
+- `textTotal` 为本期 `web_chat`、`web_coworks`、`lark_private`、`lark_group`、`lark` 的有效原始发送条数之和，来自元数据。`desktop` 和旧 `web` 不计入。即使缺少部分会话正文，也保留这些入口的应有条数。`webText.coverage` 为实际对齐的有效正文条数，可能高于 `chat`，不得高于 `textTotal`。无正文时按 0 核对，不虚构字段。分母为 0 时不计算百分比。只有旧资料缺少 `textTotal` 时才沿用 `chat`。
 - `firstByPort` 固定包含 web、desktop、lark 三个键，各取该端最早有效消息，显示为 YYYY.MM.DD HH:mm。没有记录的端为 null，可提示用户打开或下载。开启 `--full-history` 时取历史首次，某端今年为零也可能有历史首次。未开启时仅取期内首次，此时 `first` 为 null，不能断言用户从未使用该端。
 - 去年同期取 2025.01.01 至去年与当期截止日相同的月日，含首尾两天。`previousWeb` 和 `web` 均包含 web_chat、web_coworks、web，网页手动重生成开关两年一致。`previousChat` 和 `chat` 仅用于网页 Chat 专项。未提供完整历史时两个去年字段都为 null。
 - `weeks` 为最长连续使用周数。按周一至周日划分自然周，三端合计至少一条消息就算使用过该周。没有消息的整周会中断连续记录，并列取最早一段。`weekStart` 和 `weekEnd` 给出首周周一和末周周日，跨统计边界时截到统计期起止日。原有 `run`、`runStart`、`runEnd` 仍按连续自然日计算，仅用于兼容旧数据。

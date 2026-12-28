@@ -7,6 +7,16 @@ from open_candidates import extract, valid_phrase, valid_topic
 
 
 class OpenCandidatesTests(unittest.TestCase):
+    def test_pi_messages_and_trigger_flags(self):
+        for client in ('web_coworks', 'lark', 'lark_group', 'lark_private'):
+            source = dict(role='user', client=client, text='帮我检查表格，再短一点')
+            self.assertEqual(extract(source)['topic'], '表格')
+            self.assertEqual(extract(source)['phrases'], ['再短一点'])
+            self.assertFalse(extract(dict(source, role='tool'))['hint'])
+            if client.startswith('lark'):
+                self.assertFalse(extract(dict(source, triggered=False))['hint'])
+                self.assertFalse(extract(dict(source, total_turns=0))['hint'])
+
     def test_new_subjects_without_a_dictionary(self):
         cases = [
             ('帮我分析一下CAN总线丢帧的原因', 'CAN 总线丢帧'),

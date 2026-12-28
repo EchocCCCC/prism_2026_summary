@@ -89,7 +89,7 @@ def personal_extra(reader, rows, user, end, *, lexicon=None, company=None):
             public_topics.add(group)
         public_phrases.update(forms)
     if covered != Counter(row['ts'][:10] for row in rows):
-        raise ValueError('记忆库证据与网页消息的日期或条数不一致。')
+        raise ValueError('记忆库证据与本人消息的日期或条数不一致。')
     if rows and company is not None:
         company.add(user, public_topics, public_phrases)
 

@@ -116,8 +116,9 @@ class Scan(unittest.TestCase):
         self.assertNotIn('anniversary',h)
         self.assertEqual(h['previousChat'],1)
         self.assertEqual(h['total'],1)
+        self.assertEqual(self.data([row(1),row(1,client='desktop')])['total'], 2)
         with self.assertRaises(ValueError):
-            self.data([row(1),row(1,client='desktop')])
+            self.data([row(1), row(1,'2026-01-05 12:00:01')])
         with self.assertRaises(ValueError):
             self.data([row(1,'2026-12-23 00:00:00')])
 

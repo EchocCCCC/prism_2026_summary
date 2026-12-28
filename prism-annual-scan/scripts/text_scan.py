@@ -1,4 +1,4 @@
-"""离线汇总指定用户的网页 Chat 输入。按人发现常说的短句、统计用字并提供本地复核候选。"""
+"""离线汇总本人在网页 Chat、网页 Coworks 和飞书 Pi 的输入。按人发现短句、统计用字并提供复核候选。"""
 import argparse
 from collections import Counter, defaultdict
 from datetime import datetime, date
@@ -10,7 +10,7 @@ import re
 import sys
 import unicodedata
 
-from message_flags import excluded, flag
+from message_flags import flag, text_enabled
 from scan_io import parse_json, read_json, reject_aliases, write_json
 
 DEFAULT_END = '2026-12-22'
@@ -126,25 +126,25 @@ def messages(rows,user,end=DEFAULT_END):
     for i,row in enumerate(rows,1):
         if not isinstance(row,dict):
             raise ValueError(f'第 {i} 项应为消息对象。')
-        if (row.get('user')!=user or row.get('client')!='web_chat' or
-                row.get('role')!='user' or excluded(row, i)):
+        if row.get('user') != user or not text_enabled(row, i):
             continue
         text = row.get('text')
         if not isinstance(text,str) or not text.strip() or re.fullmatch(r'/(?:new|reset|help|clear|stop)',text.strip(),re.I):
             continue
-        key,ts = row.get('id'),row.get('ts')
+        mid,ts = row.get('id'),row.get('ts')
         try:
             valid = datetime.strptime(ts,'%Y-%m-%d %H:%M:%S').isoformat(' ')==ts
         except (TypeError,ValueError):
             valid = False
-        if not valid or not isinstance(key,str) or not key.strip() or key!=key.strip():
+        if not valid or not isinstance(mid,str) or not mid.strip() or mid!=mid.strip():
             raise ValueError(f'第 {i} 项消息 ID 或北京时间无效。')
         if not '2026-01-01'<=ts[:10]<=end:
             continue
         fingerprint = _digest([ts,text,flag(row,'is_paste',i)])
+        key = row['client'], mid
         if key in seen:
             if seen[key] != fingerprint:
-                raise ValueError(f'第 {i} 项与已有的同 ID 消息冲突，请先核对。')
+                raise ValueError(f'第 {i} 项与同一来源的同 ID 消息冲突，请先核对。')
             continue
         seen[key] = fingerprint
         yield row
@@ -469,7 +469,7 @@ def main():
     import os
     os.umask(0o077)
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--input',required=True,type=Path,help='网页 Chat 消息 JSON 或 JSONL')
+    p.add_argument('--input','--texts',required=True,type=Path,help='网页 Chat、网页 Coworks、飞书 Pi 本人消息 JSON 或 JSONL')
     p.add_argument('--user',required=True,help='内部使用的归并用户代号')
     p.add_argument('--output',required=True,type=Path,help='仅供统计程序使用的 extra JSON')
     p.add_argument('--end',default=DEFAULT_END,help='年报截止日，含当天')
@@ -505,9 +505,9 @@ def main():
             if path:
                 write_json(path, obj)
         count = extra['webText'].get('coverage',0)
-        print(f'个人网页 Chat 有效正文 {count} 条。')
+        print(f'个人有效正文 {count} 条。')
         if not count:
-            print('未匹配到有效网页正文，请检查 user、role、client、日期和正文。')
+            print('未匹配到有效正文，请核对 user、role、client、日期、正文和飞书触发标记。')
     except (ValueError,OSError) as exc:
         p.error(str(exc))
 

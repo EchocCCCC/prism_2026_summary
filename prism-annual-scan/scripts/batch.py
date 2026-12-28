@@ -12,6 +12,7 @@ from unicodedata import normalize
 
 from annual_stats import best
 from memory_render import Company, personal_extra
+from message_flags import text_enabled
 from phrase_clusters import PhraseClusters
 from scan import (COMPANY_WORD_LIMIT, DEFAULT_END, ROOT, START, WINDOW_SECONDS, company_fields,
                   company_label, filter_events, profile_from_rows, read_profile, read_rsi_counts, settings,
@@ -20,13 +21,15 @@ from scan_io import read_json, reject_aliases, write_json
 from text_scan import make_extra, read_rows, vocabulary
 
 
-def grouped(path, source):
+def grouped(path, source, *, texts=False):
     """The merge never needs more than one user's rows from either file."""
     def checked():
         previous = ''
         for i, row in enumerate(read_rows(path), 1):
             if not isinstance(row,dict):
                 raise ValueError(f'{source}第 {i} 条不是消息对象。')
+            if texts and not text_enabled(row, i):
+                continue
             uid = row.get('user')
             if row.get('client')=='desktop' and (not uid or not str(uid).strip()):
                 continue
@@ -103,9 +106,9 @@ def compile_profiles(a, clusters, *, reader=None, company=None):
     sample = any(ROOT/'fixtures' in p.resolve().parents for p in (a.events,a.web) if p)
     profiles, first = {}, []
     days, hours, changes, centers = Counter(), Counter(), Counter(), {}
-    web_groups = grouped(a.web, '网页正文') if a.web else iter(())
+    web_groups = grouped(a.web, '网页与飞书正文', texts=True) if a.web else iter(())
     web_user, texts = next(web_groups,(None,None))
-    unmatched = '有网页正文找不到同期元数据，请核对用户代号、消息范围与排序。'
+    unmatched = '有正文找不到同期元数据，请核对用户代号、消息范围与排序。'
     for user, group in grouped(a.events, '三端元数据'):
         if web_user is not None and web_user < user:
             raise ValueError(unmatched)
@@ -172,7 +175,8 @@ def from_manifest(a, clusters):
         clusters = None
         manifest.pop('languageSource')
     flags = ('demo','fullHistory','includeWebRegenerations')
-    totals = ('webChat','webCoverage')
+    combined = isinstance(manifest, dict) and 'textTotal' in manifest
+    totals = ('webChat','webCoverage','textTotal') if combined else ('webChat','webCoverage')
     if (not isinstance(manifest,dict)
             or set(manifest) != {*flags,*totals,'end','threshold','profiles'}
             or any(type(manifest[k]) is not bool for k in flags)
@@ -201,6 +205,7 @@ def from_manifest(a, clusters):
         verify_profile(profile)
         if (profile['start']!=START.replace('-','.') or profile['end']!=a.end.replace('-','.')
                 or profile['demo']!=manifest['demo'] or (profile['first'] is not None)!=a.full_history
+                or ('textTotal' in profile) != combined
                 or profile['companySize']!=size or type(profile['chat']) is not int
                 or not 0<=profile['chat']<=profile['web']<=profile['total']):
             raise ValueError('个人资料的统计期、口径或人数与清单不符。')
@@ -217,9 +222,10 @@ def from_manifest(a, clusters):
             if language != saved_language or (language and language['threshold'] != a.threshold):
                 raise ValueError('旧批次中的公司词云或展示门槛不一致，请核对原批次。')
         profiles[user] = profile
-    if (sum(p['chat'] for p in profiles.values())!=manifest['webChat']
+    if ((combined and sum(p['textTotal'] for p in profiles.values()) != manifest['textTotal'])
+            or sum(p['chat'] for p in profiles.values())!=manifest['webChat']
             or sum(p['webText'].get('coverage',0) for p in profiles.values())!=manifest['webCoverage']):
-        raise ValueError('清单与个人资料的网页 Chat 条数或覆盖数不符。')
+        raise ValueError('清单与个人资料的消息条数或正文覆盖数不符。')
     return profiles, memory_source
 
 
@@ -271,13 +277,17 @@ def publish(a):
         for profile in profiles.values():
             profile['companyLanguage'] = language
     a.out.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
-    total = sum(p['chat'] for p in profiles.values())
+    chat = sum(p['chat'] for p in profiles.values())
+    combined = all('textTotal' in p for p in profiles.values())
+    total = sum(p['textTotal'] for p in profiles.values()) if combined else chat
     covered = sum(p['webText'].get('coverage',0) for p in profiles.values())
     with TemporaryDirectory(prefix='.prism-',dir=a.out.parent) as temp:
         folder = Path(temp)/'results'
         manifest = dict(demo=next(iter(profiles.values()))['demo'],end=a.end,fullHistory=a.full_history,
                         threshold=a.threshold,includeWebRegenerations=a.include_web_regenerations,
-                        webChat=total,webCoverage=covered,profiles={})
+                        webChat=chat,webCoverage=covered,profiles={})
+        if combined:
+            manifest['textTotal'] = total
         if memory_source:
             manifest['languageSource'] = 'memory'
         for i,(user,profile) in enumerate(profiles.items(),1):
@@ -288,7 +298,8 @@ def publish(a):
         if a.out.exists() or a.out.is_symlink():
             raise ValueError('本次输出目录被占用，请指定新目录。')
         folder.rename(a.out)
-    print(f"已生成 {len(profiles)} 人的统计汇总，网页 Chat 正文覆盖 {covered}/{total} 条。")
+    label = '网页与飞书' if combined else '网页 Chat'
+    print(f"已生成 {len(profiles)} 人的统计汇总，{label}正文覆盖 {covered}/{total} 条。")
     if a.rsi:
         print(f'RSI 覆盖 {matched}/{len(profiles)} 人，另有 {len(counts)-matched} 人不在本次年报名单内。')
     if a.from_manifest and memory_source:
@@ -298,7 +309,7 @@ def publish(a):
     if len(profiles) < a.threshold:
         print('当前人数未达到公司展示门槛，已省略同期纪录。')
     if a.web and total and not covered:
-        print('未匹配到有效网页正文，请检查 user、role、client、日期和正文。')
+        print('未匹配到有效正文，请检查 user、role、client、日期和正文。')
 
 
 def main():
@@ -312,8 +323,8 @@ def main():
     review.add_argument('--phrase-review-out',type=Path,help='将待复核的口头禅候选写入独立新文件')
     parser.add_argument('--include-web-regenerations',action='store_true',help='计入网页手动重新生成')
     parser.add_argument('--company', action='store_true', required=True, help='确认使用同期全员导出')
-    parser.add_argument('--web',type=Path,help='按 user 升序的网页 Chat 正文 JSONL')
-    parser.add_argument('--memory',type=Path,help='从已完成的记忆库重建个人及公司话题和口头禅，需提供同一批次的 --events 和 --web')
+    parser.add_argument('--texts','--web',dest='web',type=Path,help='按 user 升序的网页 Chat、Coworks 与飞书用户正文 JSONL')
+    parser.add_argument('--memory',type=Path,help='从已完成的记忆库重建个人及公司话题和口头禅，需提供同一批次的 --events 和 --texts')
     parser.add_argument('--rsi',type=Path,help='可选的同期 RSI 个人反馈条数，单独补录到旧批次时保留公司词云')
     parser.add_argument('--lexicon', type=Path,help='已审核的本地扩展词表')
     parser.add_argument('--calendar',type=Path,help='公司放假及补班日历')
@@ -323,7 +334,7 @@ def main():
     parser.add_argument('--out',type=Path,required=True,help='本次运行的新目录')
     a = parser.parse_args()
     if a.memory and (a.from_manifest or not a.web or a.phrase_review or a.phrase_review_out):
-        parser.error('--memory 需同时提供 --events 和 --web，不能与 --from-manifest 或旧版口头禅复核混用。')
+        parser.error('--memory 需同时提供 --events 和 --texts，不能与 --from-manifest 或旧版口头禅复核混用。')
     if a.from_manifest:
         if (a.web or a.lexicon or a.calendar or a.full_history or a.include_web_regenerations
                 or a.end is not None or a.threshold is not None):
@@ -332,9 +343,9 @@ def main():
         a.end = DEFAULT_END if a.end is None else a.end
         a.threshold = 5 if a.threshold is None else a.threshold
         if (a.phrase_review or a.phrase_review_out) and not a.web:
-            parser.error('口头禅复核需要 --web 或 --from-manifest。')
+            parser.error('口头禅复核需要 --texts 或 --from-manifest。')
     if a.lexicon and not a.web:
-        parser.error('--lexicon 需要 --web。')
+        parser.error('--lexicon 需要 --texts。')
     try:
         publish(a)
     except sqlite3.Error:

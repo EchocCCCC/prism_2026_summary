@@ -91,28 +91,30 @@ function ledgerContent(activeId) {
     ['更晚登船',join(people(P.joinedAfter),has(P.earlyPercent)?P.earlyPercent+'%':'')]
   ]));
   if (records.length) block('record','公司纪录',rankings());
-  const scope=W.coverage && W.coverage<P.chat ? '<small>已分析网页 Chat '+n(W.coverage)+' / '+n(P.chat)+' 条消息</small>' : '';
+  const sources=P.textTotal==null?'':'可分析的正文来源为网页 Chat、网页 Coworks Pi 和飞书 Pi（含群聊），暂不含桌面端。';
+  const coverage=partialText?'已分析'+textScope+' '+n(W.coverage)+' / '+n(textTotal)+' 条消息。':'';
+  const scope=sources||coverage?'<small>'+coverage+sources+'</small>':'';
   const terms=items=>items?.length?items:[];
-  const topics=(terms(W.topics).length?subhead('年度话题')+lines(W.topics.map(([k,v])=>[k,count(v)])):'')+
+  const topics=(terms(W.topics).length?subhead(topicLabel)+lines(W.topics.map(([k,v])=>[k,count(v)])):'')+
     (terms(W.terms).length?subhead('关键词')+lines(W.terms.map(([k,v])=>[k,days(v)])):'')+
     lines([W.topicChange && ['话题变化',W.topicChange],W.together && ['同一条消息提及',join(W.together[0]+' 和 '+W.together[1],count(W.together[2]))],
       ['跨月关键词',pair(W.months,'个月')]]);
-  if (topics) block('topics','话题与关键词 · 网页 Chat',scope+topics);
-  const sayings=lines(allPhrases.map((entry,i)=>[i?'口头禅':'年度口头禅',pair(entry)]));
+  if (topics) block('topics','话题与关键词 · '+textScope,scope+topics);
+  const sayings=lines(allPhrases.map((entry,i)=>[i?'口头禅':phraseLabel,pair(entry)]));
   const writing=lines([
-    ...allChars.map(entry=>['常用字',pair(entry,'次')]), [scope?'样本输入':'累计输入',count(W.characters,'字')],
+    ...allChars.map(entry=>['常用字',pair(entry,'次')]), [partialText?'样本输入':'累计输入',count(W.characters,'字')],
     ['最长提问',count(W.longest,'字')], ['常用开场',pair(W.starter)], ['常用动词',W.verbs?.join('、')],
     ['指定回复格式',pair(W.format)], ['少于 5 字',count(W.short)], ['超过 500 字',count(W.long)],
     ['英文短消息',count(W.english)], ['带礼貌用语',count(W.polite)], ['单独道谢',count(W.thanks)],
     ['请我精简',count(W.shorter)], ['请我展开',count(W.detail)]
   ]);
-  if (sayings||writing) block('words',(sayings?'口头禅与书写习惯':'书写习惯')+' · 网页 Chat',
+  if (sayings||writing) block('words',(sayings?'口头禅与书写习惯':'书写习惯')+' · '+textScope,
     scope+sayings+(sayings&&writing?subhead('书写习惯'):'')+writing);
   if(sharedKinds.length){
     const categories=sharedKinds.map(([kind,title])=>
       subhead(title)+lines(shared[kind].map(([label,total])=>[label,people(total)])));
-    block('company','公司词云 · 网页 Chat',
-      '<small>汇总了 '+people(shared.people)+' 的网页 Chat。话题按人数统计，口头禅合并相近说法，每人每组只计一次。</small>'+categories.join(''));
+    block('company','公司词云 · '+textScope,
+      '<small>'+sources+'汇总了 '+people(shared.people)+' 的可分析消息。话题按人数统计，口头禅合并相近说法，每人每组只计一次。</small>'+categories.join(''));
   }
   const current = ({writing:'words',letter:'words',medal:'record'})[activeId]||activeId;
   const first = sections.find(s=>s.key===current)||sections[0];

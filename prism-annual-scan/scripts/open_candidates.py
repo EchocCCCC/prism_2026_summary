@@ -5,7 +5,7 @@
 import re
 import unicodedata
 
-from message_flags import excluded, flag
+from message_flags import flag, text_enabled
 from text_scan import CLAUSE, INDIRECT, NEGATIVE, PASTE, PRIVATE, SKIP, STYLE
 
 
@@ -94,12 +94,13 @@ def _expression(part, standalone):
 
 
 def extract(row):
-    """输入已按用户、日期、消息 ID 筛重。只保留短线索和建议，绝不复制元数据。"""
+    """输入已按用户、来源、消息 ID 筛重。只保留短线索和建议，绝不复制元数据。"""
     empty = dict(hint='', topic=None, phrases=[], can_quote=False)
     raw = row.get('text')
+    # 单独预览原词时可只给 text。真实导入须先经 messages 校验用户、来源和角色。
+    source = dict(row, role='user', client='web_chat') if 'client' not in row and 'role' not in row else row
     if (not isinstance(raw, str) or len(raw) > 300 or len(raw.splitlines()) > 5
-            or row.get('role', 'user') != 'user' or row.get('client', 'web_chat') != 'web_chat'
-            or excluded(row, 1) or flag(row, 'is_paste', 1)):
+            or not text_enabled(source, 1) or flag(row, 'is_paste', 1)):
         return empty
     text = unicodedata.normalize('NFKC', raw).strip()
     if not text or PASTE.search(text) or not _WORD.search(text):

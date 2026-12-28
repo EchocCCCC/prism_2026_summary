@@ -174,6 +174,38 @@ class MemoryRender(unittest.TestCase):
                     batch.main()
                 self.assertIn('--memory',err.getvalue().split('error:')[-1])
 
+    def test_mixed_batch_from_live_memory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source, state, out = root/'messages.json', root/'state', root/'out'
+            clients = ('web_chat','web_coworks','lark_private','lark_group','desktop')
+            words = '帮我写周报，再短一点'
+            rows = [dict(row(1,words,i,user='a'),client=c) for i,c in enumerate(clients,1)]
+            rows += [dict(rows[2],role='tool'), dict(rows[3],role='assistant'),
+                     dict(row(1,words,user='b'),client='lark_group',total_turns=1),
+                     dict(row(1,words,user='c'),client='lark_group',triggered=False),
+                     dict(row(1,words,user='c'),client='desktop')]
+            write_json(source, rows)
+            for command in (['sync','--texts',str(source)], ['local','--scope','all']):
+                memory.execute(memory.parser().parse_args(['--state',str(state),*command]))
+            args = ['batch.py','--company','--events',str(source),'--texts',str(source),
+                    '--memory',str(state),'--threshold','2','--out',str(out)]
+            with patch.object(sys,'argv',args), redirect_stdout(StringIO()):
+                batch.main()
+            m = read_json(out/'manifest.json')
+            self.assertEqual((m['webChat'],m['webCoverage'],m['textTotal']), (1,5,5))
+            for who, expected in [('a',4),('b',1),('c',0)]:
+                p = read_json(out/m['profiles'][who])
+                verify_profile(p)
+                self.assertEqual(p['textTotal'],expected)
+                self.assertEqual(p['webText'].get('coverage',0),expected)
+                self.assertEqual(p['companyLanguage'],dict(people=2,threshold=2,
+                                 topics=[['周报',2]],phrases=[['再短一点',2]]))
+                if who == 'a':
+                    self.assertEqual(p['webText']['phrase'],['再短一点',4])
+                else:
+                    self.assertNotIn('phrase', p['webText'])
+
     def test_incremental_withdrawal_rebuilds_both_rankings(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -195,7 +227,7 @@ class MemoryRender(unittest.TestCase):
             texts = [row(i, '再短一点' if i<3 else '帮我写周报', day=i+1, user=user)
                      for user in ('a','b') for i in range(5)]
             save(source, texts)
-            update('sync','--web',str(source))
+            update('sync','--texts',str(source))
             with self.assertRaises(SystemExit), redirect_stderr(StringIO()):
                 publish('unfinished')
             update('local','--scope','all')

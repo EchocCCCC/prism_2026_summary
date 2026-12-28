@@ -131,8 +131,8 @@ function pop(title,html,cls=''){
  if(!dialog.open)dialog.showModal();
  dialog.querySelector('.heading button').focus({preventScroll:true})
 }
-const denoted=item=>W.coverage&&W.coverage<P.chat&&['words','topics','letter'].includes(item.id)?
- `<small class="scope">网页 Chat · 已分析 ${W.coverage} / ${P.chat} 条</small>`:'';
+const denoted=item=>partialText&&['words','topics','letter'].includes(item.id)?
+ `<small class="scope">${textScope} · 已分析 ${esc(W.coverage)} / ${esc(textTotal)} 条</small>`:'';
 
 function bindHours(){
  const slider=$('hour');
@@ -257,7 +257,7 @@ function bindTopicCloud(){
        const cut=letters.length===6?2:Math.ceil(letters.length/2);
        name.replaceChildren(letters.slice(0,cut).join(''),document.createElement('br'),letters.slice(cut).join(''));
      }
-     stamp.firstElementChild.textContent='年度话题';
+     stamp.firstElementChild.textContent=topicLabel;
      stamp.lastElementChild.textContent=n(count)+' 条消息';
    }
    fitStamp();
@@ -444,9 +444,10 @@ function go(id,instant=false){
  setScene(id,instant);nav();
  if(!at)stage.innerHTML=cover;
  else{
+  const showScope=id==='company'||(['topics','words'].includes(id)&&W.coverage>0&&!partialText);
   stage.innerHTML=`<article class="spread">
    <section class="copy"><div class="mount"></div><div class="prose">
-    <div class="chapter"><i>${pad(at)}</i><span>${id==='company'?'全公司':item.label}${id==='company'||(id==='topics'||(id==='words'&&writingData))&&W.coverage>=P.chat?' · 网页 Chat':''}</span></div>
+    <div class="chapter"><i>${pad(at)}</i><span>${id==='company'?'全公司':item.label}${showScope?' · '+textScope:''}</span></div>
     <h1>${item.title}</h1>
     <div class="story">${item.body}</div>${denoted(item)}
     <div class="actions">${item.actions}</div>

@@ -354,8 +354,12 @@ def make_card(d, url=None, img_key=None, comic_keys=None):
     if d.get('maxima') or total > 1:
         els.append(panel('record', '4 项纪录' if d.get('maxima') else '纪录', title, recap, 'orange'))
     text = d.get('webText') or {}
-    if 0 < text.get('coverage', 0) <= d.get('chat', 0):
-        els.extend(writing(text, d['chat']))
+    text_total = d.get('textTotal', d.get('chat', 0))
+    if 0 < text.get('coverage', 0) <= text_total:
+        scope = '网页与飞书' if 'textTotal' in d else '网页 Chat'
+        els.extend(writing(text, text_total, scope))
+    elif set(text) == {'letter'} and text['letter']:
+        els.append(letter_panel(text['letter']))
     els.append(voices(images, d.get('rsiFeedbackCount')))
     els.append(note(f"{d['start']} — {d['end']}{subtitle}", 'center', margin='2px 0px 0px 0px'))
     obj = dict(schema='2.0', config=dict(update_multi=True, enable_forward=False,
@@ -392,9 +396,14 @@ def expressions(w, plural, single):
     return picked
 
 
-def writing(w, chat):
+def letter_panel(body):
+    return panel('letter', '来信', '船长留给你的一封信',
+                 [md(body), note('—— PRISM 船长', 'right')], 'red')
+
+
+def writing(w, text_total, scope):
     result = []
-    partial = w['coverage'] < chat
+    partial = w['coverage'] < text_total
     subjects = w.get('topics', [])[:10]
     labels = [name.casefold() for name, _ in subjects]
     phrases = expressions(w, 'phrases', 'phrase')
@@ -414,15 +423,20 @@ def writing(w, chat):
             seen.add(key)
     topics = []
     if subjects:
-        topics.append(md('**网页 Chat · 各话题的消息数**'))
+        topics.append(md('**各话题的消息数**' if partial else f'**{scope} · 各话题的消息数**'))
         topics.append(topic_rows(subjects))
     if terms:
         topics.append(note('关键词出现天数\n' + '　'.join(terms)))
     if w.get('topicChange'):
         topics.append(md(w['topicChange']))
     if topics:
-        heading = '这一年，你常聊什么？' if subjects or w.get('topicChange') else '你常提到哪些词？'
-        result.append(panel('topics', '话题', '这些消息里，你常聊什么？' if partial else heading, topics))
+        if not subjects and not partial:
+            topics.append(note(f'统计范围为{scope}。'))
+        if subjects or w.get('topicChange'):
+            heading = '这些消息里，你常聊什么？' if partial else '这一年，你常聊什么？'
+        else:
+            heading = '这些消息里，你常提到哪些词？' if partial else '你常提到哪些词？'
+        result.append(panel('topics', '话题', heading, topics))
     words = []
     if phrases:
         term, hits = phrases[0]
@@ -438,14 +452,14 @@ def writing(w, chat):
     elif starter:
         heading = '你习惯怎么开头？'
     elif w.get('characters'):
-        heading = '这些消息有多少字？' if partial else '你在网页 Chat 写了多少字？'
+        heading = '这些消息有多少字？'
     else:
         heading = '你说过几次谢谢？'
     if chars:
         words.append(grid(*(col(md(f'**{char}**  {hits:,} 次', align='center'))
                             for char, hits in chars)))
     if w.get('characters'):
-        words.append(kpis([('已分析的消息' if partial else '网页 Chat 输入', f"{w['characters']:,} 字", 'blue'),
+        words.append(kpis([('已分析的消息' if partial else f'{scope} 输入', f"{w['characters']:,} 字", 'blue'),
                            ('最长一条', f"{w['longest']:,} 字", 'blue')], 'heading-3')
                      if w.get('longest') else md(f"共 **{w['characters']:,} 字**。"))
     if starter and starter not in sayings:
@@ -453,13 +467,14 @@ def writing(w, chat):
     if w.get('thanks'):
         words.append(note(f"有 {w['thanks']:,} 条消息，只有「谢谢」。"))
     if words:
+        if not partial and not (w.get('characters') and w.get('longest')):
+            words.append(note(f'统计范围为{scope}。'))
         result.append(panel('words', '口头禅' if phrases else '书写习惯', heading, words, 'orange'))
     if w.get('letter') or w.get('oneLine'):
-        result.append(panel('letter', '来信', '船长留给你的一封信',
-                            [md(w.get('letter') or w['oneLine']), note('—— PRISM 船长', 'right')], 'red'))
+        result.append(letter_panel(w.get('letter') or w['oneLine']))
     if partial:
         for section in result:
-            section['elements'].insert(0, note(f"网页 Chat 共 {chat:,} 条，仅 {w['coverage']:,} 条可分析。"))
+            section['elements'].insert(0, note(f"{scope} 共 {text_total:,} 条，仅 {w['coverage']:,} 条可分析。"))
     return result
 
 

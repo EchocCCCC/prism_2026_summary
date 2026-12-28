@@ -5,6 +5,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
+from message_flags import TEXT_CLIENTS
 from scan import events_of
 from text_scan import extract, messages
 
@@ -29,11 +30,30 @@ class MessageFlags(unittest.TestCase):
             {'triggered': 1, 'total_turns': 0}, {'total_turns': -1},
         ], 1)]
         self.assertEqual([r['id'] for r in metadata(rows)], ['1', '2', '3'])
+        for client in ('lark', 'lark_group', 'lark_private'):
+            texts = [dict(r, client=client) for r in rows]
+            self.assertEqual([r['id'] for r in messages(texts, 'u')], ['1', '2', '3'])
         for key, values in [('triggered', ['false', '1', 1.0, None, 2]),
                             ('total_turns', ['0', True, False, 1.0, 0.5, None])]:
             for value in values:
                 with self.subTest(key=key, value=value), self.assertRaisesRegex(ValueError, key):
                     metadata([row(client='lark_private', **{key: value})])
+                with self.subTest(key=key, value=value), self.assertRaisesRegex(ValueError, key):
+                    list(messages([row(client='lark_group', **{key: value})], 'u'))
+
+    def test_only_own_user_input_can_contribute(self):
+        for client in TEXT_CLIENTS:
+            source = row(client=client)
+            excluded = [dict(source, role=r) for r in ('assistant','tool','system','developer','bot',None)]
+            excluded += [dict(source, **{key: True}) for key in
+                         ('is_tool', 'is_bot', 'is_system', 'is_shared', 'is_anonymous', 'is_retry',
+                          'is_regeneration', 'is_auto', 'is_control', 'is_test')]
+            excluded += [dict(source, user='other'), dict(source, text='/new')]
+            excluded.append({k: v for k, v in source.items() if k != 'role'})
+            with self.subTest(client=client):
+                self.assertEqual(list(messages(excluded, 'u')), [])
+                self.assertEqual(list(messages([source], 'u')), [source])
+        self.assertFalse(list(messages([row(client='desktop'), row(client='web')], 'u')))
 
     def test_identical_filtering(self):
         for reader in (metadata, lambda rows: list(messages(rows, 'u'))):
