@@ -67,12 +67,12 @@ async function run(browser){
    const tabs=await p.locator('.company-tabs button:visible').evaluateAll(items=>items.map(b=>b.dataset.kind));
    assert.deepEqual(tabs.sort(),companyKinds(data).sort(),'tabs match available categories');
    assert.deepEqual(await p.locator('.company-tabs button[aria-pressed=true]').evaluateAll(items=>items.map(b=>b.dataset.kind)),[kind]);
-   const {words,note,aligned}=await p.locator('.company-cloud').evaluate(async cloud=>{
+   const {words,focus,note,aligned}=await p.locator('.company-cloud').evaluate(async cloud=>{
      await document.fonts.ready;
      await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
      const bounds=cloud.getBoundingClientRect(),screen={left:0,top:0,right:innerWidth,bottom:innerHeight};
      const inside=(r,b)=>r.left>=b.left-1&&r.right<=b.right+1&&r.top>=b.top-1&&r.bottom<=b.bottom+1;
-     // A different selection can move every word. Re-measure the actual lines, including the count.
+     // Measure each line separately so wrapped labels, the centre and the count cannot obscure each other.
      const measure=el=>{
        const box=el.getBoundingClientRect(),lines=[];
        const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
@@ -91,12 +91,12 @@ async function run(browser){
          fits:row.fits&&inside(row.box,bounds)};
      });
      const note=measure(document.querySelector('.company-choice'));
-     const active=words.find(r=>r.pressed==='true');
+     const focus=measure(document.querySelector('.company-focus'));
      const centered=lines=>Math.abs((Math.min(...lines.map(r=>r.left))+Math.max(...lines.map(r=>r.right)))/2-
        (bounds.left+bounds.right)/2)<=Math.max(4,bounds.width*.04);
-     const aligned=active&&centered(active.lines)&&centered(note.lines)&&
-       active.box.top+active.box.height/2<note.box.top+note.box.height/2&&inside(note.box,bounds);
-     return {words,note,aligned};
+     const aligned=centered(focus.lines)&&centered(note.lines)&&inside(focus.box,bounds)&&inside(note.box,bounds)&&
+       focus.box.top+focus.box.height/2<note.box.top+note.box.height/2;
+     return {words,focus,note,aligned};
    });
    assert.equal(words.length,expected.length);
    for(const item of expected){
@@ -108,6 +108,7 @@ async function run(browser){
    const selected=words.filter(r=>r.pressed==='true');
    assert.equal(selected.length,1);
    const active=selected[0];
+   assert.equal(focus.label,active.label,'detail matches highlighted button');
    if(label!==undefined)assert.equal(active.label,label);
    else assert.equal(Number(active.people),Math.max(...expected.map(r=>r.people)),'highest first in '+kind);
    const text=note.label.replace(/\s/g,'');
@@ -115,7 +116,7 @@ async function run(browser){
    if(kind==='phrases')assert(text.includes('相近'),text);
    assert(aligned,width+'px selected company word and count must be centered');
    const overlap=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;
-   const blocks=[...words,note];
+   const blocks=[...words,focus,note];
    for(const [i,a] of blocks.entries()){
      assert(a.fits,width+'px clipped company text '+a.label);
      for(const b of blocks.slice(i+1)){
@@ -123,13 +124,14 @@ async function run(browser){
      }
    }
    assert(await p.locator('main').evaluate(el=>el.scrollHeight<=el.clientHeight+3&&el.scrollWidth<=el.clientWidth+2));
+   return words.map(({label,box})=>[label,box.x,box.y,box.width,box.height]);
  };
  const switchCompanyTabs=async(data,selectPhrase,shot)=>{
    await companyTab('phrases').click();
-   await assertCompanyCloud(data,'phrases');
+   const before=await assertCompanyCloud(data,'phrases');
    if(selectPhrase){
      await companyWord(selectPhrase).click();
-     await assertCompanyCloud(data,'phrases',selectPhrase);
+     assert.deepEqual(await assertCompanyCloud(data,'phrases',selectPhrase),before,'phrase positions must stay fixed');
      if(shot)await capture(shot);
    }
    await companyTab('topics').click();
@@ -163,7 +165,9 @@ async function run(browser){
  };
  const idx=await p.evaluate(()=>pages.map(e=>e.id));
  assert.equal(idx.length,16);
- assert.deepEqual(idx.slice(10,14),['topics','company','words','voice']);
+ assert.deepEqual(idx.slice(10,14),['topics','words','company','voice']);
+ const navigationIds=selector=>p.locator(selector+' [data-go]').evaluateAll(items=>items.map(b=>b.dataset.go));
+ assert.deepEqual(await navigationIds('.stops'),idx);
  assert(!idx.includes('writing'));
  await p.goto(uri()+'#writing');await check('words');
  assert.equal(await p.locator('.habits').count(),1);
@@ -173,9 +177,18 @@ async function run(browser){
    await see(id);
    if(id==='topics')await assertTopicCloud(demoText.topics);
    if(id==='company'){
-     await assertCompanyCloud(demoCompany);
+     const positions=await assertCompanyCloud(demoCompany);
      await capture(w+'-company');
      await switchCompanyTabs(demoCompany,'你太蠢了',[390,1366].includes(w)?w+'-company-react':null);
+     // Repeat at the same screen coordinates. A locator would follow a moving button and hide a reshuffle.
+     const button=await companyWord('编写公式').boundingBox();
+     for(let i=0;i<2;i++){
+       await p.mouse.click(button.x+button.width/2,button.y+button.height/2);
+       const current=await assertCompanyCloud(demoCompany,'topics','编写公式');
+       assert.deepEqual(current,positions,w+'px topic positions must stay fixed');
+       assert.equal(await p.textContent('.company-choice b'),'594');
+     }
+     if([390,1366].includes(w))await capture(w+'-company-formula');
    }
    const res=await p.evaluate(()=>{
       const main=document.querySelector('main'), btn=document.querySelector('.start'), copy=document.querySelector('.copy');
@@ -345,8 +358,16 @@ async function run(browser){
    await click('comic'+j);assert.equal(await p.locator('.reply').count(),1);if(j===2)assert((await p.getAttribute('.reply','alt')).includes('GPT 7'));await assertComic('.reply',['holiday','models','token'][j]);await capture('v'+j);await closed()
   }
   if(['rest','record','words','people','first','compass','clock','habit','topics','company'].includes(id)){
-    await click('list');if(id==='rest')await capture('contents');
+    await click('list');
+    if(id==='rest'){
+      assert.deepEqual(await navigationIds('.entries'),idx);
+      await capture('contents');
+    }
     await click('ledger');
+    if(id==='rest'){
+      const order=await p.locator('dialog.ledger details').evaluateAll(items=>items.map(el=>el.dataset.chapter));
+      assert.deepEqual(order.filter(key=>['topics','words','company'].includes(key)),['topics','words','company']);
+    }
     const opened=p.locator('dialog.ledger details[open]');
     assert.equal(await opened.count(),1);assert.equal(await opened.getAttribute('data-chapter'),id);
     const text=await opened.innerText();
@@ -665,7 +686,7 @@ async function run(browser){
  assert.deepEqual(errors,[]);
  const grid=await browser.newPage({viewport:{width:1460,height:850}});
  const tiles=idx.map(id=>'390-'+id);
- for(const [k,g,w,cols] of [['new-look',['390-first','390-peak','390-medal'],350,3],['pair',['390-words','390-voice'],350,2],['voice-options',['cheer_holiday','cheer_models','cheer_token'],316,3],['preview',tiles,244,4],['island-record',['390-rest','390-record'],350,2],['language',['390-topics','390-company','390-words'],350,3],['moments',['390-people','390-words',...tenTiles],316,2],['update',['390-people','390-words',...tenTiles.slice(0,1)],318,tenTiles.length?3:2],['triptych',['390-rest','390-people','390-record','390-words'],296,4],['stitch-day',['390-cover','390-ports','390-peak','390-clock'],296,4],['desktop',['1366-rest','1366-habit','1366-people','1366-record'],666,2],['overview',idx.map(id=>'1366-'+id),442,3]]){
+ for(const [k,g,w,cols] of [['new-look',['390-first','390-peak','390-medal'],350,3],['pair',['390-words','390-voice'],350,2],['voice-options',['cheer_holiday','cheer_models','cheer_token'],316,3],['preview',tiles,244,4],['island-record',['390-rest','390-record'],350,2],['language',['390-topics','390-words','390-company'],350,3],['moments',['390-people','390-words',...tenTiles],316,2],['update',['390-people','390-words',...tenTiles.slice(0,1)],318,tenTiles.length?3:2],['triptych',['390-rest','390-people','390-record','390-words'],296,4],['stitch-day',['390-cover','390-ports','390-peak','390-clock'],296,4],['desktop',['1366-rest','1366-habit','1366-people','1366-record'],666,2],['overview',idx.map(id=>'1366-'+id),442,3]]){
   const s=g.map(name=>'<img src="data:image/jpeg;base64,'+fs.readFileSync(path.join(qa,name+'.jpg')).toString('base64')+'">').join('');
   await grid.setContent('<body style="margin:0;"><main style="padding:16px;width:max-content;display:grid;grid-template-columns:repeat('+cols+','+w+'px);gap:16px;background:#dae3ed"><style>img{width:100%;border-radius:3px}</style>'+s+'</main>');
   await grid.locator('main').screenshot({path:path.join(qa,k+'.jpg'),type:'jpeg',quality:95});

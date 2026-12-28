@@ -277,6 +277,7 @@ function bindTopicCloud(){
 function bindCompanyCloud(){
  const tabs=[...stage.querySelectorAll('.company-tabs button')];
  const cloud=stage.querySelector('.company-cloud'),note=stage.querySelector('.company-choice');
+ const focus=stage.querySelector('.company-focus');
  const picks={topics:0,phrases:0};
  function choose(kind,animate){
    tabs.forEach(btn=>btn.setAttribute('aria-pressed',String(kind===btn.dataset.kind)));
@@ -284,59 +285,69 @@ function bindCompanyCloud(){
    cloud.innerHTML=words.map(([text,people])=>
      `<button type="button" data-kind="${kind}" data-people="${people}" aria-label="${esc(text)}${kind==='phrases'?'及相近说法':''}，${n(people)} 人">${esc(text)}</button>`).join('');
    function focusWord(i,motion){
+     if(cloud.children[i].getAttribute('aria-pressed')==='true')return;
      picks[kind]=i;
      const [text,people]=words[i];
      [...cloud.children].forEach((b,k)=>b.setAttribute('aria-pressed',String(i===k)));
      const detail=kind==='phrases'?'说过相近的话':'聊过这个话题';
      note.setAttribute('aria-label',text+'，'+n(people)+' 人'+detail);
      note.innerHTML=`<b>${n(people)}</b> 人${detail}`;
-     fitCompanyCloud();
+     focus.textContent=text;
+     fitCompanyDetail(cloud);
      if(effects&&motion){
-       [cloud.children[i],note].forEach(el=>el.animate([{opacity:0,scale:'.92'},{opacity:1,scale:'1'}],{duration:260,easing:'ease-out'}));
+       [focus,note].forEach(el=>el.animate([{opacity:0,scale:'.92'},{opacity:1,scale:'1'}],{duration:260,easing:'ease-out'}));
      }
    }
    [...cloud.children].forEach((b,i)=>b.onclick=()=>focusWord(i,true));
+   fitCompanyOptions(cloud);
    focusWord(picks[kind],animate);
  }
- tabs.forEach(tab=>tab.onclick=()=>choose(tab.dataset.kind,true));
+ tabs.forEach(tab=>tab.onclick=()=>{
+   if(tab.getAttribute('aria-pressed')!=='true')choose(tab.dataset.kind,true);
+ });
  choose(tabs[0].dataset.kind,false);
 }
-// The selected word shares its centre with its count. All other words keep
-// their people-based weights and sit in non-overlapping regions of the sky.
-function fitCompanyCloud(){
- const cloud=stage.querySelector('.company-cloud');
+function placeCompanyWord(el,width,height,[x,y,w,h],goal){
+ const chars=Array.from(el.textContent);
+ const limit=width*w/100,high=height*h/100;
+ const split=chars.length>5&&chars.length*goal>limit*1.25;
+ const cut=split?(chars.length===6?2:Math.ceil(chars.length/2)):0;
+ const font=Math.min(goal,limit/(Math.max(cut,chars.length-cut)+.1),high/(split?2.79:1.5));
+ if(split){
+   const lines=document.createElement('span');
+   lines.append(chars.slice(0,cut).join(''),document.createElement('br'),chars.slice(cut).join(''));
+   el.replaceChildren(lines);
+ }else el.textContent=chars.join('');
+ Object.assign(el.style,{left:x+'%',top:y+'%',width:w+'%',height:h+'%',fontSize:font+'px'});
+}
+// All options keep their own hit areas. Only a category or viewport change
+// can lay them out again. The centre is a separate, non-interactive readout.
+function fitCompanyOptions(cloud){
  const buttons=[...cloud.children],width=cloud.clientWidth,height=cloud.clientHeight;
- const note=stage.querySelector('.company-choice');
  if(!width||!height||!buttons.length)return;
- const current=buttons.find(btn=>btn.getAttribute('aria-pressed')==='true');
- const rest=buttons.filter(btn=>btn!==current);
  const max=Math.max(...buttons.map(btn=>Number(btn.dataset.people)));
  // Centre x, centre y, maximum width and height, in percent.
- const slots=[[49,10,36,19],[58,87,35,20],[13,33,25,19],[87.5,71,24.5,18],
-              [23,83,30,19],[83,20,30,18],[10,59,19.5,18],[89,43,21,18],[15,12,25,18]];
- const order=[[],[0],[0,1],[0,3,4],[0,1,2,3],[0,1,2,3,5],[0,1,2,3,4,5],
-              [0,1,2,3,4,5,6],[0,1,2,3,4,5,6,7],[0,1,2,3,4,5,6,7,8]][rest.length];
- function place(b,x,y,w,h,goal){
-   const chars=Array.from(b.textContent);
-   const limit=width*w/100,high=height*h/100;
-   const split=chars.length>5&&chars.length*goal>limit*1.25;
-   const cut=split?(chars.length===6?2:Math.ceil(chars.length/2)):0;
-   const font=Math.min(goal,limit/(Math.max(cut,chars.length-cut)+.1),high/(split?2.79:1.5));
-   b.textContent=chars.join('');
-   if(split)b.replaceChildren(chars.slice(0,cut).join(''),document.createElement('br'),chars.slice(cut).join(''));
-   Object.assign(b.style,{left:x+'%',top:y+'%',width:w+'%',height:h+'%',fontSize:font+'px'});
- }
- const size=Math.min(width*.065,height*.116,56);
- place(current,50,43,42,27,Math.min(width*.105,height*.165,108));
- note.style.top=current.childElementCount?'62%':height>width*.8?'58%':'61%';
- // Give the longest labels space before assigning the shorter ones.
- const ranked=rest.slice().sort((a,b)=>b.textContent.length-a.textContent.length);
- const room=order.slice().sort((a,b)=>slots[b][2]-slots[a][2]);
+ const slots=[[14,13,27,19],[48,9.8,38,19],[84,16,29,19],
+              [12,36,23,19],[88,39,22,19],[10,60,19.5,19],[90,62,19.5,19],
+              [16.5,83,32,19],[51,89,34,20],[85,84,28,19]];
+ const order=[[],[1],[1,8],[1,7,9],[0,2,7,9],[0,1,2,7,9],[0,1,2,7,8,9],
+              [0,1,2,5,4,7,9],[0,1,2,5,4,7,8,9],[0,1,2,3,4,6,7,8,9],
+              [0,1,2,3,4,5,6,7,8,9]][buttons.length];
+ const size=Math.min(width*.062,height*.111,56);
+ const ranked=buttons.sort((a,b)=>b.textContent.length-a.textContent.length);
+ const room=order.sort((a,b)=>slots[b][2]-slots[a][2]);
  ranked.forEach((b,i)=>{
    const weight=Math.sqrt(Number(b.dataset.people)/max);
-   place(b,...slots[room[i]],size*(.38+.62*weight));
+   placeCompanyWord(b,width,height,slots[room[i]],size*(.38+.62*weight));
    b.style.setProperty('--strength',(.55+.42*weight).toFixed(3));
  });
+}
+function fitCompanyDetail(cloud){
+ const width=cloud.clientWidth,height=cloud.clientHeight;
+ if(!width||!height)return;
+ const focus=stage.querySelector('.company-focus');
+ placeCompanyWord(focus,width,height,[50,43,42,27],Math.min(width*.105,height*.165,108));
+ stage.querySelector('.company-choice').style.top=focus.childElementCount?'62%':height>width*.8?'58%':'61%';
 }
 function go(id,instant=false){
  const idx=pages.findIndex(p=>p.id===id);
@@ -373,7 +384,12 @@ function go(id,instant=false){
   if(effects){
    const mode={duration:585,easing:'cubic-bezier(.16,1,.3,1)',fill:'backwards'};
    [...stage.querySelectorAll('.chapter,h1,.story>*,.actions,.edition,.stamp')].forEach((el,i)=>{
-     el.animate([{opacity:0,transform:'translateY('+(rev?-26:26)+'px)'},{opacity:1,transform:'none'}],{...mode,delay:Math.min(i*58,340)})
+     if(el.matches('.company-tabs,.cloud-stage')){
+       // Allow taps at their final coordinates even during page entry.
+       el.animate([{opacity:0},{opacity:1}],{duration:360,easing:'ease-out'});
+     }else{
+       el.animate([{opacity:0,transform:'translateY('+(rev?-26:26)+'px)'},{opacity:1,transform:'none'}],{...mode,delay:Math.min(i*58,340)});
+     }
    });
    stage.querySelectorAll('.topic-cloud li').forEach((el,i)=>{
      el.animate([{opacity:0,scale:'.72'},{opacity:1,scale:'1'}],{...mode,duration:410,delay:170+i*31});
@@ -419,7 +435,11 @@ function fit(){
    }
  }
  if(id==='topics')fitTopicCloud();
- if(id==='company')fitCompanyCloud();
+ if(id==='company'){
+   const cloud=stage.querySelector('.company-cloud');
+   fitCompanyOptions(cloud);
+   fitCompanyDetail(cloud);
+ }
  fitStamp();
 }
 function fitStamp(){

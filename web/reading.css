@@ -458,13 +458,18 @@ body[data-page=company] #world .land:after{content:none}
 #stage .cloud-stage{position:relative;isolation:isolate;width:100%;height:min(50dvh,35vw);margin-top:1.35em}
 #stage .spoken-cloud{position:absolute;left:19.8%;width:60.4%;top:21%;height:55%;filter:drop-shadow(0 .2em .15em #24527842);pointer-events:none}
 #stage .company-cloud{position:absolute;inset:0}
-#stage .company-cloud button{
+#stage .company-cloud button,#stage .company-focus{
  position:absolute;translate:-50% -50%;display:block;text-align:center;white-space:nowrap;
  font:700 1em/1.15 var(--hand);letter-spacing:0;isolation:isolate;color:#10477d;opacity:var(--strength,1);
  text-shadow:0 1px 1px #fff9;transition:opacity .2s,color .2s;
 }
+#stage .company-cloud button:active{transform:none}
 #stage .company-cloud button[aria-pressed=true]{
- color:#062f60;opacity:1;font-weight:800;letter-spacing:0;text-shadow:0 .02em #fffa;
+ color:#a53418;opacity:1;text-decoration:underline;text-decoration-thickness:.07em;text-underline-offset:.13em;
+}
+#stage .company-focus{
+ display:flex;align-items:center;justify-content:center;pointer-events:none;
+ color:#062f60;font-weight:800;text-shadow:0 .02em #fffa;
 }
 #stage .company-choice{
  position:absolute;translate:-50% -50%;left:50%;display:flex;align-items:baseline;justify-content:center;
