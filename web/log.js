@@ -245,16 +245,17 @@ if(records.length)add('record','公司纪录','离公司纪录还差多少？',c
 else if(P.days>1)add('record','我的纪录','最长连续使用',writtenFigure(P.weeks,'周')+p(weekRange));
 // Only the foreground is condensed. The appendix keeps the original labels and counts.
 const foldLabel=s=>(s||'').trim().toLowerCase();
-function languageItems(list,legacy){
+function languageItems(list,legacy,limit=3){
  const items=list??(legacy?[legacy]:[]),seen=new Set();
  return items.filter(([text])=>{
    const key=foldLabel(text);
    if(!key||seen.has(key))return false;
    seen.add(key);
    return true;
- }).slice(0,3);
+ }).slice(0,limit);
 }
-const phrases=languageItems(W.phrases,W.phrase);
+const allPhrases=languageItems(W.phrases,W.phrase,10);
+const phrases=allPhrases.slice(0,3);
 const allChars=languageItems(W.annualChars,W.annualChar);
 const phrase=phrases[0], expressions=phrases.map(([text])=>foldLabel(text));
 const opener=W.starter&&!expressions.includes(foldLabel(W.starter[0]))?W.starter:null;
@@ -309,6 +310,7 @@ function habits(){
  if(!also&&!details)return '';
  return `<section class="habits">
    ${also?`<div class="other-phrases${long?' long':''}">${also}</div>`:''}
+   ${allPhrases.length>3?`<button type="button" class="more-sayings" data-explore="ledger">查看前 ${allPhrases.length} 句${right}</button>`:''}
    ${details?'<h2>书写习惯</h2>':''}
    ${chars?`<div class="common-chars" aria-label="常用字">${chars}</div>`:''}
    ${stats?'<dl>'+stats+'</dl>':''}${openerLine}

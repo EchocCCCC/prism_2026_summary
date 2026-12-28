@@ -187,6 +187,36 @@ class Memory(unittest.TestCase):
         self.assertEqual(sorted(self.results([rows[0],rows[2]])[1]['topics']),
                          sorted([['功能验证',1],['结构检查',1]]))
 
+    def test_private_tail_can_lead_both_company_boards(self):
+        # Five people rank item 10 eleventh. Only the sixth has it at the top.
+        rows=[row(str(u),f'{i}-{d}',f'话题{i:02}，再看{i:02}',f'02-0{d}')
+              for u in range(6) for i in (range(12) if u<5 else [10]) for d in (1,2,3)]
+        self.sync(rows,sample=7)
+        stages=[]
+        while phase(self.db)!='done':
+            packet=self.use(next_packet,limit=8)
+            stages.append(packet['phase'])
+            def decide(item):
+                if 'kind' in item:
+                    return item['label']
+                topic,phrase=item['hint'].split('，')
+                return [topic,[phrase]]
+            self.use(apply,answer(packet,decide))
+        # One early alignment and another for new topics in the remaining messages.
+        from itertools import groupby
+        self.assertEqual([key for key,_ in groupby(stages)],['sample','align','expand','align'])
+        self.assertEqual(status(self.db)['companyGroups'],{'topic':12,'phrase':12})
+        profiles,board=self.results(rows,5)
+        for field,name in [('topics','话题10'),('phrases','再看10')]:
+            self.assertEqual(len(profiles['0'][field]),10)
+            self.assertNotIn(name,dict(profiles['0'][field]))
+            self.assertEqual(len(board[field]),10)
+            self.assertEqual(board[field][0],[name,6])
+        self.assertEqual(profiles['5']['phrases'],[['再看10',3]])
+        self.sync(rows)
+        self.assertEqual(phase(self.db),'done')
+        self.assertEqual(self.results(rows,5),(profiles,board))
+
     def test_single_scope_isolation(self):
         rows=[row('a',1,'你自己看看呀'),row('b',1,'我想听个故事')]
         self.sync(rows,user='a')
@@ -229,12 +259,12 @@ class Memory(unittest.TestCase):
         first=self.use(next_packet)
         self.use(apply,answer(first,lambda i:[None,[i['hint']]]))
         self.use(apply,answer(self.use(next_packet),lambda i:i['label']))
-        self.sync([row('b',1,rows[0]['text']),row('c',1,'我想听个故事')],delta=True)
+        self.sync([row('a',2,'你自己看看呀！'),row('b',1,rows[0]['text']),row('c',1,'我想听个故事')],delta=True)
         self.use(local,'known')
-        self.assertEqual(status(self.db)['personal'],dict(review=1,local=1,pending=1))
+        self.assertEqual(status(self.db)['personal'],dict(review=1,local=1,pending=2))
         p=self.use(next_packet)
-        self.assertEqual(len(p['items']),1)
-        self.assertNotIn('prior',p['items'][0])
+        self.assertEqual(len(p['items']),2)
+        self.assertTrue(all('prior' not in x for x in p['items']))
         bad=answer(p,lambda i:[None,[]])
         bad['batch']='stale'
         with self.assertRaises(ValueError):

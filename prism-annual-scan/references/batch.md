@@ -1,6 +1,6 @@
 # 全员批量执行与核对
 
-**有网页 Chat 正文时，先读[迭代扫描指南](memory.md)**。先用 `memory.py` 建库、抽样和分批复核，再为下方全员正式命令加 `--memory ../work/memory`。仅元数据时省略 `--web` 和 `--memory`。下方不带 `--memory` 的正文示例用于验证旧规则版。
+**有网页 Chat 正文时，先读[公司执行指南](handoff.md)，再按[迭代扫描命令](memory.md)操作**。先用 `memory.py` 建库、抽样和分批复核，再为下方全员正式命令加 `--memory ../work/memory`。仅元数据时省略 `--web` 和 `--memory`。下方不带 `--memory` 的正文示例用于验证旧规则版。
 
 解压后进入 `prism-annual-scan` 根目录。仅需 Python 3.9+ 标准库。脚本只处理本地导出，无需密钥或联网。需要生成飞书卡片和 HTML 时另用完整交接包。
 
@@ -50,7 +50,7 @@ python3 -B scripts/batch.py --company --from-manifest ../work/run-01/manifest.js
 
 ## 公司词云
 
-迭代版按所有有效语言证据汇总，先合并相同含义，每人每组一票，再单独筛个人榜。用 `--from-manifest` 复用带有 `languageSource=memory` 的批次时保留原公司词云。调整分组请在状态库中执行 `revisit`，再用当前完整输入和 `--memory` 出报。
+迭代版从个人样本试归组，扩展个人后再按全部有效证据汇总。内部候选不限前十。每人每组一票，出报时各类取前十。个人口头禅主画面和飞书保留前 3，数据附页最多 10 句。用 `--from-manifest` 复用带有 `languageSource=memory` 的批次时保留原公司词云。调整分组请在状态库中执行 `revisit`，再用当前完整输入和 `--memory` 出报。
 
 旧规则版有网页正文时，批量脚本把每人的年度话题和公司范围内相近的口头禅分别按人数汇总。每类最多展示 10 项，每项至少达到本批 `--threshold` 人，默认 5 人。个人词频和公司人数分开。用词云中的代表说法查看相近表达人数，不能据此认定所有人都打过相同的字。语义复核按[口头禅聚类步骤](phrase-clusters.md)执行。
 

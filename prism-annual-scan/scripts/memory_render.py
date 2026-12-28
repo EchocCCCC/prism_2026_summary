@@ -2,7 +2,7 @@
 from collections import Counter, defaultdict
 
 from open_candidates import valid_phrase, valid_topic
-from scan import COMPANY_WORD_LIMIT, company_label, verify_company_language
+from scan import COMPANY_WORD_LIMIT, PHRASE_LIMIT, company_label, verify_company_language
 from text_scan import EXPRESSION_LIMIT, TOPIC_LIMIT, make_extra, messages, select_expressions
 
 
@@ -105,10 +105,10 @@ def personal_extra(reader, rows, user, end, *, lexicon=None, company=None):
               if len(days) >= 2 and sum(days.values()) >= 3]
     ranked.sort(key=lambda item: (-item[1], -len(item[0]), item[0]))
     if ranked:
-        data['phrases'], data['phrase'] = ranked[:EXPRESSION_LIMIT], ranked[0]
+        data['phrases'], data['phrase'] = ranked[:PHRASE_LIMIT], ranked[0]
 
     # 用当前口头禅重排常用字，避免显示早期候选或规则版旧标签。
-    avoid = [s for s, _ in data.get('phrases', [])]
+    avoid = [s for s, _ in data.get('phrases', [])[:EXPRESSION_LIMIT]]
     if data.get('starter'):
         avoid.append(data['starter'][0])
     chars = select_expressions(candidates.get('annualChar', []), 'annualChar', {}, {}, avoid)

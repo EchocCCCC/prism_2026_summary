@@ -745,6 +745,16 @@ async function run(browser){
  assert.equal(await p.locator('.other-phrases div').count(),1);
  assert.equal(await p.locator('.pen-notes').count(),0);
  assert.deepEqual(await p.locator('.common-chars strong').allInnerTexts(),['帆','桨']);
+ // The main scene stays compact. Its link opens the personal top ten.
+ const moreSayings=Array.from({length:10},(_,i)=>['换个方向'+(i+1),13-i]);
+ await patch({webText:{coverage:100,phrases:moreSayings,annualChars:[['图',25]]}});
+ await see('words');
+ assert.equal(await p.locator('.other-phrases div').count(),2);
+ assert(!(await p.innerText('#stage')).includes('换个方向4'));
+ await p.click('.more-sayings');
+ const fullSayings=await p.innerText('dialog.ledger details[open]');
+ for(const [text] of moreSayings)assert(fullSayings.includes(text));
+ await closed();
  // An overlap affects the reading view, never the full measurements.
  await patch({webText:{coverage:186,topics:[['写周报',11],['翻译',11]],terms:[['周报',5],['Excel',3],['EXCEL',2]],
     phrase:['再改改',5],starter:['再改改',3],annualChar:['改',12],characters:321}});

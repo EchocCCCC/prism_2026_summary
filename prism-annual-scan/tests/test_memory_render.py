@@ -92,7 +92,7 @@ class MemoryRender(unittest.TestCase):
             labels['day'] = ('AUTOSAR', [], 'AUTOSAR', [])
             data = personal_extra(Evidence(labels), texts, user, DEFAULT_END, company=shared)['webText']
             self.assertEqual(data['topics'], [[f'测试用例{i:02}', 2] for i in range(10)])
-            self.assertEqual(len(data['phrases']), 3)
+            self.assertEqual(len(data['phrases']), 4)
             self.assertNotIn('你再试试', str(data['phrases']))
         self.assertIsNone(shared.finish(3))
         self.assertEqual(shared.finish(2), dict(people=2, threshold=2,

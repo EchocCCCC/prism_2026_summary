@@ -15,6 +15,7 @@ START, DEFAULT_END = '2026-01-01', '2026-12-22'
 WINDOW_SECONDS = 600
 PORTS = {'web': '网页端', 'desktop': '桌面端', 'lark': '飞书端'}
 COMPANY_WORD_LIMIT = 10
+PHRASE_LIMIT = 10
 PROFILE_FIELDS = set("""
 demo start end days total web lark desktop chat previousChat previousWeb firstByPort run runStart runEnd first firstPort
 met yearFirst yearPort first100 last100 monthCounts month monthCount
@@ -271,14 +272,14 @@ def safe_text(source, chat):
             result[k] = v.strip()
     # Keep legacy profiles intact. In newer profiles the singular field is an alias,
     # never a second observation. Preserve the order chosen in the review.
-    for plural, key, title, pattern in (
-            ('phrases','phrase','口头禅',r'[一-鿿A-Za-z0-9]{1,12}'),
-            ('annualChars','annualChar','常用字',r'[一-鿿]')):
+    for plural, key, title, pattern, limit in (
+            ('phrases','phrase','口头禅',r'[一-鿿A-Za-z0-9]{1,12}',PHRASE_LIMIT),
+            ('annualChars','annualChar','常用字',r'[一-鿿]',EXPRESSION_LIMIT)):
         if plural not in source and key not in source:
             continue
         items = source[plural] if plural in source else [source[key]]
-        if not isinstance(items,list) or not 1 <= len(items) <= EXPRESSION_LIMIT:
-            raise ValueError(f'{title}需提供 1 至 {EXPRESSION_LIMIT} 项，缺少候选时省略该字段。')
+        if not isinstance(items,list) or not 1 <= len(items) <= limit:
+            raise ValueError(f'{title}需提供 1 至 {limit} 项，缺少候选时省略该字段。')
         if not all(pair(v) and re.fullmatch(pattern,v[0]) and v[1]>=3 for v in items):
             raise ValueError(f'{title}标签无效或计数未达 3。')
         if len({s for s,_ in items}) != len(items):

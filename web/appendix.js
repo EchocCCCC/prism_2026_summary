@@ -98,7 +98,7 @@ function ledgerContent(activeId) {
     lines([W.topicChange && ['话题变化',W.topicChange],W.together && ['同一条消息提及',join(W.together[0]+' 和 '+W.together[1],count(W.together[2]))],
       ['跨月关键词',pair(W.months,'个月')]]);
   if (topics) block('topics','话题与关键词 · 网页 Chat',scope+topics);
-  const sayings=lines(phrases.map((entry,i)=>[i?'口头禅':'年度口头禅',pair(entry)]));
+  const sayings=lines(allPhrases.map((entry,i)=>[i?'口头禅':'年度口头禅',pair(entry)]));
   const writing=lines([
     ...allChars.map(entry=>['常用字',pair(entry,'次')]), [scope?'样本输入':'累计输入',count(W.characters,'字')],
     ['最长提问',count(W.longest,'字')], ['常用开场',pair(W.starter)], ['常用动词',W.verbs?.join('、')],

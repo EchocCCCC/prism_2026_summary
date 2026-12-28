@@ -332,7 +332,7 @@ class Scan(unittest.TestCase):
     def test_invalid_expression_entries_and_counts(self):
         invalid = [
             dict(phrases=[]), dict(annualChars=None), dict(phrases=['继续',3]),
-            dict(phrases=[[p,3] for p in ('继续','再来一版','再短一点','接着说')]),
+            dict(phrases=[[f'换个方向{i}',3] for i in range(11)]),
             dict(annualChars=[[s,4] for s in '改写查算']),
             dict(phrases=[['继续',3],['继续',4]]), dict(annualChars=[['改',4],['改',4]]),
             dict(phrases=[['继续',3],['<b>',3]]), dict(annualChars=[['查',4],['改写',4]]),

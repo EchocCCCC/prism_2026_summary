@@ -28,8 +28,14 @@ def status(db):
     query=lambda q: db.execute(q).fetchone()[0]
     packets=get(db,'packet')
     company=get(db,'scope')=='company'
+    stage=packets['body']['phase'] if packets else phase(db)
+    # Internal completeness check before minimum headcount and display limits.
+    groups=None
+    if company and stage=='done':
+        groups=dict(topic=0,phrase=0)
+        groups.update(db.execute('SELECT kind,count(DISTINCT target) FROM vocab GROUP BY kind'))
     by_source=dict(db.execute("SELECT coalesce(source,'pending'),count(*) FROM units GROUP BY source"))
-    return dict(phase=phase(db),scope='company' if company else 'personal',end=get(db,'end'),lastSync=get(db,'last'),
+    return dict(phase=stage,companyGroups=groups,scope='company' if company else 'personal',end=get(db,'end'),lastSync=get(db,'last'),
                 observations=query('SELECT count(*) FROM evidence'),
                 filtered=query('SELECT count(*) FROM evidence WHERE unit IS NULL'),
                 distinctInputs=sum(by_source.values()),personal=by_source,
@@ -222,20 +228,18 @@ def local(db,scope):
     """Explicit cost/recall trade-off. Never replace a completed review."""
     _free(db)
     if scope in ('known','personal','all'):
-        if scope=='known' and phase(db) in ('sample','align'):
-            raise ValueError('请先完成抽样和公司标签复核。')
+        if scope=='known' and phase(db)!='expand':
+            raise ValueError('仅在个人扩展阶段复用已复核的建议。')
         if scope=='known':
             put(db,'sample_aligned',True)
         query="SELECT * FROM units WHERE source IS NULL ORDER BY id"
         for u in db.execute(query):
             proposal=json.loads(u['proposal'])
             if scope=='known':
-                # No silent classification of a new subject or new form of expression.
-                labels=[('topic',proposal[0])] if proposal[0] else []
-                labels.extend(('phrase',s) for s in proposal[1])
-                if not labels or not all(db.execute("""SELECT 1 FROM vocab
-                        WHERE kind=? AND raw=? AND source='review' AND target IS NOT NULL""",pair).fetchone()
-                        for pair in labels):
+                # Reuse an exact approved decision for this person only.
+                if proposal==[None,[]] or not db.execute("""SELECT 1 FROM units
+                        WHERE owner=? AND source='review' AND topic IS ? AND phrases=? LIMIT 1""",
+                        (u['owner'],proposal[0],compact(proposal[1]))).fetchone():
                     continue
             _personal(db,u,proposal,'local')
     if scope in ('company','all') and get(db,'scope')=='company':
