@@ -175,6 +175,15 @@ async function run(browser){
   await view(w,h);
   for(const id of idx){
    await see(id);
+   if(w/h>1.1&&['ports','habit'].includes(id)){
+     const gap=await p.evaluate(()=>{
+       const art=document.querySelector('.mount').getBoundingClientRect();
+       // The feather begins at 21% of the helm panorama and 23% of the calendar.
+       const hat=art.left+art.width*(document.body.dataset.page==='ports'?.21:.23);
+       return hat-document.querySelector('.prose').getBoundingClientRect().right;
+     });
+     assert(gap>=8,w+'px '+id+' data over captain');
+   }
    if(['first','habit','peak','rest','ports'].includes(id)){
      const hit=await p.locator('.thread-u,.breeze').evaluate(element=>{
        const r=element.getBoundingClientRect();

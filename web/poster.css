@@ -26,9 +26,8 @@ body #world .land .panel.full img,#peek .land .panel.full img{inset:0;width:100%
 body:not(.cover) #world .land:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,var(--cloth),transparent calc(100% - 63vw));pointer-events:none;opacity:.45}
 body[data-page=letter] #world .land:after{opacity:0}
 body[data-page=first]{--space:33.5vw;--gutter:5.3vw}
-body[data-page=ports]{--space:31.5vw;--gutter:5.1vw}
-body[data-page=habit]{--aw:82vw;--space:33vw;--gutter:5.1vw}
-body[data-page=habit] #world .land{mask-image:linear-gradient(90deg,transparent 23%,#000 30%)}
+body[data-page=ports]{--space:31.5vw;--gutter:5.1vw;--cloth:#c1e2fc}
+body[data-page=habit]{--gutter:5.1vw}
 body[data-page=habit] #world .land:after{opacity:.12}
 body[data-page=people],body[data-page=topics]{--gutter:4.7vw;--space:31vw}
 body[data-page=words]{--gutter:6.6vw;--space:33vw}
@@ -359,11 +358,18 @@ body[data-theme=midnight] #stage .stamp .figure strong{font-style:normal;letter-
 #stage .copy .story dl dd{font-variant-numeric:tabular-nums}
 #stage .spread{overflow:clip}
 @media(min-aspect-ratio:11/10){
- body[data-page=ports]{--aw:94vw;--space:32vw}
+ /* Keep the data clear of the captain’s plume and lanyard. */
+ body[data-page=ports]{--aw:77vw;--ah:min(100dvh,46vw)}
+ body[data-page=habit]{--aw:78vw;--space:30vw}
+ body[data-page=habit] #world .land{mask-image:linear-gradient(90deg,transparent 15%,black 23%)}
  body[data-page=peak]{--aw:92vw;--space:32.2vw}
  body[data-page=topics]{--aw:95vw;--space:31.7vw}
  body[data-page=people]{--aw:91vw;--space:34vw}
- body:is([data-page=ports],[data-page=peak],[data-page=topics],[data-page=people]) #world .land{mask-image:linear-gradient(90deg,transparent,black 21%)}
+ body:is([data-page=peak],[data-page=topics],[data-page=people]) #world .land{mask-image:linear-gradient(90deg,transparent,black 21%)}
+ body[data-page=ports] #world .land{
+   mask-image:linear-gradient(90deg,transparent, #0002 13%, black 25%),linear-gradient(transparent,black 15%);
+   mask-composite:intersect;
+ }
  [data-page=first] #stage .copy{font-size:clamp(14.5px,min(1.46vw,2.6dvh),30px)}
  [data-page=first] .prose h1{font-size:2.06em}
  [data-page=first] .prose{margin-bottom:6dvh}
