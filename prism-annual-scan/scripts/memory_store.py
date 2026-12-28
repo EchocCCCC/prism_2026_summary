@@ -321,11 +321,21 @@ class Reader:
     def __exit__(self,*args):
         self.connection.__exit__(*args)
 
-    def for_user(self,user,rows):
+    def picks(self,user):
         if get(self.db,'scope') not in ('company',digest('owner',user)):
             raise ValueError('单人记忆库与用户代号不符。')
-        expected={identity(r):fingerprint(r) for r in rows}
-        result=self.db.execute("""SELECT e.mid,e.fp,e.day,u.topic,u.phrases,
+        result={'terms':[], 'words':[]}
+        for k,s in self.db.execute("""SELECT DISTINCT l.kind,l.raw FROM units u JOIN links l ON u.id=l.unit
+                  WHERE u.owner=? AND u.source='review' AND l.kind IN ('terms','words')
+                  ORDER BY l.kind,l.raw""",(digest('owner',user),)):
+            result[k].append(s)
+        return result
+
+    def for_user(self,user,rows,*,projects=None):
+        if get(self.db,'scope') not in ('company',digest('owner',user)):
+            raise ValueError('单人记忆库与用户代号不符。')
+        expected={identity(r):r for r in rows}
+        result=self.db.execute("""SELECT e.mid,e.fp,e.day,u.topic,u.phrases,u.source AS personal_source,v.source AS group_source,
                    v.target AS company_topic FROM evidence e
                    LEFT JOIN units u ON u.id=e.unit
                    LEFT JOIN vocab v ON v.kind='topic' AND v.raw=u.topic
@@ -333,7 +343,8 @@ class Reader:
         size=0
         aliases={}
         for row in result:
-            if expected.get(row['mid'])!=row['fp']:
+            original=expected.get(row['mid'])
+            if not original or fingerprint(original)!=row['fp']:
                 raise ValueError('本人消息正文与缓存有差异，请先同步对应快照或增量。')
             size+=1
             phrases=json.loads(row['phrases'] or '[]')
@@ -341,8 +352,12 @@ class Reader:
                 if p not in aliases:
                     aliases[p]=self.db.execute(
                         "SELECT target FROM vocab WHERE kind='phrase' AND raw=?",(p,)).fetchone()[0]
-            yield (row['day'],row['topic'],phrases,row['company_topic'],
-                   sorted({aliases[p] for p in phrases if aliases[p]}))
+            decision=(row['topic'],phrases,row['company_topic'],sorted({aliases[p] for p in phrases if aliases[p]}))
+            if projects:
+                decision=projects.resolve(original,*decision,
+                    personal_reject=row['personal_source']=='review' and row['topic'] is None,
+                    group_reject=row['group_source']=='review' and row['company_topic'] is None)
+            yield (row['day'],*decision)
         if size!=len(expected):
             raise ValueError('当前用户有未入库的消息，请先同步。')
         self.total+=size

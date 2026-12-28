@@ -51,7 +51,7 @@ python3 -B prism-annual-scan/scripts/batch.py --company --from-manifest work/run
 python3 -B make.py --profile work/with-rsi/000001/profile.json --out preview/000001
 ```
 
-## 年度话题、口头禅和常用字
+## 年度话题、口头禅和常用词
 
 在公司先按[执行指南](prism-annual-scan/references/handoff.md)核对数据源和口径。参考脚本的操作见[迭代扫描](prism-annual-scan/references/memory.md)。在技能目录内完成抽样、复核和增量同步。随后在项目根目录执行以下命令。使用当前完整的事件和正文文件，按清单选择个人编号。状态库只交给取数脚本，渲染时只传最后的个人资料。
 
@@ -64,7 +64,7 @@ python3 -B make.py --profile work/final-01/000001/profile.json --out preview/000
 
 年度话题最多 10 个，每个至少 2 条消息且跨 2 天。每条消息最多归入一个话题。关键词按出现天数取前 3 个。
 
-个人口头禅按本人合并后的有效消息原话统计，迭代版数据附页最多 10 句，旧版仍最多 3 句。每句至少命中 3 条消息。常用字从实际输入中选最多 3 个，每个字至少出现 3 次。两类都须跨至少 2 天，不足时不补。候选和报告可能包含原话，先脱敏并在内网处理。
+个人口头禅按本人合并后的有效消息原话统计，迭代版数据附页最多 10 句，旧版仍最多 3 句。每句至少命中 3 条消息。常用词从本人输入中选最多 3 个完整词，每词至少出现在 3 条不同消息中。两类都须跨至少 2 天，不足时不补。候选和报告可能包含原话，先脱敏并在内网处理。
 
 旧版 `--profile` 和 `--extra` 可继续使用。要获取新增结果，用新版脚本和当前三路正文重新生成，保留原先的用户、日期、公司范围和词表，按新候选重新复核。
 
@@ -72,7 +72,9 @@ python3 -B make.py --profile work/final-01/000001/profile.json --out preview/000
 python3 -B make.py --events events.jsonl --user u01 --web web.jsonl --out work/u01-v2
 ```
 
-网页和飞书卡片在正文中省略和话题重叠的关键词。口头禅、常用开场和常用字也会去重。个人汇总和网页「数据附页」保留各项计数。
+网页和飞书卡片在正文中省略和话题重叠的关键词。口头禅、常用开场和常用词也会去重。个人汇总和网页「数据附页」保留各项计数。
+
+优先按具体对象归纳话题。需要补充项目别名或完整用词时，参见[项目名的使用范围](prism-annual-scan/references/handoff.md#项目名的使用范围)与[已跑批次的修正步骤](prism-annual-scan/references/memory.md#已有结果怎样修正)。
 
 ## 旧版公司词云与口头禅聚类
 
@@ -135,7 +137,7 @@ python3 -B make.py --events events.jsonl --user u01 --web web.jsonl --review-out
 python3 -B make.py --events events.jsonl --user u01 --web web.jsonl --review private/u01/decisions.json --out work/u01
 ```
 
-第一行生成规则版和候选文件。在授权环境里让智能体按[扫数技能](prism-annual-scan/SKILL.md)查看候选并生成 decisions.json，再执行第二行。`phrase` 和 `annualChar` 各可按顺序选 0 至 3 个原样标签。省略字段自动选择，`[]` 表示放弃该类。两次使用相同的输入、日期和其他选项。如有审核过的补充词表，两次都加 `--lexicon vocabulary.json`。中间汇总运行结束后自动清理，显式请求的复核文件保留在指定路径。
+第一行生成规则版和候选文件。在授权环境里让智能体按[扫数技能](prism-annual-scan/SKILL.md)查看候选并生成 decisions.json，再执行第二行。`phrase` 可按顺序选 0 至 3 个原样标签。省略时自动选择，`[]` 表示放弃该类。不要填写旧复核字段 `annualChar`，显式填写会切回单字模式。两次使用相同的输入、日期和其他选项。如有审核过的补充词表，两次都加 `--lexicon vocabulary.json`。中间汇总运行结束后自动清理，显式请求的复核文件保留在指定路径。
 
 想让船长的语气更贴近本人时，按[回信编辑](prism-annual-scan/references/letter.md)另存一份经过核对的个人汇总，然后重新渲染。保留数据范围和模拟标记。
 

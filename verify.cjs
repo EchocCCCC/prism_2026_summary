@@ -238,10 +238,10 @@ async function run(browser){
    assert(items.every(([,v])=>v>=demoCompany.threshold&&v<=demoCompany.people));
  }
  assert.equal(demoText.topics.length,10);
- assert.equal(demoText.phrases.length,3);assert.equal(demoText.annualChars.length,3);
+ assert.equal(demoText.phrases.length,3);assert.equal(demoText.annualWords.length,3);
  const verifyExpressions=text=>{
    for(const [say,n] of demoText.phrases)assert(text.includes(say)&&text.includes(n+' 条消息'),say);
-   for(const [ch,n] of demoText.annualChars)assert(text.includes(ch)&&text.includes(n+' 次'),ch);
+   for(const [ch,n] of demoText.annualWords)assert(text.includes(ch)&&text.includes(n+' 条消息'),ch);
  };
  const idx=await p.evaluate(()=>pages.map(e=>e.id));
  assert.equal(idx.length,16);
@@ -519,7 +519,7 @@ async function run(browser){
     await assertCompanyCloud(demoCompany,'topics','翻译');
   }
   if(id==='words')assert(article.includes('书写习惯')&&article.includes('帮我'));
-  if(id==='words')assert(article.includes('26,408')&&article.includes('63 次')&&article.includes('1,316')&&article.includes('8 次'));
+  if(id==='words')assert(article.includes('26,408')&&article.includes('17 条消息')&&article.includes('1,316')&&article.includes('8 次'));
   if(id==='ports')assert(article.includes('网页端同期')&&article.includes('128 条')&&article.includes('246 条')&&!article.includes('Chat')&&article.includes('106 天')&&article.includes('21 天'));
   if(id==='rest'){
     for(const msg of ['2026.04.05','9 小时 37 分','09:22–18:59','09:22–19:06','29','176 条消息','2026.11.21','春节','清明节','劳动节','端午节','中秋节','国庆节'])assert(article.includes(msg));
@@ -532,7 +532,7 @@ async function run(browser){
   if(id==='words'){
     verifyExpressions(article);
     assert.equal(await p.locator('.other-phrases div').count(),2);
-    assert.equal(await p.locator('.common-chars span').count(),3);
+    assert.equal(await p.locator('.common-words span').count(),3);
     assert(article.includes('年度口头禅')&&article.includes('再短一点')&&article.includes('7 条消息'));
     assert(!article.includes('戒掉'));assert.equal(await p.locator('.actions button').count(),0)
   }
@@ -577,7 +577,7 @@ async function run(browser){
     if(id==='record'){
      assert.equal(await opened.locator('tbody tr').count(),4);assert(text.includes('3,568'));await capture('appendix-record')
     }
-    if(id==='words')for(const [label,n] of [...demoText.phrases,...demoText.annualChars])assert(text.includes(label)&&text.includes(String(n)));
+    if(id==='words')for(const [label,n] of [...demoText.phrases,...demoText.annualWords])assert(text.includes(label)&&text.includes(String(n)));
     if(id==='words')assert(text.includes('书写习惯')&&text.includes('再短一点')&&text.includes('指定回复格式')&&text.includes('1,316'));
     if(id==='people')assert(!text.includes('前后各')&&text.includes('这一时刻')&&text.includes('1,286')&&text.includes('4,080'));
     if(id==='first')assert(text.includes('106 天')&&text.includes('21 天')&&!/间隔|再次发消息/.test(text));

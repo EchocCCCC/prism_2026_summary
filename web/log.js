@@ -260,12 +260,19 @@ function languageItems(list,legacy,limit=3){
 }
 const allPhrases=languageItems(W.phrases,W.phrase,10);
 const phrases=allPhrases.slice(0,3);
-const allChars=languageItems(W.annualChars,W.annualChar);
 const phrase=phrases[0], expressions=phrases.map(([text])=>foldLabel(text));
 const opener=W.starter&&!expressions.includes(foldLabel(W.starter[0]))?W.starter:null;
 if(opener)expressions.push(foldLabel(opener[0]));
-const visibleChars=allChars.filter(([ch])=>!expressions.some(text=>text.includes(foldLabel(ch))));
-const letterChar=visibleChars[0];
+// Words count distinct messages. Older scans counted individual character occurrences.
+const useWords=Array.isArray(W.annualWords);
+const commonLabel=useWords?'常用词':'常用字', commonUnit=useWords?'条消息':'次';
+const repeatedLabels=new Set(allPhrases.map(([text])=>foldLabel(text)));
+if(opener)repeatedLabels.add(foldLabel(opener[0]));
+const commonItems=useWords
+ ?languageItems(W.annualWords).filter(([word])=>!repeatedLabels.has(foldLabel(word)))
+ :languageItems(W.annualChars,W.annualChar);
+const visibleItems=useWords?commonItems:commonItems.filter(([ch])=>!expressions.some(text=>text.includes(foldLabel(ch))));
+const firstItem=visibleItems[0];
 const topics=(W.topics||[]).slice(0,10);
 const shownWords=new Set(expressions);
 const terms=(W.terms||[]).slice(0,3).filter(([term])=>{
@@ -297,7 +304,7 @@ if(topics.length||terms.length||W.topicChange){
  add('topics',q||W.topicChange?topicLabel:'关键词',title,
   (lens?hero(lens):'')+subjects+caption);
 }
-const writingData=!!(phrase||opener||letterChar||W.characters||W.longest||W.thanks);
+const writingData=!!(phrase||opener||firstItem||W.characters||W.longest||W.thanks);
 function habits(){
  const numbers=[
   quote&&W.characters&&[partialText?'已分析字数':'累计输入',W.characters,'字'],
@@ -307,27 +314,30 @@ function habits(){
  const more=phrases.slice(1);
  const long=more.some(([text])=>Array.from(text).length>7);
  const also=more.map(([text,count])=>`<div><strong>「${esc(text)}」</strong><span>${n(count)} 条消息</span></div>`).join('');
- const chars=visibleChars.slice(phrase||opener?0:1).map(([ch,count])=>
-   `<span><strong>${esc(ch)}</strong> ${n(count)} 次</span>`).join('');
+ const remaining=visibleItems.slice(phrase||opener?0:1);
+ const commonClass=useWords?'common-words'+(remaining.some(([word])=>word.length>5)?' long':''):'common-chars';
+ const common=remaining.map(([word,count])=>
+   `<span><strong>${esc(word)}</strong> ${n(count)} ${commonUnit}</span>`).join('');
  const openerLine=phrase&&opener?`<div class="pen-notes"><span><b>${n(opener[1])} 条消息</b>以「${esc(opener[0])}」开头</span></div>`:'';
  const stats=numbers.map(([label,value,unit])=>`<div><dt>${label}</dt><dd>${n(value)} <small>${unit}</small></dd></div>`).join('');
- const details=!!(stats||chars||openerLine);
+ const details=!!(stats||common||openerLine);
  if(!also&&!details)return '';
  return `<section class="habits">
    ${also?`<div class="other-phrases${long?' long':''}">${also}</div>`:''}
    ${allPhrases.length>3?`<button type="button" class="more-sayings" data-explore="ledger">查看前 ${allPhrases.length} 句${right}</button>`:''}
-   ${details?'<h2>书写习惯</h2>':''}
-   ${chars?`<div class="common-chars" aria-label="常用字">${chars}</div>`:''}
+   ${details?`<h2>书写习惯${common&&useWords&&(phrase||opener)?' · 常用词':''}</h2>`:''}
+   ${common?`<div class="${commonClass}" aria-label="${commonLabel}">${common}</div>`:''}
    ${stats?'<dl>'+stats+'</dl>':''}${openerLine}
   </section>`;
 }
-const wordLabel=phrase?phraseLabel:opener?'常用开场':letterChar?'常用字':'书写习惯';
-const quote=phrase||opener||letterChar;
+const wordLabel=phrase?phraseLabel:opener?'常用开场':firstItem?commonLabel:'书写习惯';
+const quote=phrase||opener||firstItem;
 const countOnly=W.characters?['你在这些消息里写了',n(W.characters)+' 字']:
  W.longest?['最长的那条消息，写了',n(W.longest)+' 字']:['你单独说「谢谢」的次数',n(W.thanks)+' 次'];
 const wordTitle=phrase?`你在 <b>${n(phrase[1])} 条消息</b>里说过`:
  opener?`有 <b>${n(opener[1])} 条消息</b>这样开头`:
- letterChar?`这个字，你写了 <b>${n(letterChar[1])} 次</b>`:countOnly[0];
+ !firstItem?countOnly[0]:
+ useWords?`你在 <b>${n(firstItem[1])} 条消息</b>里用过这个词`:`这个字，你写了 <b>${n(firstItem[1])} 次</b>`;
 if(writingData)add('words',wordLabel,wordTitle,hero(quote?quote[0]:countOnly[1])+'<div class="quote-space" aria-hidden="true"></div>'+habits());
 // The public cloud contains aggregate labels and unique-person counts only.
 const shared=P.companyLanguage;

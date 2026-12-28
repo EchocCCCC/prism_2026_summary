@@ -102,7 +102,7 @@ function ledgerContent(activeId) {
   if (topics) block('topics','话题与关键词 · '+textScope,scope+topics);
   const sayings=lines(allPhrases.map((entry,i)=>[i?'口头禅':phraseLabel,pair(entry)]));
   const writing=lines([
-    ...allChars.map(entry=>['常用字',pair(entry,'次')]), [partialText?'样本输入':'累计输入',count(W.characters,'字')],
+    ...commonItems.map(entry=>[commonLabel,pair(entry,commonUnit)]), [partialText?'样本输入':'累计输入',count(W.characters,'字')],
     ['最长提问',count(W.longest,'字')], ['常用开场',pair(W.starter)], ['常用动词',W.verbs?.join('、')],
     ['指定回复格式',pair(W.format)], ['少于 5 字',count(W.short)], ['超过 500 字',count(W.long)],
     ['英文短消息',count(W.english)], ['带礼貌用语',count(W.polite)], ['单独道谢',count(W.thanks)],

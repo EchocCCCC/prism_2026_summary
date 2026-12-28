@@ -125,6 +125,7 @@ class FeishuTests(unittest.TestCase):
 
     def test_three_phrases_and_chars(self):
         d = data()
+        d['webText'].pop('annualWords', None)
         d['webText'].update(phrases=[['先看结论', 20], ['继续', 12], ['换个说法', 6]],
                             annualChars=[['拆', 111], ['列', 82], ['查', 39]],
                             phrase=['先看结论', 20], annualChar=['拆', 111])
@@ -138,6 +139,59 @@ class FeishuTests(unittest.TestCase):
             self.assertEqual(raw.count(f'**{char}**  {count} 次'), 1)
         self.assertEqual(words['elements'][0]['text_size'], 'heading-2')
         self.assertEqual(len(words['elements'][3]['columns']), 3)
+
+    def test_frequent_words_with_sayings_and_starter(self):
+        d = data()
+        d['webText'] = dict(coverage=d['textTotal'], phrases=[['请给SQL', 12]], starter=['帮我', 6],
+                            topics=[['排查 SQL 问题', 15]], terms=[['sql', 8], ['核对', 4], ['文档', 2]],
+                            annualWords=[['SQL', 23], ['核对', 8], ['复现', 3]],
+                            annualChars=[['改', 41]], annualChar=['改', 41])
+        sections = panels_in(make_card(d)['body'])
+        words = sections['panel_words']
+        self.assertIn('口头禅', dumps(words['header']))
+        self.assertIn('「请给SQL」', dumps(words))
+        self.assertIn('「帮我」开头', dumps(words))
+        self.assertIn('常用词', dumps(words))
+        self.assertNotIn('41 次', dumps(words))
+        row, = [item for item in words['elements'] if item['tag'] == 'column_set']
+        self.assertEqual(len(row['columns']), 3)
+        for column, (label, hits) in zip(row['columns'], d['webText']['annualWords']):
+            self.assertIn(label, dumps(column))
+            self.assertIn(f'{hits} 条消息', dumps(column))
+        topics = dumps(sections['panel_topics'])
+        self.assertNotIn('核对 · 4 天', topics)
+        self.assertIn('文档 · 2 天', topics)
+
+    def test_frequent_words_long_labels_and_duplicates(self):
+        d = data()
+        d['webText'] = dict(coverage=d['textTotal'], terms=[['canfd', 4]],
+                            annualWords=[['CAN FD', 12], ['can fd', 12], ['自动驾驶测试用例', 6],
+                                         ['AUTOSAR', 4], ['超出上限', 3]])
+        sections = panels_in(make_card(d)['body'])
+        self.assertNotIn('panel_topics', sections)
+        words = sections['panel_words']
+        self.assertIn('你最常用哪些词', dumps(words['header']))
+        self.assertNotIn('column_set', dumps(words))
+        lines = words['elements'][0]['content'].splitlines()
+        self.assertEqual(lines[0], '**常用词**')
+        self.assertEqual(len(lines), 4)
+        for line, (label, hits) in zip(lines[1:], [('CAN FD', 12), ('自动驾驶测试用例', 6), ('AUTOSAR', 4)]):
+            self.assertIn(label, line)
+            self.assertIn(f'{hits} 条消息', line)
+
+    def test_frequent_words_skip_exact_repeats_only(self):
+        d = data()
+        d['webText'] = dict(coverage=d['textTotal'], phrases=[['LGTM', 6]], starter=['麻烦', 9],
+                            topics=[['处理故障码', 11]],
+                            annualWords=[['lgtm', 6], ['麻烦', 10], ['故障码', 12]])
+        words = dumps(panels_in(make_card(d)['body'])['panel_words'])
+        self.assertEqual(words.casefold().count('lgtm'), 1)
+        self.assertEqual(words.count('麻烦'), 1)
+        self.assertIn('故障码', words)
+        self.assertIn('12 条消息', words)
+        for empty in ([], [['改', 6]]):
+            d['webText'] = dict(coverage=d['textTotal'], annualWords=empty, annualChar=['改', 6])
+            self.assertNotIn('panel_words', panels_in(make_card(d)['body']))
 
     def test_expression_overlap_and_caps(self):
         d = data()
@@ -348,6 +402,7 @@ class FeishuTests(unittest.TestCase):
         d = data()
         d['webText'].pop('phrases', None)
         d['webText'].pop('annualChars', None)
+        d['webText'].pop('annualWords', None)
         d['webText'].update(phrase=['请再改改', 3], annualChar=['改', 9],
                             topics=[['改稿', 5]], terms=[['稿件', 2]])
         raw = dumps(make_card(d))

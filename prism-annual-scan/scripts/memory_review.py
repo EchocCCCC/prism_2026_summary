@@ -53,9 +53,11 @@ def _free(db):
 
 
 def _personal(db,unit,choice,source):
-    if not isinstance(choice,list) or len(choice)!=2:
-        raise ValueError('个人决定需为 [话题或 null, 原句列表]。')
-    topic,sayings=choice
+    from wording import review_picks
+    if not isinstance(choice,list) or len(choice) not in (2,3):
+        raise ValueError('个人决定需为 [话题或 null, 原句列表]，可选第三项用词提名。')
+    topic,sayings=choice[:2]
+    picks=list(review_picks(choice[2],unit['hint'])) if len(choice)==3 else []
     if topic is not None and not valid_topic(topic):
         raise ValueError('话题需为安全的 2 至 12 字短标签。')
     if (not isinstance(sayings,list) or len(sayings)>3 or
@@ -65,6 +67,9 @@ def _personal(db,unit,choice,source):
     uid=unit['id']
     db.execute('UPDATE units SET topic=?,phrases=?,source=?,phase=NULL WHERE id=?',
                (topic,compact(sayings),source,uid))
+    # 私人词汇只供本地计数，和公司分组分开。回溯/撤回时沿用同一证据的清理逻辑。
+    for kind,word in picks:
+        db.execute('INSERT INTO links VALUES(?,?,?)',(kind,word,uid))
     for kind,labels in [('topic',[topic] if topic else []),('phrase',sayings)]:
         for label in labels:
             db.execute('INSERT INTO links VALUES(?,?,?)',(kind,label,uid))
@@ -95,7 +100,8 @@ def reconcile(db):
 
 def _history(db,owner):
     rows=db.execute("""SELECT l.kind,l.raw,sum(u.n) n FROM units u JOIN links l ON u.id=l.unit
-                      WHERE u.owner=? AND u.source IS NOT NULL GROUP BY l.kind,l.raw
+                      WHERE u.owner=? AND u.source IS NOT NULL AND l.kind IN ('topic','phrase')
+                      GROUP BY l.kind,l.raw
                       ORDER BY n DESC,l.raw LIMIT 8""",(owner,))
     return [[a,b,n] for a,b,n in rows]
 

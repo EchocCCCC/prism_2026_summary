@@ -242,8 +242,8 @@ def safe_text(source, chat, end=DEFAULT_END):
     if not number(n) or n > chat:
         raise ValueError('正文覆盖数超出可取正文的网页和飞书消息数。')
     if not n:
-        if any(k in source for k in ('phrases','phrase','annualChars','annualChar')):
-            raise ValueError('没有可用正文时不能提供口头禅或常用字。')
+        if any(k in source for k in ('phrases','phrase','annualChars','annualChar','annualWords')):
+            raise ValueError('没有可用正文时不能提供口头禅、常用词或常用字。')
         return {}
     result = dict(coverage=n)
     def label(v):
@@ -294,6 +294,16 @@ def safe_text(source, chat, end=DEFAULT_END):
             raise ValueError('常用字计数超出可分析范围。')
         if plural in source:
             result[plural] = items
+    if 'annualWords' in source:
+        from wording import word_ok
+        words=source['annualWords']
+        if (not isinstance(words,list) or not 1<=len(words)<=EXPRESSION_LIMIT or
+                not all(pair(v) and word_ok(v[0]) and 3<=v[1]<=n for v in words) or
+                len({v[0].replace(' ','').casefold() for v in words})!=len(words)):
+            raise ValueError('常用词需为 1 至 3 个不同的完整词，命中消息数为 3 至正文覆盖数。')
+        result['annualWords']=words
+        result.pop('annualChars',None)
+        result.pop('annualChar',None)
     for k in ('short','long','english','shorter','detail','polite','thanks'):
         if result.get(k, 0) > n:
             raise ValueError('消息分类条数超出正文覆盖数。')

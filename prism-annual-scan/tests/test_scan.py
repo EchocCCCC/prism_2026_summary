@@ -56,7 +56,7 @@ class Scan(unittest.TestCase):
                                              first='09:22', last='18:59', minutes=577))
         self.assertEqual(d['holidayPeak'], dict(date='2026.04.05', kind='清明节', count=8,
                                                 first='09:22', last='19:06', minutes=584))
-        self.assertEqual(d['webText']['annualChar'][0], '改')
+        self.assertEqual(d['webText']['annualWords'][0], ['核对',17])
         self.assertEqual(d['records'][0]['gap'], 3578)
         for label in ['monthCounts','hourCounts','bandCounts']:
             self.assertEqual(sum(d[label]), d['total'])

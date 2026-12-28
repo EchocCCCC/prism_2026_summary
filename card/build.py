@@ -380,20 +380,36 @@ def topic_rows(items):
     return grid(col(md(lines(items[:split], ' '))), col(md(lines(items[split:], ' '))), spacing='10px')
 
 
-def expressions(w, plural, single):
+def label_key(label):
+    return ''.join(label.split()).casefold()
+
+
+def expressions(w, plural, single=None, *, exclude=()):
     """Use the ranked list when present, or the single entry in older reports."""
     rows = w.get(plural)
     if rows is None:
-        return [w[single]] if w.get(single) else []
-    picked, seen = [], set()
+        return [w[single]] if single and w.get(single) else []
+    picked, seen = [], set(exclude)
     for label, count in rows:
-        key = label.strip().casefold()
+        key = label_key(label)
+        if plural == 'annualWords' and not 2 <= len(key) <= 12:
+            continue
         if key and key not in seen:
             seen.add(key)
             picked.append([label, count])
             if len(picked) == 3:
                 break
     return picked
+
+
+def word_rows(items):
+    """Give longer labels a whole line instead of squeezing them into thirds."""
+    if len(items) > 1 and all(len(word) <= 4 and hits < 1000 for word, hits in items):
+        return [md('**常用词**'),
+                grid(*(col(md(emphasis(word), align='center'), note(f'{hits:,} 条消息', 'center'))
+                       for word, hits in items))]
+    lines = [f'{word}　{emphasis(f"{hits:,} 条消息")}' for word, hits in items]
+    return [md('**常用词**\n' + '\n'.join(lines))]
 
 
 def letter_panel(body):
@@ -405,19 +421,23 @@ def writing(w, text_total, scope):
     result = []
     partial = w['coverage'] < text_total
     subjects = w.get('topics', [])[:10]
-    labels = [name.casefold() for name, _ in subjects]
+    labels = [label_key(name) for name, _ in subjects]
     phrases = expressions(w, 'phrases', 'phrase')
-    sayings = {text.strip().casefold() for text, _ in phrases}
-    starter = w['starter'][0].strip().casefold() if w.get('starter') else ''
+    sayings = {label_key(text) for text, _ in phrases}
+    starter = label_key(w['starter'][0]) if w.get('starter') else ''
     # Presentation only. All measurements stay in the profile and web appendix.
     used = sayings | {starter}
     covered = labels + list(used)
-    chars = [(char, hits) for char, hits in expressions(w, 'annualChars', 'annualChar')
-             if not any(char.casefold() in text for text in used)]
-    seen = set()
+    # SQL still carries information inside a longer request like “请给 SQL”.
+    frequent = expressions(w, 'annualWords', exclude=covered)
+    chars = []
+    if 'annualWords' not in w:
+        chars = [(char, hits) for char, hits in expressions(w, 'annualChars', 'annualChar')
+                 if not any(char.casefold() in text for text in used)]
+    seen = {label_key(word) for word, _ in frequent}
     terms = []
     for word, days in w.get('terms', [])[:3]:
-        key = word.strip().casefold()
+        key = label_key(word)
         if key not in seen and not any(key in label for label in covered):
             terms.append(f'{word} · {days} 天')
             seen.add(key)
@@ -447,6 +467,8 @@ def writing(w, text_total, scope):
         for text, count in phrases[1:]:
             words.append(grid(col(md(f'「{text}」'), weight=2),
                               col(md(f'**{count:,} 条消息**', align='right'))))
+    elif frequent:
+        heading = '你最常用哪些词？' if len(frequent) > 1 else '你最常用哪个词？'
     elif chars:
         heading = '你常写哪些字？' if len(chars) > 1 else '你常写哪个字？'
     elif starter:
@@ -455,7 +477,9 @@ def writing(w, text_total, scope):
         heading = '这些消息有多少字？'
     else:
         heading = '你说过几次谢谢？'
-    if chars:
+    if frequent:
+        words.extend(word_rows(frequent))
+    elif chars:
         words.append(grid(*(col(md(f'**{char}**  {hits:,} 次', align='center'))
                             for char, hits in chars)))
     if w.get('characters'):

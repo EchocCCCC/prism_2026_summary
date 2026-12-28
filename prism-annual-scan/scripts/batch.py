@@ -103,6 +103,8 @@ def compile_profiles(a, clusters, *, reader=None, company=None):
     cal = settings(a.calendar, a.end, a.threshold)
     lex = read_json(a.lexicon) if a.lexicon else None
     vocabulary(lex)
+    if (lex or {}).get('projects') and reader is None:
+        raise ValueError('含项目展示名的公司统计请使用 --memory，避免把个人名称直接发布到公司榜。')
     sample = any(ROOT/'fixtures' in p.resolve().parents for p in (a.events,a.web) if p)
     profiles, first = {}, []
     days, hours, changes, centers = Counter(), Counter(), Counter(), {}

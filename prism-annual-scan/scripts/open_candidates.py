@@ -22,7 +22,7 @@ _NAME = re.compile(
     r'[李王张刘陈杨黄赵周吴徐孙马朱胡郭何林罗郑谢宋唐韩冯董萧曹袁邓许傅曾彭肖吕蒋蔡潘田杜魏薛]'
     r'(?:[一-鿿]{1,2}(?:$|[ ,。!?]|的|说|看|确认|审批|负责|写|发|同学|老师|你好|帮|请|反馈|处理)|工|总|先生|女士)|'
     r'[A-Z][a-z]+ [A-Z][a-z]+|(?:找|联系|给|提醒|告诉|交给)\s*[a-zA-Z]{2,}')
-_REPORTED = re.compile(r'代入|扮演|假装|测试(?:样本|素材)|比如|例如|示例|例句|转述|引用|台词|'
+_REPORTED = re.compile(r'代入|扮演|假装|测试(?:样本|素材)|比如|例如|举例[:：]|示例|例句|转述|引用|台词|'
                        r'(?:有人|别人|对方|他|她)(?:觉得|认为|表示|说|讲|骂)|'
                        r'^(?:改写|润色).*(?:你|我|他|她)')
 _TRANSLATION = re.compile(r'翻译|译成|翻成|英[文语]怎么说|用[一-鿿]语说')
@@ -53,7 +53,7 @@ def valid_phrase(s):
 # 动作只用来切分任务对象，不决定最终类别。缺少足够线索时留空交由复核。
 _INTRO = re.compile(r'^(?:请问|请你|请|麻烦你|麻烦|能不能|能否|可以|帮忙|帮我|给我|我想|我需要|我要|如何|怎么|怎样|能|再)+')
 _VERB = (r'(?:分析|处理|制作|生成|排查|诊断|学习|了解|解读|设计|起草|准备|编写|撰写|调整|重绘|'
-         r'绘制|解决|解释|介绍|整理|核对|检查|修复|总结|研究|规划|提取|开发|编制|制定|'
+         r'绘制|解决|解释|介绍|整理|梳理|核对|检查|修复|总结|研究|规划|提取|开发|编制|制定|'
          r'对比|查询|看看|修改|优化|实现|验证|计算|测试)')
 _ACTION = re.compile(r'^(?:' + _VERB + r'|写|做|画|查|改|看)'
                      r'(?:一下|下|[一两这那][份套封篇段]|一个|个|一些|些|关于|有关)*')
@@ -61,7 +61,16 @@ _OBJECT = re.compile(_VERB + r'$')
 _TAIL = re.compile(r'怎么|如何|怎样|为什么|是什么|的(?:原因|方法|步骤|流程)|有什么|有哪些|(?:吗|呢|吧)$')
 _LATIN = re.compile(r'^(?:[a-zA-Z][a-zA-Z0-9]+|[0-9][A-Z])(?:\s*[一-鿿]+)?$')
 _REFERENT = re.compile(r'^(?:这个|那个|一下|一下子|这些|那些|这份|这段|上面|下面|以上|以下|你|我|他|她)')
+# 可独立成题的对象。其余名词交给开放复核，不以任务动词为硬条件。
+_NOUN = re.compile(r'(?:电池|电机|传感器|控制器|电控|标定|标定量|总线|报文|试验台|测试台|台架|芯片|电路|'
+                   r'架构|算法|模型|故障码|故障诊断|试验|测试|平台|模块|工具链|协议|规范|数据库|接口|仿真|工装|'
+                   r'控制|热管理|质量体系|流程图|测试用例|测试报告|技术方案|需求文档|仪表盘|数据集|知识库)$')
 _QUERY = re.compile(r'为什么|什么|哪些|如何|怎么做|怎么办|能否提供|哪里|哪个|谁能')
+
+
+def noun_candidate(part):
+    return (valid_topic(part) and not _REFERENT.match(part) and not STYLE.search(part)
+            and not _QUERY.search(part) and bool(_NOUN.search(part)))
 
 
 def _topic(part):
@@ -71,7 +80,7 @@ def _topic(part):
     body, action = _ACTION.subn('', core)
     stem = _TAIL.split(body.strip(), 1)[0].strip()
     technical = _LATIN.fullmatch(stem)
-    if not action and not technical and stem == core and not _OBJECT.search(core):
+    if not action and not technical and stem == core and not _OBJECT.search(core) and not noun_candidate(stem):
         return None
     if technical:
         stem = re.sub(r'(?<=[a-zA-Z0-9])(?=[一-鿿])', ' ', stem)

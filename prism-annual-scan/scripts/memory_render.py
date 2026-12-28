@@ -3,7 +3,8 @@ from collections import Counter, defaultdict
 
 from open_candidates import valid_phrase, valid_topic
 from scan import COMPANY_WORD_LIMIT, PHRASE_LIMIT, company_label, verify_company_language
-from text_scan import EXPRESSION_LIMIT, TOPIC_LIMIT, add_ranked_trends, make_extra, messages, select_expressions
+from text_scan import TOPIC_LIMIT, add_ranked_trends, make_extra, messages
+from wording import Projects, choose_words
 
 
 class Company:
@@ -70,12 +71,15 @@ def personal_extra(reader, rows, user, end, *, lexicon=None, company=None):
     """复用单人使用习惯与对齐凭证。旧词表不参与话题和口头禅的选择。"""
     rows = list(messages(rows, user, end))
     candidates = {}
-    extra = make_extra(rows, user, end, lexicon=lexicon, language=False, review_out=candidates)
+    picks = reader.picks(user) if hasattr(reader,'picks') else {}
+    extra = make_extra(rows, user, end, lexicon=lexicon, language=False, review_out=candidates, picks=picks)
     data = extra['webText']
     topics, phrases = defaultdict(Counter), defaultdict(Counter)
     public_topics, public_phrases = set(), set()
     covered = Counter()
-    for day, topic, sayings, group, forms in reader.for_user(user, rows):
+    projects=(lexicon or {}).get('projects')
+    stream=(reader.for_user(user, rows, projects=Projects(projects)) if projects else reader.for_user(user,rows))
+    for day, topic, sayings, group, forms in stream:
         covered[day] += 1
         if topic is not None:
             if not valid_topic(topic):
@@ -107,15 +111,7 @@ def personal_extra(reader, rows, user, end, *, lexicon=None, company=None):
     if ranked:
         data['phrases'], data['phrase'] = ranked[:PHRASE_LIMIT], ranked[0]
 
-    # 用当前口头禅重排常用字，避免显示早期候选或规则版旧标签。
-    avoid = [s for s, _ in data.get('phrases', [])[:EXPRESSION_LIMIT]]
-    if data.get('starter'):
-        avoid.append(data['starter'][0])
-    chars = select_expressions(candidates.get('annualChar', []), 'annualChar', {}, {}, avoid)
-    data.pop('annualChars', None)
-    data.pop('annualChar', None)
-    if chars:
-        data['annualChars'], data['annualChar'] = chars, chars[0]
+    choose_words(data,candidates['wordCounts'])
     _story(data)
     add_ranked_trends(data, covered, topics, phrases, end)
     return extra

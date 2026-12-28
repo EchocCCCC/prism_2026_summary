@@ -31,7 +31,7 @@ def render(data):
         if data.get('days',0)>1 or not at_night:
             art['alarms']=encoded(HERE/'silk/alarms.webp')
     words=data.get('webText') or {}
-    if any(words.get(k) for k in ('phrases','phrase','starter','annualChars','annualChar','characters','longest','thanks')):
+    if any(words.get(k) for k in ('phrases','phrase','starter','annualWords','annualChars','annualChar','characters','longest','thanks')):
         art['airwaves']=encoded(HERE/'silk/airwaves.webp')
     if words.get('topics') or words.get('terms') or words.get('topicChange'):
         art['loupe']=encoded(HERE/'silk/loupe.webp')

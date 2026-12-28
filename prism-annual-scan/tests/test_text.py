@@ -24,8 +24,8 @@ class WebTextTests(unittest.TestCase):
         self.assertEqual(data['coverage'],16)
         self.assertEqual(data['thanks'],3)
         self.assertEqual(data['phrase'],['再短一点',3])
-        self.assertEqual(data['annualChar'],['报',5])
-        self.assertEqual(data['annualChars'],[['报',5],['写',3],['周',3]])
+        self.assertNotIn('annualChar',data)
+        self.assertNotIn('annualChars',data)
         self.assertEqual(data['phrases'],[['再短一点',3]])
         self.assertEqual(data['starter'],['帮我',7])
         self.assertEqual(dict(data['terms']),{'周报':3,'Excel':2,'Python':2})
@@ -88,7 +88,8 @@ class WebTextTests(unittest.TestCase):
         rows[-1]['ts'] = '2026-03-03 08:00:00'
         text = extract(rows,'u')
         self.assertEqual(text['phrase'],['再短一点',4])
-        self.assertEqual(text['annualChar'],['改',8])
+        self.assertNotIn('annualChar',text)
+        self.assertNotIn('annualWords',text)
         self.assertEqual(text['topics'],[['写周报',4]])
         self.assertEqual(text['terms'],[['周报',2]])
         self.assertEqual(extract(rows[::-1],'u'),text)
@@ -100,14 +101,14 @@ class WebTextTests(unittest.TestCase):
         rows = messages(*([f'{a}，{a}。锚锚，帆，舵']*5+[f'{b}。帆，舵']*4+[c+'。舵']*3))
         data = extract(rows,'u')
         self.assertEqual(data['phrases'],[[a,5],[b,4],[c,3]])
-        self.assertEqual(data['annualChars'],[['舵',12],['锚',10],['帆',9]])
+        self.assertNotIn('annualChars',data)
         self.assertEqual(data['phrase'],data['phrases'][0])
-        self.assertEqual(data['annualChar'],data['annualChars'][0])
+        self.assertNotIn('annualChar',data)
         self.assertEqual(extract(rows[::-1],'u'),data)
         other = [dict(r,user='v',text='留白多点，桨桨') for r in rows[:3]]
         self.assertEqual(extract(rows+other,'u'),data)
         self.assertEqual(extract(rows+other,'v')['phrases'],[['留白多点',3]])
-        self.assertEqual(extract(rows+other,'v')['annualChars'],[['桨',6]])
+        self.assertNotIn('annualChars',extract(rows+other,'v'))
 
     def test_varied_context_and_sparse_styles(self):
         rows = messages('直奔主题，整理表格','写一封邮件。直奔主题','编写公式，直奔主题')

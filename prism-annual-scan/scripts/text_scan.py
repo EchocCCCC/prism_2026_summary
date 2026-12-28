@@ -217,7 +217,7 @@ def select_expressions(ranked, field, review, candidates, avoid=()):
 
 def vocabulary(custom):
     custom = {} if custom is None else custom
-    if not isinstance(custom,dict) or set(custom)-set(DEFAULTS)-{'cues'}:
+    if not isinstance(custom,dict) or set(custom)-set(DEFAULTS)-{'cues','projects','words'}:
         raise ValueError('请核对词表字段。')
     def labels(values):
         if not isinstance(values,list) or not all(isinstance(k,str) and re.fullmatch(r'[\u4e00-\u9fffA-Za-z0-9]{1,12}',k) for k in values):
@@ -238,6 +238,11 @@ def vocabulary(custom):
         for word in names:
             words.setdefault(word.casefold(),word)
         return {w:_pattern(w) for w in words.values()}
+    from wording import Projects, patterns as word_patterns, word_ok
+    if not all(word_ok(w) for w in custom.get('terms',[])):
+        raise ValueError('扩展关键词须为经审核的安全名词，项目名请使用 projects。')
+    vocab['projects']=Projects(custom.get('projects',[]))
+    vocab['words']=word_patterns(labels(custom.get('words',[])))
     vocab['terms'] = patterns(vocab['terms'])
     vocab['cues'] = {label:patterns(names) for label,names in options.items()}
     vocab['starters'] = sorted(vocab['starters'],key=len,reverse=True)
@@ -271,13 +276,13 @@ def _story(data):
     notes = []
     if topics:
         main = topics[0][0]
-        data['oneLine'] = f'这一年，你常来找我{main}。'
+        data['oneLine'] = f'这一年，我们没少聊「{main}」。'
         if data.get('topicChange'):
             notes.append(data['topicChange'])
         elif len(topics)>1:
-            notes.append(f'说起这一年，我先想起的是两件事。陪你{main}，也陪你{topics[1][0]}。')
+            notes.append(f'翻开日志，最常碰见的两个话题是「{main}」和「{topics[1][0]}」。')
         else:
-            notes.append(f'翻开日志，有 {topics[0][1]} 条消息，我们聊的都是怎么{main}。')
+            notes.append(f'翻开日志，有 {topics[0][1]} 条消息聊到了「{main}」。')
     elif terms:
         notes.append(f'翻过这本日志，光是「{terms[0][0]}」就出现在 {terms[0][1]} 个不同的日子里。')
         data['oneLine'] = notes[0]
@@ -307,8 +312,19 @@ def add_ranked_trends(data, coverage, topics, phrases, end):
                {s: phrases[s] for s, _ in data.get('phrases', ())}, end)
 
 
-def make_extra(rows,user,end=DEFAULT_END,*,lexicon=None,review=None,review_out=None,phrase_sink=None,language=True):
+def make_extra(rows,user,end=DEFAULT_END,*,lexicon=None,review=None,review_out=None,phrase_sink=None,language=True,picks=None):
+    from open_candidates import _private, _REPORTED, noun_candidate, _topic
+    from wording import WRITING, choose_words, patterns
     vocab = vocabulary(lexicon)
+    picks = picks or {}
+    projects = vocab['projects']
+    custom_terms = patterns([*(lexicon or {}).get('terms',[]),*picks.get('terms',[])])
+    preferred = [s for s,_ in vocab['words']] + list(picks.get('words',[]))
+    word_patterns = patterns([*preferred,*WRITING,*VERBS])
+    preferred_keys={s.casefold() for s in preferred}
+    base_terms = {s:p for s,p in vocab['terms'].items() if s in TERMS}
+    canonical={s.casefold():s for s in TERMS}
+    legacy_chars = language and (review_out is not None or 'annualChar' in (review or {}))
     counts, days, facts = Counter(), defaultdict(set), Counter()
     coverage, topic_days, phrase_days = Counter(), defaultdict(Counter), defaultdict(Counter)
     # 记录独立发出的短句和语境有变化的分句，避免反复引用同一份模板。
@@ -354,18 +370,21 @@ def make_extra(rows,user,end=DEFAULT_END,*,lexicon=None,review=None,review_out=N
         denied = NEGATIVE.search(text)
         facts['shorter'] += not denied and bool(re.search('再短|精简|简短|简洁|简化|缩短|少写|压缩到',text))
         facts['detail'] += not denied and bool(re.search('详细|展开说|多写|举个例子|具体一点',text))
-        for char,n in Counter(HAN.findall(text)).items():
+        for char,n in (Counter(HAN.findall(text)).items() if legacy_chars else ()):
             if char not in vocab['skip_chars']:
                 hit('annualChar',char,day,n)
         for s in vocab['starters']:
             if text.startswith(s):
                 hit('starter',s,day)
                 break
+        allowed = projects.match(row)
+        clean_scope = ('\x00' not in marked and not _REPORTED.search(text)
+                       and (bool(allowed) or not _private(text)))
         known, discovered = set(), set()
-        if language and '\x00' not in marked and not (PRIVATE.search(text) or INDIRECT.search(text)):
+        if language and not allowed and clean_scope and not INDIRECT.search(text):
             clauses = CLAUSE.split(text) if denied else (text,)
             known = {p for p in vocab['phrases'] if p in text and _has_phrase(p,text,clauses)}
-            discovered = set(personal_phrases(marked,vocab)).difference(vocab['phrases'])
+            discovered = {s for s in personal_phrases(marked,vocab) if not noun_candidate(s)}.difference(vocab['phrases'])
             if phrase_sink is not None:
                 # 只传每人的短句集合。一次反馈也可以入选，不向全员复核传上下文、个人频次或时间。
                 company_phrases.update(p for p in known if re.fullmatch('[一-鿿]{2,12}',p))
@@ -392,11 +411,33 @@ def make_extra(rows,user,end=DEFAULT_END,*,lexicon=None,review=None,review_out=N
             for fmt in ('表格','列表','Markdown','JSON','大纲','分点','段落'):
                 if re.search(r'(?:用|输出|以|按|做成|整理成|转成|生成|写成|改成).{0,4}'+fmt, text,re.I):
                     hit('format',fmt,day)
-        terms = sorted(w for w,p in vocab['terms'].items() if p.search(text))
+        # 一条消息中同义项目只记一次。新提名必须在合格原文中有证据。
+        term_set = {w for w,p in base_terms.items() if p.search(text)}
+        subject = None
+        if clean_scope:
+            term_set.update(w for w,p in custom_terms if p.search(text) and not projects.hits(w))
+            for word,pattern in word_patterns:
+                if pattern.search(text) and not projects.hits(word):
+                    hit('words',word,day)
+            if allowed:
+                term_set.update(allowed)
+                if len(allowed)==1:
+                    subject=next(iter(allowed))
+            elif not denied:
+                # 只对可识别的对象做离线补充。自由提名由个人复核提供。
+                nouns={s for part in CLAUSE.split(text) if (s:=_topic(part.strip())) and noun_candidate(s)}
+                term_set.update(nouns)
+                if len(nouns)==1:
+                    subject=next(iter(nouns))
+        terms = sorted({canonical.get(w.casefold(),w) for w in term_set})
         for word in terms:
             hit('terms',word,day)
         for pair in combinations(terms,2):
             hit('together',pair,day)
+        if language and subject and not (review_out is not None or review.get('topics')):
+            hit('topics',subject,day)
+            topic_days[subject][day]+=1
+            continue
         item = _review_entry(text,vocab) if language else None
         if item:
             key = _digest(item)[:16]
@@ -406,8 +447,6 @@ def make_extra(rows,user,end=DEFAULT_END,*,lexicon=None,review=None,review_out=N
     decisions = review.get('topics',{})
     if set(decisions)-set(groups):
         raise ValueError('主题复核中有未知组，请按当前词表与数据重新导出。')
-    periods = [Counter(),Counter()]
-    dated = [defaultdict(set),defaultdict(set)]
     for key,item in groups.items():
         label = decisions.get(key,item['default'])
         if label is None:
@@ -417,9 +456,6 @@ def make_extra(rows,user,end=DEFAULT_END,*,lexicon=None,review=None,review_out=N
         for day,n in group_days[key].items():
             hit('topics',label,day,n)
             topic_days[label][day] += n
-            half = int(day[5:7]>'06')
-            periods[half][label] += n
-            dated[half][label].add(day)
     result = {k:v for k,v in facts.items() if v>0}
     candidates = {}
     for field in ('starter','format'):
@@ -440,8 +476,8 @@ def make_extra(rows,user,end=DEFAULT_END,*,lexicon=None,review=None,review_out=N
     avoid = [word for word,_ in expressions]
     if result.get('starter'):
         avoid.append(result['starter'][0])
-    chars = select_expressions(ranked('annualChar'),'annualChar',review,candidates,avoid)
-    if chars:
+    chars = select_expressions(ranked('annualChar'),'annualChar',review,candidates,avoid) if legacy_chars else []
+    if chars and 'annualChar' in review:
         result['annualChars'], result['annualChar'] = chars, chars[0]
     terms = ranked('terms',2,True)
     if terms:
@@ -459,16 +495,23 @@ def make_extra(rows,user,end=DEFAULT_END,*,lexicon=None,review=None,review_out=N
     if topics:
         result['topics'] = topics[:TOPIC_LIMIT]
     def leader(i):
-        top = periods[i].most_common(2)
-        if top and (len(top)==1 or top[0][1]>top[1][1]) and len(dated[i][top[0][0]])>=2:
-            return top[0][0]
+        periods = {s:[n for d,n in hits.items() if int(d[5:7]>'06')==i] for s,hits in topic_days.items()}
+        top = sorted(((sum(ns),s) for s,ns in periods.items() if ns),reverse=True)
+        if top and (len(top)==1 or top[0][0]>top[1][0]) and len(periods[top[0][1]])>=2:
+            return top[0][1]
     early,late = leader(0),leader(1)
     if early and late and early!=late:
         result['topicChange'] = f'上半年最常聊的是「{early}」，下半年换成了「{late}」。'
+    ranked_words=ranked('words')
+    ranked_words.sort(key=lambda v: (-v[1],v[0].casefold() not in preferred_keys,v[0]))
+    if 'annualChar' not in review:
+        choose_words(result,ranked_words)
     if language:
         _story(result)
         add_ranked_trends(result, coverage, topic_days, phrase_days, end)
     if review_out is not None:
+        if not language:
+            review_out['wordCounts']=ranked_words
         review_out.update(candidates)
         review_out['groups'] = {k:{**v,'messages':sum(group_days[k].values())} for k,v in sorted(groups.items())}
     if phrase_sink is not None:
