@@ -167,13 +167,6 @@ STORIES = {
     'models': ('公司内 AI 太蠢了。', '希望合理引入 ChatGPT、cl**de。', '船长刚盖完章，海鸥警官就到了。「等一下！我说的是合理，没说合法啊！」'),
     'token': ('Token 根本不够用', '强烈要求取消额度限制！', '周五 17:59，领导说「帮我搞个 GPT 7 出来。」船长指着「今日额度已用完」问「这个弹窗，能给我留着吗？」'),
 }
-VOWS = [
-    ('你说得非常对！','你说得非常对！我以后一定……\n船长默默捂住了嘴。'),
-    ('这是一个非常好的问题！','这是一个非常好的……\n好，我直接说答案。'),
-    ('我完全理解你的感受。','我完全理解你不想听这句话的感受。\n等一下，让我重来。'),
-    ('如果你愿意，我还可以……','已关闭主动建议。如果你愿意，我还可以……\n算了，我先走了。'),
-    ('明明不会，却说得特别自信。','我保证以后百分之百……\n这次我先查一下。')
-]
 PLACEHOLDERS = {k: 'img_REPLACE_' + k.upper() for k in STORIES}
 
 
@@ -205,7 +198,7 @@ def voices(images):
         request = reply('cheer_' + kind, header, image)
         request['border']['color'] = 'blue-100'
         requests.append(request)
-    return panel('voice', '用户心声', '哪句说中了你？', requests, 'orange')
+    return panel('voice', '用户年度心声', '哪句说中了你？', requests, 'orange')
 
 
 def holiday_reply(images):
@@ -409,8 +402,6 @@ def writing(w, chat):
     if w.get('thanks'):
         words.append(note(f"还有 {w['thanks']:,} 条消息，只有「谢谢」。"))
     if words:
-        words.append(md('**换你来选，船长该戒掉哪句话？**'))
-        words.extend(reply('vow'+str(i), title, md(content)) for i, (title, content) in enumerate(VOWS))
         result.append(panel('words', '口头禅', heading, words, 'orange'))
     if w.get('letter') or w.get('oneLine'):
         result.append(panel('letter', '来信', '船长留给你的一封信',

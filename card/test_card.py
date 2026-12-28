@@ -46,7 +46,7 @@ class FeishuTests(unittest.TestCase):
 
     def assert_voice(self, card, keys):
         voice = panels_in(card['body'])['panel_voice']
-        self.assertIn('用户心声', voice['header']['title']['content'])
+        self.assertIn('用户年度心声', voice['header']['title']['content'])
         self.assertEqual(dumps(card).count('助力'), 3)
         self.assertNotIn('voice_gallery', dumps(card))
         requests = panels_in(voice)
@@ -76,7 +76,7 @@ class FeishuTests(unittest.TestCase):
         self.assert_full_link_only(obj, URL_PLACEHOLDER)
         self.assertEqual(len(panels_in(obj['body'])), 9)
         panels = [i for i in walk(obj) if i.get('tag') == 'collapsible_panel']
-        self.assertEqual(len(panels), 17)
+        self.assertEqual(len(panels), 12)
         self.assertTrue(all(not x['expanded'] and x['elements'] for x in panels))
         ids = [x['element_id'] for x in walk(obj) if 'element_id' in x]
         self.assertEqual(len(set(ids)), len(ids))
@@ -97,11 +97,14 @@ class FeishuTests(unittest.TestCase):
         self.assertEqual(ask['img_key'], PLACEHOLDERS['holiday'])
         self.assertEqual((ask['scale_type'], ask['size']), ('crop_top', '68px 68px'))
         self.assertTrue(ask['preview'])
-        vows = panels_in(panels['panel_words'])
-        self.assertEqual(set(vows), {f'panel_vow{i}' for i in range(5)})
-        for vow in vows.values():
-            self.assertTrue(any(x['tag'] == 'markdown' and x['content'].strip()
-                                for x in vow['elements']))
+
+    def test_word_summary(self):
+        words = panels_in(make_card(data())['body'])['panel_words']
+        self.assertFalse(panels_in(words))
+        raw = dumps(words)
+        self.assertNotIn('戒掉', raw)
+        for text in ('「再短一点」', '7 条消息', '26,408 字', '1,316 字', '「帮我」开头', '只有「谢谢」'):
+            self.assertIn(text, raw)
 
     def test_weekly_record(self):
         d = data()

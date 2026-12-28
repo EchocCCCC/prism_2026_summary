@@ -28,6 +28,8 @@ python3 -B scripts/text_scan.py --input web.jsonl --user u01 --output ../work/u0
 python3 -B scripts/text_scan.py --input web.jsonl --user u01 --review ../work/u01/decisions.json --output ../work/u01/checked.json
 ```
 
+每人最多输出 3 个年度话题、3 个关键词和 1 句年度口头禅。每个话题至少涉及 2 条消息，口头禅至少出现在 3 条消息中，两者都须跨至少 2 天。口头禅候选最多 3 句，默认取首句，复核可以改选其中 1 句或放弃。未达标时省略。
+
 复核时从候选中挑最能说明使用习惯的字、常说短句及任务类别。词义不清时放弃。如果用户要求开放发现新话题，先按文档的「从新语料发现主题」提炼通用词，再用已审核的词扩充 `--lexicon`，两次运行用同一份词表。不要自由生成用户原话或数字。由脚本回到原始输入重新计数。不要仅凭提及某个技术名称就推断能力、动机或岗位。
 
 ## 单人汇总并核对

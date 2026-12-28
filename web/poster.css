@@ -23,7 +23,6 @@ body #world:after,body.cover #world:after,body.low #world:after,body[data-page=v
 body #world .land .panel img,#peek .land .panel img{inset:-.45% auto auto 0;width:100%;height:201%;transform:none}
 body #world .land .panel.cell1 img,#peek .land .panel.cell1 img{top:-100.55%}
 body #world .land .panel.full img,#peek .land .panel.full img{inset:0;width:100%;height:100%}
-body #world .land .quad img,#peek .land .quad img{inset:-101% auto auto -101%;width:202%;height:202%}
 .vertical{display:none}
 body:not(.cover) #world .land:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,var(--cloth),transparent calc(100% - 63vw));pointer-events:none;opacity:.45}
 body[data-page=letter] #world .land:after{opacity:0}
@@ -131,12 +130,6 @@ body:not([data-theme=midnight]) .wave i.current{background:var(--red)}
 .plea{background:#fff;box-shadow:0 4px 19px #274b7330}
 dialog:not(.strip):not(.save),dialog:not(.strip):not(.save) .heading{background:#fffaf1;color:#0f3766;--accent:#064e99;--line:#0b1f503a}
 :is(.strip,.save) .heading button{color:white}
-#ding{background:#fff;box-shadow:0 3px 19px #2948721f}
-.ending{--aw:min(76vw,115dvh)}
-.ending #world .land{mask-image:linear-gradient(90deg,transparent,black 32%)}
-.ending #world .land:after{opacity:.94}
-.ending .dark{width:55vw;padding-left:7vw}
-.ending .dark h1{font-size:min(4.3vw,70px)}
 @media(hover:hover){
  .tools button:hover,.back:enabled:hover,.forward:hover{scale:1.08;background:#0d396d;color:#fff}
  .pick:hover,.start:hover{box-shadow:none}
@@ -173,8 +166,6 @@ dialog:not(.strip):not(.save),dialog:not(.strip):not(.save) .heading{background:
 [data-page=letter] .letter{margin-top:.78em;font:500 1.28em/1.87 var(--hand)}
 [data-page=letter] h1{font-family:var(--hand);color:#84391e}
 .sign{font-family:var(--hand);margin-top:.82em}
-[data-page=medal] .story .figure strong{font:800 5.04em/1.12 var(--hand);letter-spacing:.04em}
-[data-page=medal] .story .figure{margin:.55em 0 1.1em}
 [data-page=rest] #stage .actions{margin-top:.75em}
 [data-page=rest] .story p b{color:#ac381c;font:800 1.7em/1.1 var(--digits),var(--serif);white-space:nowrap}
 [data-page=rest] .high{font-size:.9em}
@@ -244,7 +235,7 @@ body[data-theme=midnight] #stage .stamp .figure strong{font-style:normal;letter-
  .vertical{display:block}
  #world .panel:has(+.vertical){display:none}
  #world .land::after,body:not(.cover) #world .land:after{content:none!important}
- body:not(.cover):not(.ending):not([data-page=voice]) #world .land{mask-image:linear-gradient(transparent 0%,black 18%)}
+ body:not(.cover):not([data-page=voice]) #world .land{mask-image:linear-gradient(transparent 0%,black 18%)}
  body:not(.cover):is([data-page=words],[data-page=topics],[data-page=habit],[data-page=people]) #world .land{mask-image:linear-gradient(transparent 0%,black 9%)}
  body:not(.cover):is([data-page=first],[data-page=record],[data-page=letter]) #world .land{mask-image:linear-gradient(transparent 0%,black 11%)}
  body:not(.cover)[data-page=voice] #world .land{width:100%;height:100%;opacity:.18}
@@ -271,7 +262,6 @@ body[data-theme=midnight] #stage .stamp .figure strong{font-style:normal;letter-
  [data-page=rest] #stage .story p b{font-size:1.45em}
  [data-page=rest] #stage .actions{margin-top:.58em}
  [data-page=rest] #stage .aside{display:inline}
- [data-page=medal] #stage .story .figure strong{font-size:4.1em}
  [data-page=record] #stage table{font-size:max(12px,.88em)}
  [data-page=letter] #stage .copy .prose{transform:none;rotate:none}
  [data-page=letter] #stage .letter{font-size:1.19em;line-height:1.77}
@@ -328,10 +318,6 @@ body[data-theme=midnight] #stage .stamp .figure strong{font-style:normal;letter-
  .awake .lamp span{font:600 min(8vw,4.4dvh)/1.36 var(--serif);box-shadow:none;background:none;letter-spacing:.05em;padding:0;margin:0;border:none}
  .awake .lamp span:after{display:block;content:'↩   回到夜航';font-size:14px;margin-top:.92em;color:#f6e9d2}
  .awake #world .tile-night.cell0{visibility:hidden}
- body.ending{--aw:100vw;--ah:50dvh}
- .ending #world .land{mask-image:linear-gradient(transparent,black 16%)}
- .ending .dark{width:100%;min-height:100dvh;padding:6dvh 5vw 50dvh 8vw;gap:1em}
- .dark h1,.ending .dark h1{font-size:min(9vw,58px)}
 }
 @media(min-aspect-ratio:11/10) and (max-height:540px){
  :root{--base:14px}
@@ -416,8 +402,6 @@ body[data-theme=midnight] #stage .stamp .figure strong{font-style:normal;letter-
  [data-page=people] #stage .story dl div:nth-child(-n+2) dd{max-width:100%}
  [data-page=people] #stage .chapter{margin-bottom:.55em}
  [data-page=peak] #stage h1{font-size:1.55em}
- [data-page=peak] #stage .story dl div:first-child{flex-direction:column;gap:0}
- [data-page=peak] #stage .story dl div:first-child dd{max-width:100%;font-size:1.21em;color:#0c4a93}
  #stage .story .keyline{gap:.6em}
  .print .stamp small{font-size:max(10px,.157em)}
  .print .stamp small:last-child{font-size:max(9px,.134em)}

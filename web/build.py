@@ -9,7 +9,7 @@ def render(data):
     def encoded(path,fmt='webp'):
         return 'data:image/'+fmt+';base64,'+base64.b64encode(path.read_bytes()).decode('ascii')
     art={name:encoded(HERE/'silk'/(name+'.webp'))
-         for name in ('campus','night','stories','horizon','upward','induction','welcome','devices','tides','memory','letters','manuscript','summit','title')}
+         for name in ('night','horizon','upward','induction','welcome','devices','tides','memory','letters','manuscript','summit','title')}
     names=('holiday','models','token')
     art['covers']=[encoded(HERE/'silk'/('cover-'+name+'.webp')) for name in names]
     art['replies']=[encoded(HERE.parent/'card'/'images'/(name+'.jpg'),'jpeg') for name in names]

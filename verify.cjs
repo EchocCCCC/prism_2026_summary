@@ -16,7 +16,6 @@ async function run(browser){
  const check=async id=>assert.equal(await p.getAttribute('body','data-page'),id);
  const click=async t=>p.click('[data-act="'+t+'"]');
  const closed=async()=>{await p.keyboard.press('Escape');await p.waitForSelector('dialog',{state:'hidden'})};
- const tip=()=>p.innerText('#inside');
  const assertComic=async(selector,key)=>{
    const detail=await p.locator(selector).evaluate(async im=>{
      await im.decode();
@@ -49,6 +48,10 @@ async function run(browser){
       if(btn&&btn.getBoundingClientRect().bottom>innerHeight*.78)problem.push('start');
       if(copy&&parseFloat(getComputedStyle(copy).fontSize)<12)problem.push('tiny');
       if(/undefined|NaN|null/.test(document.body.innerText))problem.push('missing');
+      if(document.body.dataset.page==='medal'){
+        const totals=document.querySelector('.log-totals');
+        if(totals.scrollWidth>totals.clientWidth+1||[...totals.querySelectorAll('strong')].some(x=>x.getClientRects().length>1))problem.push('wrapped total');
+      }
       if(document.body.dataset.page==='words'&&matchMedia('(max-aspect-ratio: 11/10)').matches){
         const speech=document.querySelector('.stamp').getBoundingClientRect();
         const frame=document.querySelector('.scene-words').getBoundingClientRect();
@@ -59,7 +62,7 @@ async function run(browser){
       return problem
    });
    if(res.length){console.log(w,id,res);errors.push([w,id,res])}
-   if(w===390||w===1366||([320,844].includes(w)&&['cover','first','letter','voice','rest','words','medal','people','topics','record','compass','habit','clock'].includes(id)))await capture(w+'-'+id);
+   if(w===390||w===1366||([320,844].includes(w)&&['cover','first','letter','voice','rest','words','peak','medal','people','topics','record','compass','habit','clock'].includes(id)))await capture(w+'-'+id);
   }
  }
  console.log('15 pages x 9 sizes');
@@ -118,8 +121,14 @@ async function run(browser){
     await month.evaluate(input=>input.blur());
   }
   if(id==='first'){
-    for(const d of ['2025.09.22 10:11','2026.09.22 13:21','2026.08.20 11:01','2026.01.16 16:34','2026.08.18 10:10'])assert(article.includes(d));
+    assert.deepEqual(await p.locator('.visits time').allTextContents(),[
+     '2025.09.22 10:11','2026.01.16 16:34','2026.08.18 10:10','2026.08.20 11:01','2026.09.22 13:21']);
     assert.equal(await p.locator('.visits a').count(),0)
+  }
+  if(id==='peak'){
+    for(const t of ['15:53–16:23','58%','6.8','5.3'])assert(article.includes(t));
+    assert.equal(await p.locator('.envelopes svg').count(),36);
+    assert.equal(await p.locator('.envelopes .burst').count(),21)
   }
   if(id==='compass')assert(article.includes('17 个周二')&&article.includes('12:00–13:00'));
   if(id==='habit')assert(article.includes('70 条')&&article.includes('2026.11.22'));
@@ -155,8 +164,14 @@ async function run(browser){
   }
   if(id==='words'){
     assert(article.includes('年度口头禅')&&article.includes('再短一点')&&article.includes('7 条消息'));
-    for(let j=0;j<5;j++){await click('vote');await click('vow'+j);assert((await tip()).length>14);await closed()}
+    assert(!article.includes('戒掉'));assert.equal(await p.locator('.actions button').count(),0)
   }
+  if(id==='medal'){
+    assert(article.includes('明年见')&&!article.includes('下班'));
+    assert.deepEqual(await p.locator('.log-totals b').allTextContents(),['92','628','14']);
+    assert.equal(await p.locator('.actions button').count(),1);
+  }
+  if(id==='voice')assert(article.includes('用户年度心声'));
   if(id==='voice')for(let j=0;j<3;j++){
    assert(article.includes('ChatGPT、cl**de'));
    assert(await p.locator('.plea img').nth(j).evaluate(i=>i.src.startsWith('data:image/webp;')));
@@ -188,7 +203,7 @@ async function run(browser){
   if(id!=='medal')await p.click('.forward')
  }
  await click('save');const [down]=await Promise.all([p.waitForEvent('download'),p.click('.save a')]);assert(fs.statSync(await down.path()).size>30000);fs.copyFileSync(await down.path(),path.join(qa,'poster.jpg'));await closed();
- await click('leave');await p.waitForSelector('#ding.lit');await capture('late');await click('stop');await check('off');await capture('off');await click('restart');await check('cover');
+ await p.click('.forward');await check('cover');
  await p.click('#menu');await p.click('.entries [data-go="voice"]');await check('voice');
  for(const [w,h] of [[320,568],[390,844],[1366,820]]){
    await p.setViewportSize({width:w,height:h});await p.goto(uri('card'));await capture('card-'+w);
@@ -209,8 +224,10 @@ async function run(browser){
    assert((await part('letter').innerText()).includes('再短一点'));
    if(w===390)await snap('letter','card-letter');
    await toggle('letter');
-   for(const [panel,children] of [['rest',['rest_holiday']],['voice',['voice_holiday','voice_models','voice_token']],['words',['vow0','vow1','vow2','vow3','vow4']]]){
+   for(const [panel,children] of [['rest',['rest_holiday']],['voice',['voice_holiday','voice_models','voice_token']],['words',[]]]){
     await toggle(panel);
+    if(panel==='words')assert.equal(await part('words').locator('details').count(),0);
+    if(panel==='voice')assert((await part('voice').innerText()).includes('用户年度心声'));
     if(w===390){
      await part(panel).evaluate(e=>e.scrollIntoView({block:'center'}));
      if(panel==='voice'){
@@ -221,32 +238,26 @@ async function run(browser){
      await capture('card-'+panel,panel==='voice'?{fullPage:true}:{})
     }
     for(const child of children){
-     if(child.startsWith('vow')){
-       await toggle(child);
-       assert((await p.locator('[data-id="panel_'+child+'"] .inside').innerText()).length>8);
-       await toggle(child)
-     }else{
-       const img=p.locator('.pic[data-id="'+child+'"]');
-       const cheer='cheer_'+child.slice(6);
-       if(panel==='voice'){
-         const tag=part(cheer).locator('summary .tag');
-         assert.equal(await tag.innerText(),'助力');
-         assert(!await img.isVisible());await tag.click();
-         assert(await img.isVisible());assert.equal(await p.locator('details[open]').count(),2);
-         assert.equal(p.url(),uri('card'));assert(!await p.isVisible('#zoom'));
-         assert(await p.evaluate(()=>document.body.scrollWidth<=innerWidth+1));
-         if(w===390){
-           await snap(cheer,cheer);
-           if(child==='voice_holiday')await snap('voice','voice-expanded');
-         }
+     const img=p.locator('.pic[data-id="'+child+'"]');
+     const cheer='cheer_'+child.slice(6);
+     if(panel==='voice'){
+       const tag=part(cheer).locator('summary .tag');
+       assert.equal(await tag.innerText(),'助力');
+       assert(!await img.isVisible());await tag.click();
+       assert(await img.isVisible());assert.equal(await p.locator('details[open]').count(),2);
+       assert.equal(p.url(),uri('card'));assert(!await p.isVisible('#zoom'));
+       assert(await p.evaluate(()=>document.body.scrollWidth<=innerWidth+1));
+       if(w===390){
+         await snap(cheer,cheer);
+         if(child==='voice_holiday')await snap('voice','voice-expanded');
        }
-       await img.click();assert(await p.isVisible('#zoom'));assert.equal(p.url(),uri('card'));
-       await assertComic('#zoom img',child.split('_')[1]);
-       if(w===390)await capture('card-'+child);
-       await p.keyboard.press('Escape');
-       assert.equal(await p.locator('details[open]').count(),panel==='voice'?2:1);
-       if(panel==='voice'){await toggle(cheer);assert(!await img.isVisible())}
      }
+     await img.click();assert(await p.isVisible('#zoom'));assert.equal(p.url(),uri('card'));
+     await assertComic('#zoom img',child.split('_')[1]);
+     if(w===390)await capture('card-'+child);
+     await p.keyboard.press('Escape');
+     assert.equal(await p.locator('details[open]').count(),panel==='voice'?2:1);
+     if(panel==='voice'){await toggle(cheer);assert(!await img.isVisible())}
     }
     await toggle(panel);
     assert.equal(await p.locator('details[open]').count(),0);
@@ -267,6 +278,10 @@ async function run(browser){
    if(key==='ten')assert.equal(await p.innerText('.crew-total .figure strong'),'9');
    else assert(copy.includes('128')&&!copy.includes('位同事'));
    await capture(key+'-people');
+   await see('first');assert.equal(await p.locator('.visits time').count(),4);
+   await see('peak');assert.equal(await p.locator('.envelopes .burst').count(),2);
+   assert((await p.innerText('.share-label')).includes('全部'));
+   if(key==='ten')await capture('ten-peak');
    await see('words');
    const words=await p.innerText('#stage');
    assert(words.includes('常用开场')&&words.includes('帮我')&&words.includes('书写习惯')&&!words.includes('口头禅'));
@@ -276,10 +291,10 @@ async function run(browser){
   if(!fs.existsSync(path.join(qa,key,'full.html')))continue;
   await p.goto(uri('full',path.join(qa,key)));
   const labels=await p.evaluate(()=>pages.map(e=>e.id));
+  if(key==='one')assert(!labels.includes('words')&&!labels.includes('peak'));
   for(const id of labels){
     await see(id);
     assert(!/undefined|NaN|null/.test(await p.innerText('body')));
-    if(id==='words'&&key==='one')assert(!(await p.innerText('body')).includes('再短一点'));
     if(key==='one'&&id==='first'){
       assert.deepEqual(await p.locator('.visits a').evaluateAll(links=>links.map(a=>a.getAttribute('href'))),
         ['https://biv.uaes.com','https://biv.uaes.com/customized_service/ai_platform/api/v1/prism-desktop/download/latest']);
@@ -337,6 +352,17 @@ async function run(browser){
  await see('topics');assert((await p.innerText('#stage')).includes('先聊代码'));
  await see('letter');assert((await p.innerText('#stage')).includes('再短一点'));
  const sample=JSON.parse(fs.readFileSync(path.join(base,'profile.json'),'utf8'));
+ await patch({peakCount:48,burstCount:47,total:11230,days:182,weeks:31});
+ await see('medal');assert(await p.locator('.log-totals').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+ await see('peak');assert.equal(await p.locator('.envelopes svg').count(),48);
+ assert(await p.locator('main').evaluate(el=>el.scrollHeight<=el.clientHeight+3));
+ await patch({burstStart:'2026.08.18 23:45',burstEnd:'24:00',webText:{characters:60}});
+ await see('peak');assert.equal(await p.locator('.share-label').count(),0);
+ assert(!(await p.innerText('#stage')).includes('半小时'));
+ await see('words');assert((await p.innerText('#stage')).includes('60 字'));
+ await patch({peakCount:61,total:2685,burstCount:10});
+ await see('peak');assert.equal(await p.locator('.mail-bar').count(),1);
+ assert.equal(await p.locator('.envelopes').count(),0);
  const atTop=sample.records.map(r=>({...r,value:r.max,gap:0}));
  await patch({records:atTop,restPeak:sample.holidayPeak});
  await see('record');
@@ -367,7 +393,7 @@ async function run(browser){
  assert.deepEqual(errors,[]);
  const grid=await browser.newPage({viewport:{width:1460,height:850}});
  const tiles=idx.map(id=>'390-'+id);
- for(const [k,g,w,cols] of [['voice-options',['cheer_holiday','cheer_models','cheer_token'],316,3],['preview',tiles,244,3],['island-record',['390-rest','390-record'],350,2],['language',['390-topics','390-words'],350,2],['moments',['390-people','390-words',...tenTiles],316,2],['update',['390-people','390-words',...tenTiles.slice(0,1)],318,tenTiles.length?3:2],['triptych',['390-rest','390-people','390-record','390-words'],296,4],['stitch-day',['390-cover','390-ports','390-peak','390-clock'],296,4],['desktop',['1366-rest','1366-habit','1366-people','1366-record'],666,2],['overview',idx.map(id=>'1366-'+id),442,3]]){
+ for(const [k,g,w,cols] of [['new-look',['390-first','390-peak','390-medal'],350,3],['pair',['390-words','390-voice'],350,2],['voice-options',['cheer_holiday','cheer_models','cheer_token'],316,3],['preview',tiles,244,3],['island-record',['390-rest','390-record'],350,2],['language',['390-topics','390-words'],350,2],['moments',['390-people','390-words',...tenTiles],316,2],['update',['390-people','390-words',...tenTiles.slice(0,1)],318,tenTiles.length?3:2],['triptych',['390-rest','390-people','390-record','390-words'],296,4],['stitch-day',['390-cover','390-ports','390-peak','390-clock'],296,4],['desktop',['1366-rest','1366-habit','1366-people','1366-record'],666,2],['overview',idx.map(id=>'1366-'+id),442,3]]){
   const s=g.map(name=>'<img src="data:image/jpeg;base64,'+fs.readFileSync(path.join(qa,name+'.jpg')).toString('base64')+'">').join('');
   await grid.setContent('<body style="margin:0;"><main style="padding:16px;width:max-content;display:grid;grid-template-columns:repeat('+cols+','+w+'px);gap:16px;background:#dae3ed"><style>img{width:100%;border-radius:3px}</style>'+s+'</main>');
   await grid.locator('main').screenshot({path:path.join(qa,k+'.jpg'),type:'jpeg',quality:95});
@@ -389,8 +415,8 @@ async function run(browser){
    return Math.abs(sail.left+sail.width/2-b.querySelector('i').getBoundingClientRect().right)<1;
  })));
  await p.evaluate(()=>go('voice'));await p.waitForTimeout(865);await capture('moving-voice');
- await p.click('#menu');await p.click('.entries [data-go=medal]');await click('leave');
- await p.waitForSelector('#ding.lit');await click('stop');await check('off');
+ await p.click('#menu');await p.click('.entries [data-go=medal]');await check('medal');
+ await p.click('.forward');await check('cover');
  assert.deepEqual(errors,[]);await p.close();console.log('Interactive checks passed')
 }
 (async()=>{const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH||undefined});try{await run(browser)}finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1})

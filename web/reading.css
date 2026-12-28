@@ -79,12 +79,18 @@
  #stage .route>div .ship{width:1.43em;height:1.43em}
 }
 
-/* Lightly ruled entries keep the supporting details legible over the fabric. */
-#stage .visits{font-variant-numeric:tabular-nums;margin:.62em 0}
-#stage .visits>div{display:flex;align-items:baseline;gap:1em;line-height:1.95;border-bottom:1px dashed var(--line)}
-#stage .visits span{min-width:3.15em;color:var(--muted)}
-#stage .visits a{font-weight:700;color:#02509e;text-underline-offset:.24em}
-#stage .visits small{color:var(--red);font-size:.8em}
+/* A stitched route, with previously unused entrances below it. */
+#stage .visits ol{margin:0;padding:0;list-style:none;font-variant-numeric:tabular-nums}
+#stage .visits li{display:flex;align-items:center;position:relative;gap:1.4em;min-height:2.62em;padding-left:1.55em}
+#stage .visits li:not(:last-child):before{content:"";position:absolute;left:.37em;top:50%;height:100%;border-left:1.5px dashed #35629199}
+#stage .visits li:after{content:"";position:absolute;left:.11em;width:.55em;height:.55em;background:#1d5999;border-radius:50%;box-shadow:0 0 0 .19em #def2ff}
+#stage .visits time{font-weight:550;word-spacing:.34em;color:var(--muted);white-space:nowrap}
+#stage .visits li:first-child:after{background:var(--red);box-shadow:0 0 0 .16em #fff3dc,0 0 0 .25em var(--red)}
+#stage .visits span{font-weight:650}
+#stage .visits li:first-child :is(time,span){color:var(--red);font-weight:750}
+#stage .visits small{display:block;font-size:.91em;color:var(--muted)}
+#stage .unvisited{display:flex;gap:1.4em;margin-top:.73em;padding-left:1.55em}
+#stage .visits a{font-weight:680;color:var(--accent);border-bottom:1px dashed;padding:.35em 0}
 #stage .brief{margin-top:.92em;font-size:.92em;font-weight:520;line-height:1.65;text-wrap:pretty}
 #stage .brief+.brief{margin-top:.22em}
 #stage .brief b{color:var(--accent);font-weight:720}
@@ -92,11 +98,11 @@
 @media(max-aspect-ratio:11/10){
  #stage .brief{font-size:max(.88em,12px)}
  [data-page=first] #stage h1{font-size:1.55em}
- [data-page=first] #stage .visits{font-size:.96em}
- [data-page=first] #stage .brief{margin-top:.25em}
+ [data-page=first] #stage .visits{font-size:min(.96em,3.93vw)}
+ #stage .visits li{gap:1.12em;min-height:2.32em;padding-left:1.34em}
 }
 @media(max-height:680px){
- #stage .visits>div{line-height:1.65}
+ #stage .visits li{min-height:2em}
 }
 @media (min-aspect-ratio:11/10) and (max-height:535px){
  #stage .brief{margin-top:.48em;line-height:1.42}
@@ -286,4 +292,56 @@
  body[data-page=words] #stage .habits dl{margin-top:.48em}
  body[data-page=words] #stage .pen-notes,body[data-page=words] #stage .actions{margin-top:.65em}
  body[data-page=words] #stage .actions button{padding-block:.28em}
+}
+
+/* The red envelopes are a subset of the day's mail. */
+#stage .mail time{color:var(--muted);font-size:1.08em;font-weight:570;word-spacing:.25em}
+#stage .mail-count{display:grid;grid-template-columns:max-content max-content 1fr;align-items:baseline;column-gap:.46em;font-weight:700;margin:.45em 0 1.35em}
+#stage .mail-count strong{font:italic 800 5.1em/1.04 var(--digits);letter-spacing:-.05em;color:var(--red);padding-right:.03em}
+#stage .share-label{margin-left:auto;font-size:.95em;color:var(--red)}
+#stage .envelopes{grid-column:1/-1;display:grid;grid-template-columns:repeat(var(--cols),1fr);gap:.33em .43em;margin-top:.86em;width:100%;max-width:calc(var(--cols)*2.28em)}
+#stage .envelopes svg{width:100%;height:auto;color:#7792af}
+#stage .envelopes .burst{color:#c44321}
+#stage .mail-bar{grid-column:1/-1;height:.55em;border-radius:.1em;background:#7792af;margin-top:.83em;overflow:hidden}
+#stage .mail-bar i{display:block;height:100%;background:#c44321}
+#stage .log-totals,#stage .mail-facts{display:flex;align-items:center}
+#stage .mail-facts{border-top:1px dashed var(--line);padding-top:1.1em}
+#stage .mail-facts div{flex:1;font-weight:650}
+#stage .mail-facts div+div{padding-left:1.3em;border-left:1px solid var(--line)}
+#stage :is(.mail-facts,.log-totals) span{display:block;font-size:.88em;color:var(--muted);font-weight:550}
+#stage :is(.mail-facts,.log-totals) b{font:750 2.32em/1.28 var(--digits);color:var(--accent)}
+/* A short handwritten sign-off and the three figures that go with the poster. */
+[data-page=medal] #stage .copy h1{position:relative;width:max-content;line-height:1.3;font-size:min(5.5em,8.1vw,14dvh);font-family:var(--hand);color:#0a407c;letter-spacing:.06em;rotate:-4deg;margin-block:.1em .48em}
+#stage .wake{position:absolute;left:-.1em;top:89%;width:3.73em;height:auto;fill:none;stroke:var(--red);stroke-width:3;stroke-linecap:round}
+#stage .log-totals{margin:0 0 1.25em}
+#stage .log-totals div{padding-inline:1.32em;font-weight:650}
+#stage .log-totals strong{white-space:nowrap;font-weight:650}
+#stage .log-totals .long b{font-size:1.68em}
+#stage .log-totals div:first-child{padding-left:0}
+#stage .log-totals div+div{border-left:1px dashed #24496b57}
+#stage .log-totals div:last-child{padding-right:0}
+#stage .log-totals div b{color:var(--ink)}
+[data-page=medal] #stage .date{letter-spacing:.027em;margin:0}
+@media(max-aspect-ratio:11/10){
+ #stage .mail-count{margin:.31em 0 1.06em}
+ #stage .mail-count strong{font-size:4.15em}
+ #stage .mail-facts{padding-top:.82em}
+ #stage .mail-facts div+div{padding-left:1em}
+ #stage :is(.mail-facts,.log-totals) b{font-size:2.1em}
+ #stage .envelopes{gap:.26em .33em;margin-top:.6em}
+ [data-page=medal] #stage .copy h1{font-size:min(4.4em,17vw,10dvh)}
+ #stage .log-totals div{padding-inline:1.06em}
+}
+@media(max-height:680px), (min-aspect-ratio:11/10) and (max-width:1050px){
+ #stage .envelopes{gap:.21em .32em;margin-top:.4em}
+ #stage .mail-count strong{font-size:3.28em}
+ #stage .mail-count{margin:.18em 0 .72em}
+ #stage .mail-facts{padding-top:.56em}
+ #stage .mail-facts div+div{padding-left:.76em}
+ #stage .log-totals div{padding-inline:.8em}
+ #stage .log-totals{margin-bottom:.72em}
+ #stage .log-totals div b{font-size:1.9em}
+ #stage .log-totals .long b{font-size:1.42em}
+ #stage .visits li{gap:.81em}
+ #stage .visits time{word-spacing:.12em}
 }

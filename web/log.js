@@ -52,15 +52,29 @@ const firstVisits=entrances.filter(([key])=>P.firstByPort?.[key]!==undefined).ma
  const time=P.firstByPort?.[key];
  return {label,time,action,url,year:time===P.yearFirst&&label===P.yearPort}
 });
-const timeline='<div class="visits">'+firstVisits.map(({label,time,action,url,year})=>
- `<div><span>${label}</span>${time?'<b>'+esc(time)+'</b>'+(year?'<small>今年首条</small>':''):
- '<a target="_blank" rel="noopener noreferrer" href="'+url+'">'+action+' ↗</a>'}</div>`).join('')+'</div>';
+function visitTimeline(){
+ const events=firstVisits.filter(v=>v.time).map(v=>({
+  time:v.time, label:v.label+(v.year?' · 今年首条':'初见'), port:v.label
+ }));
+ if(earlyMeet&&!events.some(v=>v.time===P.first&&v.port===P.firstPort))
+  events.push({time:P.first,label:P.firstPort+(P.first===P.yearFirst?' · 今年首条':'初见'),port:P.firstPort});
+ if(!events.some(v=>v.time===P.yearFirst&&v.port===P.yearPort))
+  events.push({time:P.yearFirst,label:'今年首条 · '+P.yearPort,port:P.yearPort});
+ if(P.gapDays>=7&&P.returnTime){
+  const visit=events.find(v=>v.time===P.returnTime);
+  const back='隔了 '+n(P.gapDays)+' 天再见';
+  if(visit)visit.note=back;
+  else events.push({time:P.returnTime,label:back});
+ }
+ events.sort((a,b)=>a.time.localeCompare(b.time));
+ const path=events.map(({time,label,note})=>`<li><time>${esc(time)}</time><span>${esc(label)}${note?'<small>'+esc(note)+'</small>':''}</span></li>`).join('');
+ const links=firstVisits.filter(v=>!v.time).map(({action,url})=>
+  `<a target="_blank" rel="noopener noreferrer" href="${url}">${action} ↗</a>`).join('');
+ return `<div class="visits"><ol>${path}</ol>${links?'<div class="unvisited">'+links+'</div>':''}</div>`;
+}
 const brief=(...items)=>items.filter(Boolean).map(t=>'<div class="brief">'+t+'</div>').join('');
-add('first','登船那天',P.first?'还记得第一次登船吗？':'统计期内，各端的第一次',
- (earlyMeet?hero(P.met,'天'):hero(P.yearFirst.slice(-5)))+timeline+
- brief(!firstVisits.length&&earlyMeet&&'初次见面　<b>'+esc(P.first)+'</b> · '+esc(P.firstPort),
-  !firstVisits.some(v=>v.year)&&`今年首条　<b>${esc(P.yearFirst)}</b> · ${esc(P.yearPort)}`,
-  P.gapDays>=7&&P.returnTime&&`最长间隔 ${n(P.gapDays)} 天，${esc(P.returnTime)} 再见。`));
+add('first','登船那天',P.first?'还记得第一次登船吗？':'统计期内的第一次见面',
+ (earlyMeet?hero(P.met,'天'):hero(P.yearFirst.slice(-5)))+visitTimeline());
 const samePeriod=P.previousWeb!=null&&P.previousWeb+P.web>0;
 add('ports','三个入口',`这一年，有 <b>${n(P.days)} 天</b><br>你捎来了消息`,
  hero(P.total,'条消息')+bars([['网页端',P.web],['飞书端',P.lark],['桌面端',P.desktop]],'条')+
@@ -132,11 +146,32 @@ function daysOff(){
 if(P.restDays)add('rest','休假岛',`休息日里的 ${n(P.restMessages)} 条消息`,daysOff(),
  act('comic0','船长，能多放几天假吗？'+right));
 
-if(P.total>1)add('peak','瞭望台',P.peakCount===1?'来一次，发一条。':P.peakDay===P.burstStart?.slice(0,10)?'这一天，消息最多。':'哪段时间发得最密？',
- hero(P.peakCount,'条')+(P.burstCount>1?
- `<div class="moment">${esc(P.burstStart)}–${esc(P.burstEnd)}</div>`+
- p(`${P.burstEnd==='24:00'?'这段时间':'这半小时里'}，你发来了 <b>${n(P.burstCount)} 条消息</b>。`):
- p(P.peakCount>1?'那天的消息，都是隔了一会儿才发来的。':'今年，每个见面的日子都有一条来信。')));
+// Only compare counts from the same calendar day. Icons represent counts, not a time series.
+function envelopeShare(part,total){
+ const percent=Math.round(100*part/total);
+ const label=part===total?'当天的全部消息':percent===100?'超过当天的 99%':percent===0?'不到当天的 1%':'占当天的 '+percent+'%';
+ const envelopes=total<=48?`<div aria-hidden="true" class="envelopes" style="--cols:${Math.ceil(total/Math.ceil(total/12))}">${
+  Array.from({length:total},(_,i)=>`<svg class="${i<part?'burst':''}" viewBox="0 0 24 17"><rect x="1" y="1" width="22" height="15" rx="2" fill="currentColor"/><path d="M2 2.5 12 10 22 2.5" fill="none" stroke="#fff6e6" stroke-width="1.6"/></svg>`).join('')
+ }</div>`:`<div class="mail-bar" aria-hidden="true"><i style="width:${100*part/total}%"></i></div>`;
+ return `<div class="share-label">${label}</div>${envelopes}`;
+}
+function peakStory(){
+ const day=P.burstStart?.slice(0,10);
+ const dense=P.burstCount>1&&day&&P.burstEnd;
+ const related=dense&&day===P.peakDay&&P.burstCount<=P.peakCount;
+ const main=dense?`<time>${esc(P.burstStart)}–${esc(P.burstEnd)}</time>
+  <div class="mail-count"><strong>${n(P.burstCount)}</strong> 条消息${related?envelopeShare(P.burstCount,P.peakCount):''}</div>`:'';
+ const mean=P.total/P.days;
+ const ratio=Number((P.peakCount/mean).toFixed(1));
+ const facts=[
+  P.days>1&&['使用日平均消息数',Number(mean.toFixed(1)),'条'],
+  P.days>1&&ratio>1&&['最多那天是日均的',ratio,'倍']
+ ].filter(Boolean);
+ const comparison=facts.map(([key,value,unit])=>`<div><span>${key}</span><b>${n(value)}</b> ${unit}</div>`).join('');
+ const fallback=P.peakCount===1?`今年用了 ${n(P.days)} 天，每天各一条。`:'每半小时里，你最多发来一条消息。';
+ return hero(P.peakCount,'条')+`<div class="mail">${main||p(fallback)}${comparison&&P.peakCount>1?'<div class="mail-facts">'+comparison+'</div>':''}</div>`;
+}
+if(P.total>1)add('peak','瞭望台',P.burstCount>1?(P.burstEnd==='24:00'?'消息最密集的时段':'消息最密的半小时'):'消息最多的一天',peakStory());
 
 const milestone=P.milestone>1;
 const nearby=P.windowSeconds===600&&P.others>0;
@@ -219,9 +254,9 @@ const phrase=W.phrase, opener=W.starter, letterChar=W.annualChar;
 const writingData=!!(phrase||opener||letterChar||W.characters||W.longest||W.thanks);
 function habits(){
  const numbers=[
-  W.characters&&[W.coverage<P.chat?'已分析字数':'累计输入',W.characters,'字'],
-  W.longest&&['最长一条',W.longest,'字'],
-  W.thanks&&['单独道谢',W.thanks,'次']
+  quote&&W.characters&&[W.coverage<P.chat?'已分析字数':'累计输入',W.characters,'字'],
+  (quote||W.characters)&&W.longest&&['最长一条',W.longest,'字'],
+  (quote||W.characters||W.longest)&&W.thanks&&['单独道谢',W.thanks,'次']
  ].filter(Boolean);
  const notes=[
   phrase&&opener&&`<span><b>${n(opener[1])} 条</b>以「${esc(opener[0])}」开头</span>`,
@@ -231,18 +266,21 @@ function habits(){
  const stats=numbers.map(([label,value,unit])=>`<div><dt>${label}</dt><dd>${n(value)} <small>${unit}</small></dd></div>`).join('');
  return `<section class="habits"><h2>书写习惯</h2>${stats?'<dl>'+stats+'</dl>':''}${notes.length?'<div class="pen-notes">'+notes.join('')+'</div>':''}</section>`;
 }
-const wordLabel=phrase?'年度口头禅':opener?'常用开场':letterChar?'常用字':writingData?'书写习惯':'漂流瓶';
+const wordLabel=phrase?'年度口头禅':opener?'常用开场':letterChar?'常用字':'书写习惯';
 const quote=phrase||opener||letterChar;
+const countOnly=W.characters?['你在这些消息里写了',n(W.characters)+' 字']:
+ W.longest?['最长的那条消息，写了',n(W.longest)+' 字']:['你单独说「谢谢」的次数',n(W.thanks)+' 次'];
 const wordTitle=phrase?`你在 <b>${n(phrase[1])} 条消息</b>里说过`:
  opener?`有 <b>${n(opener[1])} 条消息</b>这样开头`:
- letterChar?`这个字，你写了 <b>${n(letterChar[1])} 次</b>`:'轮到你给我提意见了。';
-add('words',wordLabel,wordTitle,hero(quote?quote[0]:'我听着呢！')+'<div class="quote-space" aria-hidden="true"></div>'+habits(),
- act('vote','你最想让我戒掉哪句话？'+right,'textLink'));
+ letterChar?`这个字，你写了 <b>${n(letterChar[1])} 次</b>`:countOnly[0];
+if(writingData)add('words',wordLabel,wordTitle,hero(quote?quote[0]:countOnly[1])+'<div class="quote-space" aria-hidden="true"></div>'+habits());
 const pleas=['工作强度太大了，希望多休几天假。','公司内 AI 太蠢了。希望合理引入 ChatGPT、cl**de。','Token 根本不够用，强烈要求取消额度限制！'];
-add('voice','用户心声','船长，我有话想说。','',
+add('voice','用户年度心声','船长，我有话想说。','',
  pleas.map((q,i)=>act('comic'+i,`<div class="thumb"><img draggable="false" alt="" src="${art.covers[i]}"></div><strong>${['想多休几天','想换个模型','想要无限额度'][i]} ${right}</strong><span>${q}</span>`,'plea')).join(''));
 const letter=W.letter||W.oneLine||`这一年，有 ${P.days} 天，我在日志上记下了你的来信。\\n\\n谢谢你愿意把问题交给我。明年，愿你有更多时间，做一件自己喜欢的事。`;
 add('letter','船长来信','写给你，',`<div class="letter">${esc(letter).replaceAll('\\n','\n').replace(/\n+/g,'<br>')}</div><div class="sign">PRISM 船长</div>`);
-add('medal','年度勋章','船长把这枚勋章送给你。',hero('远航家')+p(`${n(P.total)} 条消息，${n(P.days)} 天相伴。<br>明年第一句，还是你先说吧。`)+period,
- act('save','保存年度海报 '+right,'pick')+act('leave','下班 '+right,'textLink'));
+const keepsakes=[['使用天数',P.days,'天'],['发来消息',P.total,'条'],P.weeks>1&&['最长连续使用',P.weeks,'周']].filter(Boolean);
+const logTotals=keepsakes.map(([label,value,unit])=>`<div><strong class="${value>=10000?'long':''}"><b>${n(value)}</b> ${unit}</strong><span>${label}</span></div>`).join('');
+add('medal','年度留念',`明年见。<svg class="wake" viewBox="0 0 266 27" aria-hidden="true"><path d="M4 19Q57 3 125 12T243 8M24 24Q54 16 96 15"/></svg>`,
+ `<div class="log-totals">${logTotals}</div>`+period,act('save','保存年度海报 '+right,'pick'));
 const byId=id=>pages.find(x=>x.id===id);

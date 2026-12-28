@@ -1,7 +1,7 @@
 'use strict';
 const dialog=$('paper'),stage=$('stage'),foot=$('foot'),root=document.body;
 const effects=!matchMedia('(prefers-reduced-motion: reduce)').matches;
-let at=0, playing=false, canAuto=true, endMode=false, flipTimer=0, notifyTimer;
+let at=0, playing=false, canAuto=true, flipTimer=0, notifyTimer;
 
 const world=$('world'),peek=$('peek'),mobile=matchMedia('(max-aspect-ratio: 11/10)');
 const cover=`<div class="hero"><div class="cover-text">
@@ -16,7 +16,7 @@ const scenes={
  compass:['tides',1,'paper'],clock:afterHours?['night',0,'midnight']:['tides',1,'paper'],rest:['tides',0,'sky'],
  peak:['summit',1,'paper'],people:['memory',0,'sky'],record:['summit',0,'sky'],topics:['manuscript',0,'mint'],
  words:['letters',1,'sky'],voice:['memory',1,'sky'],
- letter:['letters',0,'sand'],medal:['memory',1,'sky'],leave:['stories',3,'sand'],off:['campus',3,'sand']
+ letter:['letters',0,'sand'],medal:['memory',1,'sky']
 };
 function landscape(id){
  const [file,cell]=scenes[id], frame=document.createElement('div');
@@ -25,7 +25,6 @@ function landscape(id){
    const el=document.createElement('div'),img=new Image();
    el.className='panel tile-'+name+' cell'+slot+extra;
    if(['horizon','induction','upward','welcome'].includes(name))el.classList.add('full');
-   if(['stories','campus'].includes(name))el.classList.add('quad');
    img.alt='';img.draggable=false;img.src=art[name];el.append(img);frame.append(el)
  }
  panel(file,cell);
@@ -90,7 +89,7 @@ function clearLens(){
  foot.classList.remove('engaged')
 }
 function point(el){
- if(!el||el.disabled||endMode)return;
+ if(!el||el.disabled)return;
  const index=el===prev?at-1:el===forward?(at+1)%pages.length:stops.indexOf(el);
  if(index<0)return;
  const item=pages[index];
@@ -173,7 +172,7 @@ function go(id,instant=false){
  const idx=pages.findIndex(p=>p.id===id);
  if(idx<0)return;
  const rev=idx<at;
- at=idx;endMode=false;const item=pages[idx];
+ at=idx;const item=pages[idx];
  if(document.activeElement?.closest('#stage'))document.activeElement.blur();
  if(dialog.open)dialog.close();
  $('note').hidden=true;root.className=at?'reading':'cover';root.dataset.page=id;$('demo').hidden=!P.demo;
@@ -262,7 +261,7 @@ function fit(){
  }
 }
 function turn(step){
- if(dialog.open||endMode)return;
+ if(dialog.open)return;
  if(at===0&&step>0){startReading();return}
  if(pages[at+step])go(pages[at+step].id)
 }
@@ -270,44 +269,14 @@ function startReading(){if(canAuto){sound(true);canAuto=false}go('first')}
 function list(){
  pop('航海目录',act('ledger',svg('sail')+'<span>数据附页</span>'+right,'open-ledger')+'<div class="entries">'+pages.map((v,i)=>jump(v.id,'<b>'+pad(i)+'</b>'+v.label,i===at?'here':'')).join('')+'</div>'+period,'contents')
 }
-const vows=[
- ['你说得非常对！','你说得非常对！我以后一定……','船长默默捂住了嘴。'],
- ['这是一个非常好的问题！','这是一个非常好的……','好，我直接说答案。'],
- ['我完全理解你的感受。','我完全理解你不想听这句话的感受。','等一下，让我重来。'],
- ['如果你愿意，我还可以……','已关闭主动建议。如果你愿意，我还可以……','算了，我先走了。'],
- ['明明不会，却说得特别自信。','我保证以后百分之百……','这次我先查一下。']
-];
 const strips=[
  ['申请多休几天假','船长，能帮大伙儿多请几天假吗？','我只是个船长，不是董事长。<br>我的也没批。'],
  ['想用 ChatGPT 和 cl**de','公司内 AI 太蠢了，希望合理引入 ChatGPT、cl**de。船长刚盖完章，海鸥警官就到了。','等一下！我说的是合理，没说合法啊！'],
  ['Token 无限供应','周五 17:59，无限额度的金币快淹没船长了。','领导：帮我搞个 GPT 7 出来。<br>电脑上弹出「今日额度已用完」。船长问「这个弹窗，能给我留着吗？」']
 ];
-function vote(){pop('你最想让我戒掉哪句话？',vows.map(([t],i)=>act('vow'+i,esc(t)+right,'option')).join(''),'voting')}
 function comic(idx){
  const [name,a,b]=strips[idx];
  pop(name,'<img class="reply" alt="'+esc((a+' '+b).replaceAll('<br>',' '))+'" src="'+art.replies[idx]+'">','strip')
-}
-function signal(){
- try{
-  const ctx=new (window.AudioContext||window.webkitAudioContext)();
-  for(const [i,hz] of [740,988].entries()){
-    const tone=ctx.createOscillator(),v=ctx.createGain(),t=ctx.currentTime+i*.135;
-    tone.frequency.value=hz;v.gain.setValueAtTime(.001,t);v.gain.exponentialRampToValueAtTime(.085,t+.012);v.gain.exponentialRampToValueAtTime(.0001,t+.33);
-    tone.connect(v).connect(ctx.destination);tone.start(t);tone.stop(t+.35)
-  }
-  setTimeout(()=>ctx.close(),900)
- }catch{}
-}
-function leave(){
- const notifyWithSound=playing;sound(false);endMode=true;if(dialog.open)dialog.close();
- root.className='night ending';root.dataset.page='leave';clearLens();setScene('leave',false);
- stage.innerHTML=`<section class="dark"><h1>今天就到这里。</h1>
- <div id="ding"><small>领导　·　刚刚</small><p>在吗？有个小需求。</p></div>${act('stop','强制下班 '+right,'pick')}${act('return','回去看看勋章','textLink')}</section>`;
- const delay=effects?1050:0;stage.scrollTop=0;
- setTimeout(()=>{if(root.dataset.page==='leave'){$('ding').classList.add('lit');if(notifyWithSound)signal()}},delay)
-}
-function stop(){
- root.dataset.page='off';setScene("off",false);stage.innerHTML=`<section class="dark off"><h1>2026，辛苦了。</h1>${p('剩下的事，明年再说。')}${act('return','返回勋章','textLink')}${act('restart','再看一遍 '+right,'textLink')}</section>`;stage.scrollTop=0
 }
 async function save(){
  const c=document.createElement('canvas');c.width=1080;c.height=1560;const g=c.getContext('2d');
@@ -315,17 +284,14 @@ async function save(){
  const height=1960;
  g.drawImage(img,0,1560-height,1080,height);
  const line=(t,y,font,col='#0c3261')=>{g.fillStyle=col;g.textAlign='center';g.font=font;g.fillText(t,540,y,974)};
- line('P R I S M    /    2 0 2 6    年 度 勋 章',96,'bold 38px sans-serif');
- line('远 航 家',278,'bold 156px "Kaiti SC","KaiTi","Songti SC",serif');
- line(n(P.total)+' 条消息   ·   '+n(P.days)+' 天相伴',385,'bold 51px sans-serif','#8c3217');
+ line('P R I S M    /    2 0 2 6    航 海 日 志',96,'bold 38px sans-serif');
+ line('同行 '+n(P.days)+' 天',278,'bold 150px "Kaiti SC","KaiTi","Songti SC",serif');
+ line(n(P.total)+' 条消息'+(P.weeks>1?'   ·   最长连续使用 '+n(P.weeks)+' 周':''),385,'bold 51px sans-serif','#8c3217');
  line(range+(P.demo?'   ·   模拟数据':''),457,'32px sans-serif');
- const uri=c.toDataURL('image/jpeg',.94);pop('你的年度海报','<img class="poster" alt="远航家年度勋章" src="'+uri+'"><a class="pick" download="PRISM-2026-远航家.jpg" href="'+uri+'">下载海报 '+right+'</a>','save');
+ const uri=c.toDataURL('image/jpeg',.94);pop('你的年度海报','<img class="poster" alt="年度航海日志 · 使用 '+n(P.days)+' 天" src="'+uri+'"><a class="pick" download="PRISM-2026-航海日志.jpg" href="'+uri+'">下载海报 '+right+'</a>','save');
 }
 function perform(cmd){
  if(/^comic[012]$/.test(cmd))return comic(+cmd.slice(-1));
- if(/^vow[0-4]$/.test(cmd)){
-   let [t,a,b]=vows[+cmd.slice(-1)];return pop('船长的回复','<small>你选了「'+esc(t)+'」</small><blockquote>'+a+'</blockquote>'+p(b)+act('vote','换一句','pick')+act('close','返回日志','textLink'))
- }
  switch(cmd){
    case 'start':case 'ride':startReading();break;
    case 'knock':openLamp();break;
@@ -335,12 +301,7 @@ function perform(cmd){
    case 'ledger':pop('数据附页',ledgerContent(pages[at].id),'ledger');break;
    case 'audio':canAuto=false;sound(!playing);break;
    case 'close':dialog.close();break;
-   case 'vote':vote();break;
    case 'save':save().catch(()=>message('图片生成失败，请在浏览器中重新打开。'));break;
-   case 'leave':leave();break;
-   case 'return':go('medal');break;
-   case 'stop':stop();break;
-   case 'restart':go('cover');break
  }
 }
 document.addEventListener('click',e=>{
@@ -351,7 +312,6 @@ document.addEventListener('click',e=>{
 document.addEventListener('keydown',e=>{
  if(dialog.open||e.metaKey||e.altKey||e.ctrlKey||e.target.matches?.('input[type=range]')||e.repeat)return;
  if(root.classList.contains('awake')&&e.key==='Escape'){openLamp();return}
- if(endMode){if(e.key==='Escape')go('medal');return}
  if(e.key==='Enter'&&!e.target.closest('button,a,input')){
    if(!at)startReading();
    else if(root.dataset.page==='clock'&&afterHours)openLamp();
@@ -377,7 +337,7 @@ document.addEventListener('touchend',e=>{
 },{passive:true});
 let rolling=0;
 document.addEventListener('wheel',e=>{
- if(dialog.open||endMode||e.ctrlKey||Math.abs(e.deltaY)<2)return;
+ if(dialog.open||e.ctrlKey||Math.abs(e.deltaY)<2)return;
  const now=performance.now();
  if(now<flipTimer){flipTimer=now+210;return}
  if(e.deltaY<0&&stage.scrollTop>0||e.deltaY>0&&stage.scrollTop+stage.clientHeight+2<stage.scrollHeight)return;

@@ -35,7 +35,7 @@ header button{pointer-events:auto}
 #sound[aria-pressed=false]:after{position:absolute;content:"";width:24px;height:1.5px;background:currentColor;box-shadow:0 2px 0 var(--deep);transform:rotate(-42deg)}
 #stage{overflow:auto;z-index:2;scrollbar-width:none;touch-action:pan-y pinch-zoom;overscroll-behavior:contain}
 #stage::-webkit-scrollbar{display:none}
-.hero,.spread,.dark{min-height:100%;display:flex;align-items:center;padding:clamp(72px,11.5dvh,142px) 0 6dvh var(--gutter)}
+.hero,.spread{min-height:100%;display:flex;align-items:center;padding:clamp(72px,11.5dvh,142px) 0 6dvh var(--gutter)}
 .hero{padding-left:7.25vw;padding-bottom:13dvh}
 .cover-text{width:min(39.3vw,760px);animation:reveal .95s ease-out}
 .edition{display:flex;align-items:center;gap:.83em;font:500 clamp(15px,1.41vw,27px) var(--sans);letter-spacing:.26em;margin:0 0 1.2em .42em;color:var(--accent)}
@@ -69,7 +69,7 @@ h1{font:700 1.94em/1.38 var(--serif);letter-spacing:.03em;text-wrap:balance}
 .figure{display:flex;align-items:baseline;gap:.82em;line-height:1;margin:.56em 0 1.15em}
 .figure strong{font:italic 500 clamp(88px,min(10.3vw,17.1dvh),212px)/1 var(--digits);letter-spacing:-.05em;background:linear-gradient(172deg,#fffef2 14%,var(--accent) 72%);background-clip:text;-webkit-background-clip:text;color:transparent;padding-right:.09em;text-shadow:none;filter:drop-shadow(0 3px 14px #3c649031)}
 .figure em{font:600 1.64em/1.5 var(--serif);letter-spacing:.05em;color:var(--accent)}
-:is([data-page=words],[data-page=topics],[data-page=medal],[data-page=compass]) .figure strong{font:900 4.8em/1.24 var(--serif);letter-spacing:.035em}
+:is([data-page=words],[data-page=topics],[data-page=compass]) .figure strong{font:900 4.8em/1.24 var(--serif);letter-spacing:.035em}
 [data-page=words] .figure strong{font-size:5.75em;letter-spacing:.01em}
 [data-page=words] .figure{width:116%;margin-left:-.16em}
 [data-page=topics] .figure strong{font-family:var(--digits),var(--serif)}
@@ -189,17 +189,9 @@ dialog.contents{width:min(92%,620px)}
 .entries{display:grid;grid-template-columns:repeat(2,1fr);column-gap:1.75em}
 .entries button{justify-content:flex-start;text-align:left;gap:.85em;font-size:15px;padding:.72em 0;border-bottom:1px solid var(--line)}
 .entries b{font:italic 500 1.19em var(--digits);opacity:.67}
-.entries .here,.option:hover,.entries button:hover{color:var(--accent)}
-.option{display:flex;justify-content:space-between;text-align:left;width:100%;padding:.96em 0;border-bottom:1px solid var(--line)}
+.entries .here,.entries button:hover{color:var(--accent)}
 blockquote{font:650 1.62em/1.55 var(--serif);margin:1em 0 .75em;color:var(--accent)}
 #note{position:fixed;z-index:8;padding:9px 21px;background:var(--deep);border-radius:20px;color:white;left:50%;transform:translateX(-50%);bottom:7%;pointer-events:none}
-.ending header,.ending #foot{display:none}
-.dark{flex-direction:column;justify-content:center;align-items:start;gap:1.2em;padding-block:4vh}
-.dark h1{font-size:clamp(30px,4.5vw,84px)}
-#ding{color:#0a213b;background:#fff8e7;border-radius:14px 14px 14px 3px;padding:.9em 1.34em;opacity:0;transform:translateY(24px);transition:opacity .34s,transform .45s}
-#ding.lit{opacity:1;transform:none}
-#ding:not(.lit)~button{visibility:hidden}
-#ding small{color:#41617a}
 @media(hover:hover){
  .tools button:hover,.back:enabled:hover,.forward:hover{scale:1.19;background:#0d2a4fba;border-color:#fff}
  .pick:hover,.start:hover{scale:1.045;box-shadow:0 0 36px #ffc5596e}
@@ -284,7 +276,7 @@ blockquote{font:650 1.62em/1.55 var(--serif);margin:1em 0 .75em;color:var(--acce
  .story{margin-top:.4em}
  .figure{margin:.29em 0 .78em;gap:.55em}
  .figure strong{font-size:clamp(64px,20vw,132px)}
- :is([data-page=words],[data-page=topics],[data-page=medal],[data-page=compass]) .figure strong{font-size:3.2em}
+ :is([data-page=words],[data-page=topics],[data-page=compass]) .figure strong{font-size:3.2em}
  [data-page=words] .figure{width:100%}
  [data-page=words] .figure strong{font-size:3.92em}
  [data-page=compass] .figure strong{font-size:2.56em}
@@ -340,8 +332,6 @@ blockquote{font:650 1.62em/1.55 var(--serif);margin:1em 0 .75em;color:var(--acce
  .plea:last-child{transform:rotate(-1deg)}
  .plea .thumb{grid-row:1/3}.plea span,.plea strong{padding:0 .46em 0 0}
  .plea strong{align-self:end;font-size:1.1em}.plea span{align-self:start;margin-top:.25em;font-size:13px}
- .dark{min-height:100%;padding-top:42dvh}
- .ending #world .land,.ending #world:after{height:59dvh}
  .entries{column-gap:1em}.entries button{font-size:14px;gap:.65em;padding:.67em 0}
  .heading h2{font-size:1.17em}
 }
