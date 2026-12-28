@@ -25,7 +25,21 @@ body #world .land .panel.full img,#peek .land .panel.full img{inset:0;width:100%
 .vertical{display:none}
 body:not(.cover) #world .land:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,var(--cloth),transparent calc(100% - 63vw));pointer-events:none;opacity:.45}
 body[data-page=letter] #world .land:after{opacity:0}
-body[data-page=first]{--space:33.5vw;--gutter:5.3vw}
+/* Keep the illustration and its badge at the same aspect ratio on every screen. */
+body[data-page=first]{
+ --space:38vw;--gutter:6.2vw;
+ --aw:max(100vw,calc(100dvh * 1672 / 941));--ah:calc(var(--aw) * 941 / 1672);
+ --off:calc((100vw - var(--aw)) * .29);
+}
+[data-page=first] #stage .time-together{white-space:nowrap}
+.time-together strong{
+ display:inline-block;font:italic 800 1.92em/1 var(--digits);color:var(--red);
+ letter-spacing:-.025em;position:relative;
+}
+.time-together strong:after{
+ content:"";position:absolute;bottom:-.04em;left:-3%;right:-5%;height:.055em;border-radius:50%;
+ background:var(--red);transform:rotate(-4deg);opacity:.8;
+}
 body[data-page=ports]{--space:31.5vw;--gutter:5.1vw;--cloth:#c1e2fc}
 body[data-page=habit]{--gutter:5.1vw}
 body[data-page=habit] #world .land:after{opacity:.12}
@@ -143,12 +157,7 @@ dialog:not(.strip):not(.save),dialog:not(.strip):not(.save) .heading{background:
 #stage .stamp .figure em{color:inherit;font:800 .31em/1 var(--serif);letter-spacing:.01em}
 #stage .stamp .figure strong,#stage .stamp .figure em{background-image:repeating-linear-gradient(115deg,#fff1 0 1px,transparent 1px 2.6px),linear-gradient(currentColor,currentColor);background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent}
 #stage .stamp .figure:has(em) strong{padding-right:.05em}
-[data-page=first] .stamp .inked{color:#0c4692}
-[data-page=first] .stamp small:first-child{letter-spacing:.27em}
 [data-page=first] .prose{margin-bottom:7dvh}
-[data-page=first] .minis{border-top:1px dashed var(--line);padding-top:1em}
-[data-page=first] .minis b{color:#9c3218}
-[data-page=first] .story p{font-size:1em}
 [data-page=ports] .stamp,[data-page=habit] .stamp .figure,[data-page=peak] .stamp .figure{color:#b73720}
 [data-page=ports] #stage .stamp .figure em{font-size:.226em;writing-mode:vertical-rl;align-self:center}
 [data-page=ports] .prose{margin-bottom:9dvh}
@@ -218,16 +227,20 @@ body[data-theme=midnight] #stage .stamp .figure strong{font-style:normal;letter-
 @media(max-aspect-ratio:11/10){
  body[data-page]{--ph:45dvh;--ah:var(--ph);--aw:171vw;--space:82vw;--gutter:6vw;--base:clamp(15px,min(4.18vw,2.06dvh),24px);--off:0px}
  body[data-page=cover]{--ah:100dvh;--aw:100vw}
- body[data-page=first]{--aw:100vw;--cloth:#b9def9}
- body[data-page=ports]{--aw:123vw;--cloth:#c6e3fa}
+ body[data-page=first]{
+   --aw:max(100vw,calc(100dvh * 909 / 1730));--ah:calc(var(--aw) * 1730 / 909);
+   --off:calc((100vw - var(--aw)) * .39);--cloth:#b9def9;
+ }
+ body[data-page=first] #stage .copy{padding-top:max(52px,9dvh);padding-bottom:41dvh}
+ body[data-page=ports]{--aw:min(125vw,calc(2.08 * var(--ph)));--ah:calc(var(--aw) / 2);--cloth:#c6e3fa}
  body[data-page=habit]{--aw:125vw;--cloth:#fff4df}
  body[data-page=compass],body[data-page=clock][data-theme=paper]{--aw:174vw;--off:-2vw}
  body[data-page=peak]{--aw:149vw;--cloth:#fff3de}
  body[data-page=words]{--aw:151vw;--cloth:#bce0ff}
  body[data-page=people]{--aw:174vw;--cloth:#c6e4fb}
  body[data-page=record]{--aw:164vw;--cloth:#c5e3ff}
- body[data-page=topics]{--aw:151vw;--cloth:#d5f2d9;--off:0vw}
- body[data-page=rest]{--aw:166vw;--cloth:#bfdefa}
+ body[data-page=topics]{--aw:min(142vw,calc(2.07 * var(--ph)));--ah:calc(var(--aw) / 2);--cloth:#d5f2d9;--off:0vw}
+ body[data-page=rest]{--aw:min(146vw,calc(1.81 * var(--ph)));--ah:calc(var(--aw) * 941 / 1672);--cloth:#bfdefa}
  body[data-page=medal]{--aw:164vw;--cloth:#deefff}
  body[data-page=letter]{--aw:203vw;--off:-1vw;--cloth:#fff5e7}
  body[data-page=clock][data-theme=midnight]{--aw:100vw;--cloth:#070f27}
@@ -235,7 +248,7 @@ body[data-theme=midnight] #stage .stamp .figure strong{font-style:normal;letter-
  #world .panel:has(+.vertical){display:none}
  #world .land::after,body:not(.cover) #world .land:after{content:none!important}
  body:not(.cover):not([data-page=voice]) #world .land{mask-image:linear-gradient(transparent 0%,black 18%)}
- body:not(.cover):is([data-page=words],[data-page=topics],[data-page=habit],[data-page=people]) #world .land{mask-image:linear-gradient(transparent 0%,black 9%)}
+ body:not(.cover):is([data-page=words],[data-page=topics],[data-page=habit],[data-page=people],[data-page=rest]) #world .land{mask-image:linear-gradient(transparent 0%,black 9%)}
  body:not(.cover):is([data-page=first],[data-page=record],[data-page=letter]) #world .land{mask-image:linear-gradient(transparent 0%,black 11%)}
  body:not(.cover)[data-page=voice] #world .land{width:100%;height:100%;opacity:.18}
  body[data-page=voice] #stage .copy{padding:10dvh 12vw 4dvh 6vw}
@@ -252,9 +265,6 @@ body[data-theme=midnight] #stage .stamp .figure strong{font-style:normal;letter-
  #stage .story .minis{margin:.8em 0}
  #stage .story .minis span{gap:.2em}
  #stage .story .minis b{font-size:1.81em}
- [data-page=first] .story p{line-height:1.72}
- [data-page=first] .story .minis{padding-top:.82em}
- [data-page=first] .print{left:41%;top:74.6%;width:61%;height:30%;rotate:-.7deg}
  [data-page=ports] #stage h1 br{display:none}
  [data-page=ports] #stage h1{font-size:1.58em}
  [data-page=rest] #stage .story .high{padding:.56em 0}
@@ -359,13 +369,18 @@ body[data-theme=midnight] #stage .stamp .figure strong{font-style:normal;letter-
 #stage .spread{overflow:clip}
 @media(min-aspect-ratio:11/10){
  /* Keep the data clear of the captain’s plume and lanyard. */
- body[data-page=ports]{--aw:77vw;--ah:min(100dvh,46vw)}
+ body[data-page=ports]{--aw:77vw;--ah:38.5vw}
  body[data-page=habit]{--aw:78vw;--space:30vw}
  body[data-page=habit] #world .land{mask-image:linear-gradient(90deg,transparent 15%,black 23%)}
  body[data-page=peak]{--aw:92vw;--space:32.2vw}
- body[data-page=topics]{--aw:95vw;--space:31.7vw}
+ body[data-page=topics]{--aw:94vw;--ah:47vw;--space:31.7vw}
+ body[data-page=rest]{--aw:min(94vw,178dvh);--ah:calc(var(--aw) * 941 / 1672);--space:34vw;--gutter:5.2vw}
  body[data-page=people]{--aw:91vw;--space:34vw}
- body:is([data-page=peak],[data-page=topics],[data-page=people]) #world .land{mask-image:linear-gradient(90deg,transparent,black 21%)}
+ body:is([data-page=peak],[data-page=people]) #world .land{mask-image:linear-gradient(90deg,transparent,black 21%)}
+ body:is([data-page=topics],[data-page=rest]) #world .land{
+   mask-image:linear-gradient(90deg,transparent,black 28%),linear-gradient(transparent,black 12%);
+   mask-composite:intersect;
+ }
  body[data-page=ports] #world .land{
    mask-image:linear-gradient(90deg,transparent, #0002 13%, black 25%),linear-gradient(transparent,black 15%);
    mask-composite:intersect;
@@ -373,15 +388,12 @@ body[data-theme=midnight] #stage .stamp .figure strong{font-style:normal;letter-
  [data-page=first] #stage .copy{font-size:clamp(14.5px,min(1.46vw,2.6dvh),30px)}
  [data-page=first] .prose h1{font-size:2.06em}
  [data-page=first] .prose{margin-bottom:6dvh}
- [data-page=first] .story .times p{line-height:1.68;font-size:.96em}
- [data-page=first] .story .minis{padding-top:.94em}
- [data-page=first] #stage .story .minis b{font-size:2.02em}
- body[data-page=first] #world .land:after{background:radial-gradient(ellipse 35% 56% at 19% 46%,#e3f3ffdd 2%,#d5edffd7 50%,#cfe9ff00 90%)}
+ body[data-page=first] #world .land:after{background:radial-gradient(ellipse 38vw 56dvh at calc(71% - 49vw) 47%,#e3f3ffef 2%,#d5edffe5 51%,#cfe9ff00 90%)}
  body[data-page=people] #world .land:after{background:radial-gradient(ellipse 33% 54% at 22% 55%,#dfedffd9,#d5ebffe3 62%,#cfe9ff00 100%)}
  [data-page=people] .story dl div:nth-child(2),[data-page=people] .story dl div:first-child{flex-direction:column;gap:0}
  [data-page=people] .story dl div:nth-child(-n+2) dd{max-width:100%}
  body[data-page=compass] #world .land:after{background:radial-gradient(ellipse 49% 46% at 24% 32%,#fff6ebcf,#fff5e1b5 58%,transparent 88%);opacity:1}
- body[data-page=rest] #world .land:after{background:radial-gradient(ellipse 35% 64% at 21% 55%,#e8f6ffc7 22%,#e1f1fff0 61%,#deeffc00 95%)}
+ body[data-page=rest] #world .land:after{background:linear-gradient(90deg,#def2ff 4%,#def2ffed 29%,#def2ffce 35%,transparent 41%)}
  body[data-page=words] #stage h1,body[data-page=peak] #stage h1{font-size:min(2.3em,3vw)}
  [data-page=words] .story p,[data-page=peak] .story p{font-size:1.18em}
  [data-page=record] #stage .prose{margin-bottom:2dvh}
@@ -391,21 +403,14 @@ body[data-theme=midnight] #stage .stamp .figure strong{font-style:normal;letter-
  [data-page=first] #stage .chapter{margin-bottom:.55em}
  [data-page=first] #stage .copy{font-size:13.5px}
  [data-page=first] .prose h1{font-size:1.68em}
- [data-page=first] .story .minis{padding-top:.4em}
- [data-page=first] #stage .story .minis b{font-size:1.65em}
  body[data-page=first] .prose{margin-bottom:6dvh}
  [data-page=people] .story dl div:nth-child(-n+2){flex-direction:row;gap:.4em}
 }
 @media(max-aspect-ratio:11/10){
  body[data-page=clock][data-theme=midnight]{--space:82vw}
  body[data-page=compass], body[data-page=clock][data-theme=paper],body[data-page=letter]{--off:0px}
- body[data-page=first]{--ah:100dvh;--ph:54dvh!important}
- body[data-page=first] #stage .copy{padding-top:9dvh;padding-bottom:54dvh}
  body[data-page=first] #world .land{mask-image:none!important}
  body[data-page=first] #world .land:after{content:""!important;background:radial-gradient(ellipse 66% 27% at 38% 26%,#e2f5ffce 12%,#ddf2ff73 58%,transparent 98%);opacity:1}
- body[data-page=first] .print{top:84.3%;height:16.7%;width:62%;left:41%}
- body[data-page=first] .times p{font-size:min(3.77vw,2.08dvh)!important;gap:1.15em;line-height:1.47}
- [data-page=first] .story .times p + p{margin-top:.64em}
  [data-page=people] #stage .story dl div:nth-child(-n+2){gap:0;display:flex;flex-direction:column}
  [data-page=people] #stage .story dl div:nth-child(-n+2) dd{max-width:100%}
  [data-page=people] #stage .chapter{margin-bottom:.55em}
@@ -419,13 +424,8 @@ body[data-theme=midnight] #stage .stamp .figure strong{font-style:normal;letter-
 }
 @media(max-aspect-ratio:11/10) and (max-height:685px){
  [data-page=first] #stage .chapter{display:none}
- [data-page=first] #stage .story .minis{padding-top:.31em;margin-top:.55em}
  body[data-page=first] #stage .copy .prose{font-size:13px;padding-bottom:0}
- body[data-page=first] .story .times p+p{margin-top:.34em}
- [data-page=first] #stage .story .minis b{font-size:1.62em}
  body[data-page=first] #stage .copy{padding-top:10dvh}
- body[data-page=first] .stamp small:first-child{letter-spacing:.12em}
- body[data-page=first] .times p{font-size:min(3.83vw,2.24dvh)!important}
 }
 
 
@@ -453,7 +453,7 @@ body[data-theme=midnight] #stage .stamp .figure strong{font-style:normal;letter-
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 /* Invisible hit areas line up with embroidered details on the original canvas. */
-.mount :is(.thread-u,.breeze){position:absolute;pointer-events:auto;border-radius:50%}
+.mount :is(.thread-u,.helm){position:absolute;pointer-events:auto;border-radius:50%}
 .thread-u{
  left:var(--x);top:var(--y);translate:-50% -50%;
  width:clamp(42px,4.8cqw,78px);aspect-ratio:1;
@@ -466,13 +466,10 @@ body[data-theme=midnight] #stage .stamp .figure strong{font-style:normal;letter-
 @media(hover:hover){.thread-u:hover:after{opacity:1}}
 @media(max-aspect-ratio:11/10){.thread-u{left:var(--mx);top:var(--my)}}
 #note{width:max-content;max-width:94vw;font:550 clamp(13px,1.17vw,18px)/1.45 var(--sans);text-align:center}
-.mount .breeze{top:46%;left:27%;width:28%;height:37%;border-radius:30%}
-.mount .breeze svg{
- position:absolute;inset:0;width:100%;height:100%;
- fill:none;stroke:#fff;stroke-width:4.2;stroke-linecap:round;pointer-events:none;
+.mount .helm{left:46.17%;top:64.9%;translate:-50% -50%;width:17.86%;height:35.72%}
+.mount .helm svg{
+ position:absolute;inset:0;width:100%;height:100%;opacity:0;
+ fill:none;stroke:#ffefa2;stroke-width:6;stroke-linecap:round;pointer-events:none
 }
-.gust,.spin{opacity:0}
-.blowing .gust{stroke-dasharray:28 130;animation:blow-air .68s ease-in-out 3}
-.blowing .spin{stroke:#fff9b8;transform-origin:577px 414px;animation:brass-glint 1.8s .2s cubic-bezier(.35,.05,.24,1)}
-@keyframes blow-air{0%{opacity:0;stroke-dashoffset:30}18%,74%{opacity:1}100%{opacity:0;stroke-dashoffset:-125}}
-@keyframes brass-glint{0%{opacity:0;transform:rotate(-80deg)}17%,70%{opacity:1}100%{opacity:0;transform:rotate(500deg)}}
+.helm.turning svg{animation:brass-glint 1.05s cubic-bezier(.25,.1,.3,1)}
+@keyframes brass-glint{0%{opacity:0;transform:rotate(-40deg)}14%,72%{opacity:1}100%{opacity:0;transform:rotate(365deg)}}

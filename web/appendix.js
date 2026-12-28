@@ -27,7 +27,7 @@ function ledgerContent(activeId) {
   const firsts = lines([
     P.first && ['初次见面',join(P.first,P.firstPort)],
     ...firstVisits.map(({label,time})=>[label+firstScope,time||'暂无记录']),
-    ['相识至今',days(P.met)],
+    earlyMeet && ['相识至今',join(days(P.met),span(P.first.slice(0,10),P.end))],
     P.yearFirst && ['今年第一条',join(P.yearFirst,P.yearPort)],
     P.first100>0 && ['最初 100 条用时',days(P.first100)],
     P.last100>0 && ['最近 100 条用时',days(P.last100)]

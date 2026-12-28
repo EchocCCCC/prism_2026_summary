@@ -13,7 +13,7 @@ const afterHours=nightHours;
 // Each background uses picture coordinates. Values are rendered as live type in the illustration.
 const scenes={
  cover:['horizon',0,'sky'],first:['induction',0,'sky'],ports:['devices',0,'sky'],habit:['devices',1,'paper'],
- compass:['tides',1,'paper'],clock:afterHours?['night',0,'midnight']:['tides',1,'paper'],rest:['tides',0,'sky'],
+ compass:['tides',1,'paper'],clock:afterHours?['night',0,'midnight']:['tides',1,'paper'],rest:['cove',0,'sky'],
  peak:['summit',1,'paper'],people:['memory',0,'sky'],record:['summit',0,'sky'],topics:['manuscript',0,'mint'],company:['broadcast',0,'sky'],
  words:['letters',1,'sky'],voice:['memory',1,'sky'],
  letter:['letters',0,'sand'],medal:['memory',1,'sky']
@@ -24,7 +24,7 @@ function landscape(id){
  function panel(name,slot,extra=''){
    const el=document.createElement('div'),img=new Image();
    el.className='panel tile-'+name+' cell'+slot+extra;
-   if(['horizon','induction','upward','welcome','broadcast'].includes(name))el.classList.add('full');
+   if(['horizon','induction','upward','welcome','broadcast','cove'].includes(name))el.classList.add('full');
    img.alt='';img.draggable=false;img.src=art[name];el.append(img);frame.append(el)
  }
  panel(file,cell);
@@ -38,7 +38,6 @@ function hang(item){
  if(!fig)return;
  // Coordinates of the blank objects inside each panorama, relative to the full artwork.
  const slots={
-  first:[72.8,74.6,34,30,0,earlyMeet?'我们已经认识了':'今年的第一声问候',earlyMeet?P.first.slice(0,10)+'  —  '+P.end:P.yearFirst.slice(0,10)],
   ports:[73.1,42,20.7,23,0,'',''],
   habit:[66.6,37,29,35,0,'最长连续使用',''],
   compass:[69.7,65.9,19,15,0,'',''],
@@ -333,7 +332,7 @@ function fitCompanyOptions(cloud){
  const order=[[],[1],[1,8],[1,7,9],[0,2,7,9],[0,1,2,7,9],[0,1,2,7,8,9],
               [0,1,2,5,4,7,9],[0,1,2,5,4,7,8,9],[0,1,2,3,4,6,7,8,9],
               [0,1,2,3,4,5,6,7,8,9]][buttons.length];
- const size=Math.min(width*.062,height*.111,56);
+ const size=Math.min(width*.059,height*.104,52);
  const ranked=buttons.sort((a,b)=>b.textContent.length-a.textContent.length);
  const room=order.sort((a,b)=>slots[b][2]-slots[a][2]);
  ranked.forEach((b,i)=>{
@@ -346,15 +345,15 @@ function fitCompanyDetail(cloud){
  const width=cloud.clientWidth,height=cloud.clientHeight;
  if(!width||!height)return;
  const focus=stage.querySelector('.company-focus');
- placeCompanyWord(focus,width,height,[50,43,42,27],Math.min(width*.105,height*.165,108));
- stage.querySelector('.company-choice').style.top=focus.childElementCount?'62%':height>width*.8?'58%':'61%';
+ placeCompanyWord(focus,width,height,[50,48,35,22],Math.min(width*.080,height*.12,84));
+ stage.querySelector('.company-choice').style.top=focus.childElementCount?'64%':'62.5%';
 }
 // Coordinates are relative to each woven scene, not the browser window.
 // A short report can omit scenes. Only count stitches that are reachable.
 const stitches={
- first:['工牌挂绳',72.3,45.6,44,69],
+ first:['工牌',70.2,73.3,60.2,84.7],
  habit:['笔筒',93.8,80.7],
- rest:['电脑贴纸',80.4,50.3],
+ rest:['电脑贴纸',77.05,61.0],
  peak:['信箱',95.8,83.8]
 };
 const foundStitches=new Set();
@@ -377,27 +376,26 @@ function bindIllustration(id){
    seat.append(pin);
  }
  if(id!=='ports')return;
- // The wind follows the stitched strands from the mouth to the helm.
+ // The wheel remains a native button, with the hub at (579,407) in the 1254 × 627 panel.
  const wheel=document.createElement('button');
- wheel.type='button';wheel.className='breeze';
- wheel.setAttribute('aria-label','吹动船舵，依次查看三端消息数');
- wheel.innerHTML='<svg aria-hidden="true" viewBox="338.58 288.42 351.12 231.99" preserveAspectRatio="none">'+
-   '<g class="gust"><path d="M430 427Q462 422 493 388Q502 373 514 375"/><path d="M432 428Q488 421 553 408"/><path d="M430 430Q477 434 504 454Q516 461 520 455"/></g>'+
-   '<g class="spin"><circle cx="577" cy="414" r="57" stroke-dasharray="37 142"/><circle cx="577" cy="414" r="18" stroke-dasharray="12 44.55"/></g></svg>';
- let next=0;
+ wheel.type='button';wheel.className='helm';
+ wheel.setAttribute('aria-label','转动船舵，依次查看各端消息数');
+ wheel.innerHTML='<svg aria-hidden="true" viewBox="-112 -112 224 224" preserveAspectRatio="none">'+
+   '<circle r="58" stroke-dasharray="53 129.21"/><circle r="18" stroke-dasharray="16 40.55"/></svg>';
  const ports=[['网页端',P.web],['飞书端',P.lark],['桌面端',P.desktop]].filter(([,v])=>v>0);
- function blow(){
-   if(!effects)return;
-   wheel.classList.remove('blowing');void wheel.offsetWidth;wheel.classList.add('blowing');
- }
+ let next=0;
  wheel.onclick=()=>{
-   blow();
+   if(effects){
+     wheel.classList.remove('turning');
+     void wheel.offsetWidth;
+     wheel.classList.add('turning');
+   }
    if(ports.length){
      const [label,count]=ports[next++%ports.length];
      message(label+' · '+n(count)+' 条消息');
    }
  };
- seat.append(wheel);blow();
+ seat.append(wheel);
 }
 function go(id,instant=false){
  const idx=pages.findIndex(p=>p.id===id);
@@ -445,7 +443,7 @@ function go(id,instant=false){
    stage.querySelectorAll('.topic-cloud li').forEach((el,i)=>{
      el.animate([{opacity:0,scale:'.72'},{opacity:1,scale:'1'}],{...mode,duration:410,delay:170+i*31});
    });
-   const number=id==='topics'?null:stage.querySelector('.figure strong');
+   const number=id==='topics'?null:stage.querySelector('.figure strong, .time-together strong');
    if(number&&/^[0-9,]+$/.test(number.textContent)){
      const final=number.textContent,value=Number(final.replaceAll(',','')),start=performance.now();
      function count(t){
@@ -468,7 +466,7 @@ function fit(){
  const voice=id==='voice',clock=id==='clock'&&afterHours;
  const speech=port&&id==='words';
  if(speech)sizing.setProperty('--ph','0px');
- const extent=port?(id==='company'?h*.58:voice?h*.86:clock?h*.50:id==='first'?h*.345:h*.53):h*(id==='letter'?.82:.76);
+ const extent=port?(id==='company'?h*.58:voice?h*.86:clock?h*.50:id==='first'?h*.425:h*.53):h*(id==='letter'?.82:.76);
  for (const c of ['snug','crisp','tiny']){
    if(prose.offsetHeight<=extent)break;
    root.classList.add(c)

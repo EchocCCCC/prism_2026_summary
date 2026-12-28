@@ -184,8 +184,17 @@ async function run(browser){
      });
      assert(gap>=8,w+'px '+id+' data over captain');
    }
+   if(id==='first'){
+     assert.equal(await p.textContent('.time-together strong'),'457');
+     assert.equal(await p.locator('.mount .print').count(),0);
+     assert(await p.locator('.mount').evaluate(art=>{
+       const r=art.getBoundingClientRect();
+       const ratio=matchMedia('(max-aspect-ratio:11/10)').matches?909/1730:1672/941;
+       return Math.abs(r.width/r.height-ratio)<.002;
+     }),w+'px stretched captain');
+   }
    if(['first','habit','peak','rest','ports'].includes(id)){
-     const hit=await p.locator('.thread-u,.breeze').evaluate(element=>{
+     const hit=await p.locator('.thread-u,.helm').evaluate(element=>{
        const r=element.getBoundingClientRect();
        return element.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
      });
@@ -243,8 +252,12 @@ async function run(browser){
    }
    assert.equal(await p.textContent('#note'),'U 都找齐了！');
    await see('ports');
-   for(const label of ['网页端','飞书端','桌面端','网页端']){
-     await p.click('.breeze');assert((await p.textContent('#note')).startsWith(label))
+   const wheel=p.locator('.helm');
+   const panel=await p.locator('.mount').boundingBox();
+   await p.mouse.click(panel.x+panel.width*579/1254,panel.y+panel.height*407/627);
+   assert((await p.textContent('#note')).startsWith('网页端'));
+   for(const [key,label] of [['Enter','飞书端'],['Space','桌面端'],['Enter','网页端']]){
+     await wheel.press(key);await check('ports');assert((await p.textContent('#note')).startsWith(label))
    }
    await see('cover');await click('ride');await check('first');
    await see('clock');await click('knock');assert(await p.evaluate(()=>document.body.classList.contains('awake')));
@@ -576,7 +589,10 @@ async function run(browser){
        await p.setViewportSize({width,height});
        await see(id);
        if(id==='topics')await assertTopicCloud([['整理表格',3],['写周报',2],['排查代码问题',2]]);
-       if(id!=='topics'||await p.locator('.stamp').count()){
+       if(id==='first'){
+         assert((await p.innerText('#stage')).includes('统计期内'));
+         assert.equal(await p.locator('.time-together,.print').count(),0);
+       }else if(id!=='topics'||await p.locator('.stamp').count()){
          const status=await p.evaluate(()=>{
            let el=document.querySelector('.stamp'),box=document.querySelector('.print');
            return [el.offsetWidth-box.clientWidth,el.offsetHeight-box.clientHeight,el.innerText]

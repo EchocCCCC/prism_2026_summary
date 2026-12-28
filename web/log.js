@@ -67,8 +67,9 @@ function visitTimeline(){
  return `<div class="visits"><ol>${path}</ol>${links?'<div class="unvisited">'+links+'</div>':''}</div>`;
 }
 const brief=(...items)=>items.filter(Boolean).map(t=>'<div class="brief">'+t+'</div>').join('');
-add('first','登船那天',P.first?'还记得第一次登船吗？':'统计期内的第一次见面',
- (earlyMeet?hero(P.met,'天'):hero(P.yearFirst.slice(-5)))+visitTimeline());
+const meetingTitle=earlyMeet?
+ `我们认识 <span class="time-together"><strong>${n(P.met)}</strong> 天</span>了`:'统计期内的第一次见面';
+add('first','登船那天',meetingTitle,visitTimeline());
 const samePeriod=P.previousWeb!=null&&P.previousWeb+P.web>0;
 add('ports','三个入口',`这一年，有 <b>${n(P.days)} 天</b><br>你捎来了消息`,
  hero(P.total,'条消息')+bars([['网页端',P.web],['飞书端',P.lark],['桌面端',P.desktop]],'条')+
@@ -323,16 +324,7 @@ if(sharedKinds.length){
  add('company','公司词云',`<em>${n(shared.people)}</em> 人的年度词云`,
    `<div class="company-tabs" role="group" aria-label="切换词云">${tabs}</div>
     <div class="cloud-stage">
-     <svg class="spoken-cloud" preserveAspectRatio="none" viewBox="0 0 460 256" aria-hidden="true">
-      <defs>
-       <pattern id="weave" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(19)">
-        <rect width="4" height="4" fill="#fffdf4"/><path d="M0 .5H4 M.5 0V4" stroke="#c4a987" stroke-opacity=".17"/>
-       </pattern>
-       <path id="puff" d="M85 225C-4 224 -15 109 59 97 Q60 34 151 50 C189 -16 303 -8 324 52 Q393 42 401 105 C474 126 453 227 370 221 Q324 257 252 235 Q190 264 133 229 Q102 238 85 225Z"/>
-      </defs>
-      <use href="#puff" fill="url(#weave)" stroke="#6898b0" stroke-width="3"/>
-      <use href="#puff" transform="translate(10 6) scale(.956 .947)" fill="none" stroke="#92b6ca" stroke-width="1.8" stroke-dasharray="6 5"/>
-     </svg>
+     <img class="spoken-cloud" alt="" draggable="false" src="${art.cloud}">
      <div class="company-cloud" id="shared-cloud" role="group" aria-label="点词查看人数"></div>
      <div class="company-focus" aria-hidden="true"></div>
      <output class="company-choice" aria-live="polite"></output>
