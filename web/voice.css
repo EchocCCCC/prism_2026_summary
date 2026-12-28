@@ -1,5 +1,7 @@
 /* The picture previews the comic. Only the heart counts as an endorsement. */
-body[data-page=voice] #world .land{opacity:.09}
+body[data-page=voice]{--aw:100vw;--ah:100dvh;--off:0px}
+body[data-page=voice] #world .land{mask-image:none}
+body[data-page=voice] #world .land:after{content:none}
 body[data-page=voice] #stage .copy{padding:10dvh 8vw 5dvh}
 body[data-page=voice] #stage .chapter{margin-bottom:.7em}
 body[data-page=voice] #stage h1{font:700 min(2.37em,6dvh)/1.22 var(--sans)}

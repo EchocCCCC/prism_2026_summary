@@ -11,26 +11,26 @@ const cover=`<div class="hero"><div class="cover-text">
  </div>${act('start','<kbd>Enter ↵</kbd> 开船','start')}</div>`;
 const afterHours=nightHours;
 // Each background uses picture coordinates. Values are rendered as live type in the illustration.
+// Each scene uses a full original. Alternative views are separate files.
 const scenes={
- cover:['horizon',0,'sky'],first:['induction',0,'sky'],ports:['devices',0,'sky'],habit:['diary',0,'paper'],
- compass:['alarms',0,'paper'],clock:afterHours?['night',0,'midnight']:['alarms',0,'paper'],rest:['cove',0,'sky'],
- peak:['inbox',0,'paper'],people:['memory',0,'sky'],record:['summit',0,'sky'],topics:['manuscript',0,'mint'],company:['broadcast',0,'sky'],
- words:['airwaves',0,'sky'],voice:['memory',1,'sky'],
- letter:['letterdesk',0,'sand'],medal:['memory',1,'sky']
+ cover:['horizon','sky'],first:['induction','sky'],ports:['helm','sky'],habit:['diary','paper'],
+ compass:['alarms','paper'],clock:afterHours?['watchlight','midnight']:['alarms','paper'],rest:['cove','sky'],
+ peak:['inbox','paper'],people:['flotilla','sky'],record:['ascent','sky'],topics:['loupe','mint'],company:['broadcast','sky'],
+ words:['airwaves','sky'],voice:['pinboard','sky'],letter:['letterdesk','sand'],medal:['laurels','sky']
 };
 function landscape(id){
- const [file,cell]=scenes[id], frame=document.createElement('div');
+ const [file]=scenes[id],frame=document.createElement('div');
  frame.className='land scene-'+id;
- function panel(name,slot,extra=''){
+ function panel(name,extra=''){
    const el=document.createElement('div'),img=new Image();
-   el.className='panel tile-'+name+' cell'+slot+extra;
-   if(!['devices','manuscript','night','memory','summit'].includes(name))el.classList.add('full');
+   el.className='panel full tile-'+name+extra;
    img.alt='';img.draggable=false;img.src=art[name];el.append(img);frame.append(el)
  }
- panel(file,cell);
- if(file==='horizon')panel('upward',0,' vertical');
- if(file==='induction')panel('welcome',0,' vertical');
- if(file==='night')panel(file,1,' coffee');
+ panel(file);
+ if(id==='cover')panel('upward',' vertical');
+ if(id==='first')panel('welcome',' vertical');
+ if(id==='voice')panel('postcards',' vertical');
+ if(file==='watchlight')panel('lamplit',' coffee');
  return frame
 }
 function hang(item){
@@ -38,12 +38,12 @@ function hang(item){
  if(!fig)return;
  // Coordinates of the blank objects inside each panorama, relative to the full artwork.
  const slots={
-  ports:[73.1,42,20.7,23,0,'',''],
+  ports:[65.2,40.5,25.3,14.8,0,'',''],
   habit:[56,42,39.3,33,0,'最长连续使用',''],
   compass:[49.6,65.2,29,14.6,0,'',''],
-  clock:afterHours?[50,24,76,24,0,'','']:[49.6,65.2,30,14.6,0,'',''],
+  clock:afterHours?[50,16.8,70,18.5,0,'','']:[49.6,65.2,30,14.6,0,'',''],
   peak:[52.2,66.2,46,31.8,0,'单日最多',P.peakDay],
-  topics:[78.6,40.3,29.8,43,0,terms[0]?'关键词':topics.length>1?'我们聊过':'常聊的话题',
+  topics:[65.5,38.9,42,35,0,terms[0]?'关键词':topics.length>1?'我们聊过':'常聊的话题',
      terms[0]?n(terms[0][1])+' 天提起':topics.length>1?'个常见话题':n(topics[0]?.[1])+' 条消息'],
   words:[47.7,22.6,71,23.7,-1,'','']
  };
@@ -61,9 +61,9 @@ function hang(item){
  }
 }
 function setScene(id,instant){
- const [,,theme]=scenes[id];
+ const [,theme]=scenes[id];
  root.dataset.theme=theme;root.classList.remove('awake');
- const backing=id==='letter'?art.stationery:id==='words'?art.seaweave:null;
+ const backing=id==='letter'?art.stationery:['words','ports','people','medal'].includes(id)?art.seaweave:null;
  if(backing)world.style.setProperty('--backing','url("'+backing+'")');
  else world.style.removeProperty('--backing');
  const next=landscape(id),old=world.lastElementChild;
@@ -406,7 +406,7 @@ function bindIllustration(id){
    pass.onblur=()=>zoomPass(pass,false);
  }
  if(id!=='ports')return;
- // The wheel remains a native button, with the hub at (579,407) in the 1254 × 627 panel.
+ // The wheel is a native button. Its hit area follows the ship in helm.png.
  const wheel=document.createElement('button');
  wheel.type='button';wheel.className='helm';
  wheel.setAttribute('aria-label','转动船舵，依次查看各端消息数');
@@ -506,8 +506,8 @@ function fit(){
  // Leave the entire dynamic illustration visible even on a 320px-wide phone.
  if(port){
    const available=h-prose.offsetHeight-Math.max(59,h*.09)-(speech?h*.05:0);
-   const ratio={first:.99,words:1,letter:1,ports:.80,peak:1,record:.80,people:.97,topics:.87,company:.8,rest:.97,habit:1,compass:1,clock:1,medal:.98};
-   const wanted=clock?.53*h:Math.min(w*(ratio[id]||.9),h*.534);
+   const ratio={company:.8,rest:.97};
+   const wanted=Math.min(w*(ratio[id]||1),h*.534);
    const low=Math.min(w*.56,h*(['record','rest'].includes(id)?.24:.32));
    sizing.setProperty('--ph',Math.round(Math.max(low,Math.min(available,wanted)))+'px');
    if(speech){
@@ -560,8 +560,8 @@ function comic(idx){
 async function save(){
  const c=document.createElement('canvas');c.width=1080;c.height=1560;const g=c.getContext('2d');
  const img=new Image();img.src=art.upward;await img.decode();
- const height=1960;
- g.drawImage(img,0,1560-height,1080,height);
+ const height=c.width*img.naturalHeight/img.naturalWidth;
+ g.drawImage(img,0,c.height-height,c.width,height);
  const line=(t,y,font,col='#0c3261')=>{g.fillStyle=col;g.textAlign='center';g.font=font;g.fillText(t,540,y,974)};
  line('P R I S M    /    2 0 2 6    航 海 日 志',96,'bold 38px sans-serif');
  line('同行 '+n(P.days)+' 天',278,'bold 150px '+getComputedStyle(root).fontFamily);

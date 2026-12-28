@@ -10,8 +10,8 @@ async function exportReplies(){
   const source=here('card','plates',k+'-dialogue.png');
   const image=await sharp(source).jpeg({quality:94,chromaSubsampling:'4:4:4'}).toFile(path.join(out,k+'.jpg'));
   // The square covers show each situation without its punchline.
-  await sharp(here('card','plates',k+'-stitch.png')).resize({width:540,withoutEnlargement:true})
-       .webp({quality:89}).toFile(here('web','silk','cover-'+k+'.webp'));
+  await sharp(here('card','plates',k+'-stitch.png'))
+       .webp({quality:96,smartSubsample:true,effort:5}).toFile(here('web','silk','cover-'+k+'.webp'));
   console.log(k,image.width,image.height,image.size);
  }
 }

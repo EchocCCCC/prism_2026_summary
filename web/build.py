@@ -9,25 +9,32 @@ def render(data):
     def encoded(path,fmt='webp'):
         return 'data:image/'+fmt+';base64,'+base64.b64encode(path.read_bytes()).decode('ascii')
     art={name:encoded(HERE/'silk'/(name+'.webp'))
-         for name in ('horizon','upward','induction','welcome','devices','memory','letterdesk','stationery','manuscript','summit','title')}
+         for name in ('horizon','upward','induction','welcome','helm','laurels','pinboard','postcards','letterdesk','stationery','seaweave','title')}
     # Standalone close-ups only travel with the chapters that use them.
     if data.get('met') and data.get('first'):
         art['passcard']=encoded(HERE/'silk/passcard.webp')
     if data.get('days',0)>1 or data.get('months',0)>1:
         art['diary']=encoded(HERE/'silk/diary.webp')
+    if data.get('days',0)>1 or data.get('records') or data.get('maxima'):
+        art['ascent']=encoded(HERE/'silk/ascent.webp')
+    nearby=data.get('windowSeconds')==600 and (data.get('others') or 0)>0
+    if (data.get('milestone') or 0)>1 or nearby or any(data.get(k) for k in ('companySize','grandTotal','busiestPeople')):
+        art['flotilla']=encoded(HERE/'silk/flotilla.webp')
     if data.get('total',0)>1:
         art['inbox']=encoded(HERE/'silk/inbox.webp')
         # The daytime version shares the clock with the weekday page.
         hour=(data.get('late') or '')[-5:-3]
         at_night=hour.isdigit() and not 6<=int(hour)<19
         if at_night:
-            art['night']=encoded(HERE/'silk/night.webp')
+            for name in ('watchlight','lamplit'):
+                art[name]=encoded(HERE/'silk'/(name+'.webp'))
         if data.get('days',0)>1 or not at_night:
             art['alarms']=encoded(HERE/'silk/alarms.webp')
     words=data.get('webText') or {}
     if any(words.get(k) for k in ('phrases','phrase','starter','annualChars','annualChar','characters','longest','thanks')):
-        for name in ('airwaves','seaweave'):
-            art[name]=encoded(HERE/'silk'/(name+'.webp'))
+        art['airwaves']=encoded(HERE/'silk/airwaves.webp')
+    if words.get('topics') or words.get('terms') or words.get('topicChange'):
+        art['loupe']=encoded(HERE/'silk/loupe.webp')
     if data.get('companyLanguage'):
         for name in ('broadcast','cloud'):
             art[name]=encoded(HERE/'silk'/(name+'.webp'))

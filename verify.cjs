@@ -16,6 +16,57 @@ async function run(browser){
  const check=async id=>assert.equal(await p.getAttribute('body','data-page'),id);
  const click=async t=>p.click('[data-act="'+t+'"]');
  const closed=async()=>{await p.keyboard.press('Escape');await p.waitForSelector('dialog',{state:'hidden'})};
+ const sceneArt={ports:'helm',clock:'watchlight',people:'flotilla',record:'ascent',topics:'loupe',voice:'pinboard',medal:'laurels'};
+ // Measured on the original images, independently of the CSS hit areas and text slots.
+ const stamps={helm:[.652,.405],watchlight:[.5,.168],loupe:[.655,.389],alarms:[.496,.652]};
+ const targets={helm:['.helm',.408,.6325],watchlight:['.lamp',.5,.445]};
+ const assertScene=async(id,name=sceneArt[id],preview=false)=>{
+   if(name==='pinboard'&&!preview&&p.viewportSize().width*10<=p.viewportSize().height*11)name='postcards';
+   const where=p.viewportSize().width+'px '+(preview?'preview ':'')+id+' / '+name;
+   const result=await p.evaluate(async({id,name,preview,stamp,target})=>{
+     const scene=document.querySelector((preview?'#peek':'#world')+' .land.scene-'+id);
+     const panel=scene?.querySelector('.panel.full.tile-'+name),img=panel?.querySelector('img');
+     if(!img||scene.querySelector('.cell0,.cell1'))return 'missing standalone panel';
+     await img.decode();
+     if(img.currentSrc!==art[name])return 'unexpected source';
+     const panorama=name==='pinboard'||name==='postcards';
+     const shape=Math.sign(img.naturalWidth-img.naturalHeight);
+     if(shape!==(name==='pinboard'?1:name==='postcards'?-1:0)||Math.max(img.naturalWidth,img.naturalHeight)<1200)
+       return 'unexpected dimensions '+img.naturalWidth+'x'+img.naturalHeight;
+     const visible=el=>el.checkVisibility({opacityProperty:true,visibilityProperty:true});
+     const r=img.getBoundingClientRect(),same=b=>['width','height','x','y'].every(k=>Math.abs(r[k]-b[k])<1);
+     if(!visible(img)||r.right<=0||r.bottom<=0||r.left>=innerWidth||r.top>=innerHeight)return 'hidden artwork';
+     if(!same(panel.getBoundingClientRect()))return 'image offset inside panel';
+     const fitted=getComputedStyle(img).objectFit;
+     if(Math.abs(r.width/r.height-img.naturalWidth/img.naturalHeight)>.002&&
+        !((panorama||preview)&&['cover','contain'].includes(fitted)))return 'stretched artwork';
+     if(id==='clock'&&name!=='alarms'){
+       const coffee=scene.querySelector('.tile-lamplit.coffee');
+       if(!coffee||visible(coffee)!==(name==='lamplit'))return 'wrong window state';
+     }
+     if(preview||name==='lamplit'||panorama)return null;
+     if(!same(document.querySelector('.mount').getBoundingClientRect()))return 'art and overlay misaligned';
+     const centered=(b,x,y)=>Math.abs(b.left+b.width/2-r.left-r.width*x)<2&&Math.abs(b.top+b.height/2-r.top-r.height*y)<2;
+     if(stamp){
+       const mark=document.querySelector('.mount .print .stamp');
+       if(!mark||!visible(mark)||!mark.querySelector('strong')?.textContent.trim())return 'missing live text';
+       const box=mark.parentElement.getBoundingClientRect(),ink=mark.getBoundingClientRect();
+       if(!centered(ink,...stamp))return 'misplaced text '+JSON.stringify({ink,r});
+       if(ink.width>box.width+3||ink.height>box.height+3||ink.left<0||ink.right>innerWidth||ink.top<0||ink.bottom>innerHeight)
+         return 'text outside artwork slot '+JSON.stringify({ink,box});
+     }
+     if(target){
+       const [selector,x,y]=target,button=document.querySelector(selector);
+       const point={x:r.left+r.width*x,y:r.top+r.height*y};
+       if(!button?.contains(document.elementFromPoint(point.x,point.y)))return selector+' artwork centre not clickable';
+       if(name==='helm'&&!centered(button.getBoundingClientRect(),x,y))return 'wheel off centre';
+       return point;
+     }
+     return null;
+   },{id,name,preview,stamp:stamps[name],target:targets[name]});
+   if(typeof result==='string')assert.fail(where+' '+result);
+   return result;
+ };
  const assertTopicCloud=async expected=>{
    const rows=await p.locator('ol.topic-list.topic-cloud').evaluate(async cloud=>{
      await document.fonts.ready;
@@ -165,6 +216,10 @@ async function run(browser){
  };
  const idx=await p.evaluate(()=>pages.map(e=>e.id));
  assert.equal(idx.length,16);
+ assert(await p.evaluate(names=>names.every(name=>art[name]?.startsWith('data:image/'))&&
+   new Set(names.map(name=>art[name])).size===names.length&&
+   !['devices','night','memory','summit','manuscript'].some(name=>name in art),
+   [...Object.values(sceneArt),'lamplit','postcards']),'standalone illustrations must be unique and replace all five sheets');
  assert.deepEqual(idx.slice(10,14),['topics','words','company','voice']);
  const navigationIds=selector=>p.locator(selector+' [data-go]').evaluateAll(items=>items.map(b=>b.dataset.go));
  assert.deepEqual(await navigationIds('.stops'),idx);
@@ -175,11 +230,26 @@ async function run(browser){
   await view(w,h);
   for(const id of idx){
    await see(id);
+   if(sceneArt[id]){
+     const point=await assertScene(id);
+     if(id==='ports'||id==='clock'){
+       await p.mouse.click(point.x,point.y);
+       if(id==='ports'){
+         assert((await p.textContent('#note')).startsWith('网页端'));
+         await see(id); // Clear the temporary message before capturing the page.
+       }
+       else{
+         await assertScene(id,'lamplit');
+         await p.keyboard.press('Escape');
+         await assertScene(id);
+       }
+     }
+   }
    if(w/h>1.1&&['ports','habit'].includes(id)){
      const gap=await p.evaluate(()=>{
        const art=document.querySelector('.mount').getBoundingClientRect();
        // Use the leftmost feather in each source artwork.
-       const hat=art.left+art.width*(document.body.dataset.page==='ports'?.21:.045);
+       const hat=art.left+art.width*(document.body.dataset.page==='ports'?.07:.045);
        return hat-document.querySelector('.prose').getBoundingClientRect().right;
      });
      assert(gap>=8,w+'px '+id+' data over captain');
@@ -218,8 +288,8 @@ async function run(browser){
        assert(room>14,w+'px signature outside paper');
      }
    }
-   if(['first','habit','peak','rest','ports'].includes(id)){
-     const hit=await p.locator('.thread-u,.helm').evaluate(element=>{
+   if(['first','habit','peak','rest'].includes(id)){
+     const hit=await p.locator('.thread-u').evaluate(element=>{
        const r=element.getBoundingClientRect();
        return element.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
      });
@@ -278,8 +348,7 @@ async function run(browser){
    assert.equal(await p.textContent('#note'),'U 都找齐了！');
    await see('ports');
    const wheel=p.locator('.helm');
-   const panel=await p.locator('.mount').boundingBox();
-   await p.mouse.click(panel.x+panel.width*579/1254,panel.y+panel.height*407/627);
+   await wheel.click();
    assert((await p.textContent('#note')).startsWith('网页端'));
    for(const [key,label] of [['Enter','飞书端'],['Space','桌面端'],['Enter','网页端']]){
      await wheel.press(key);await check('ports');assert((await p.textContent('#note')).startsWith(label))
@@ -290,7 +359,12 @@ async function run(browser){
    await p.evaluate(()=>go('cover',true));await p.keyboard.press('Enter');await check('first');
  }
  console.log('Enter, boarding, window & coffee passed');
- await view(1366,820);await see('words');await p.hover('.stop[data-go=clock]');await p.waitForSelector('#peek:not([hidden])');await capture('nav');
+ await view(1366,820);await see('words');
+ for(const id of [...Object.keys(sceneArt).filter(id=>id!=='clock'),'clock']){
+   await p.hover('.stop[data-go='+id+']');await p.waitForSelector('#peek:not([hidden])');
+   await assertScene(id,sceneArt[id],true);
+ }
+ await capture('nav');
  assert((await p.innerText('#peek')).includes('夜航船舱'));
  assert(await p.evaluate(()=>{const w=k=>document.querySelector('.stop[data-go='+k+'] i').getBoundingClientRect().width;return w('clock')>w('rest')&&w('rest')>w('habit')}));
  await p.click('.stop[data-go=clock]');await check('clock');
@@ -375,6 +449,7 @@ async function run(browser){
    assert.equal(await p.innerText('.stamp strong'),'Excel');
    await top.click();
    assert.equal(await top.getAttribute('aria-pressed'),'true');
+   await assertScene('topics');
    assert.equal(await p.textContent('.stamp strong'),label);
    assert((await p.innerText('.stamp')).includes(hits+' 条消息'));
    await capture('topic-magnified');
@@ -561,7 +636,7 @@ async function run(browser){
    const data=JSON.parse(fs.readFileSync(path.join(dir,'profile.json'),'utf8'));
    assert(data.demo&&data.total===10&&data.milestone===10);
    await p.goto(uri('full',dir));await p.setViewportSize({width:390,height:844});
-   await see('people');
+   await see('people');await assertScene('people');
    const copy=await p.innerText('#stage');
    assert(copy.includes('第 10 条消息')&&copy.includes(data.moment)&&!copy.includes('前后各'));
    assert.equal(copy.includes('这一时刻'),key==='ten');
@@ -591,8 +666,10 @@ async function run(browser){
   await p.goto(uri('full',path.join(qa,key)));
   const labels=await p.evaluate(()=>pages.map(e=>e.id));
   if(key==='one')assert(!labels.includes('words')&&!labels.includes('peak'));
+  assert.equal(await p.evaluate(()=>Boolean(art.flotilla)),labels.includes('people'));
   for(const id of labels){
     await see(id);
+    await p.evaluate(()=>Promise.all([...document.querySelectorAll('#world .panel img')].map(i=>i.decode())));
     assert(!/undefined|NaN|null/.test(await p.innerText('body')));
     if(key==='one'&&id==='first'){
       assert.deepEqual(await p.locator('.visits a').evaluateAll(links=>links.map(a=>a.getAttribute('href'))),
@@ -638,6 +715,9 @@ async function run(browser){
    await p.setContent(source.replace(/const P=.*?, art=/,()=> 'const P='+JSON.stringify(data)+', art='));
  };
  await p.setViewportSize({width:320,height:568});
+ await patch({late:'2026.10.12 18:59'});
+ await see('clock');await assertScene('clock','alarms');
+ assert.equal(await p.locator('.lamp,.coffee').count(),0,'daytime clock must not show the night interaction');
  for(const [weekdays,text,top] of [[[17,17,17,13,10,10,8],'周一、周二、周三并列最多，各 17 天',3],[Array(7).fill(1),'一周七天并列最多，各 1 天',7]]){
    await patch({weekdays,firstByPort:{web:'2025.09.22 10:11',desktop:null,lark:null},windowSeconds:undefined});
    await see('compass');assert((await p.innerText('#stage')).includes(text));assert.equal(await p.locator('.chart .top').count(),top);
