@@ -17,6 +17,17 @@ python3 -B make.py --demo
 | card.html | 浏览器中的飞书折叠卡片预览，跳转至旁边的 full.html |
 | card.json | 飞书原生卡片 JSON，正式生成时写入对应的 HTTPS 地址与图片键 |
 
+## 另外生成游岛版
+
+在生成命令上加 `--voyage` 会在同一目录额外写入或覆盖 `voyage.html`。原有的 `full.html` 继续保留。两个版本都可单独打开。飞书卡片的本地预览仍指向 `full.html`，正式卡片则使用传入的 `--url`。
+
+```sh
+python3 -B make.py --demo --voyage
+python3 -B make.py --profile out/profile.json --voyage --out out/replay
+```
+
+再次生成时若省略 `--voyage`，旧的 `voyage.html` 不会更新。请按人分目录生成和核对。详见[七站分镜](web/islands/插画与分镜.md)。
+
 ## 服务器批量运行
 
 如果只生成统计资料，可以单独解压 `prism-annual-scan.zip`。进入 `prism-annual-scan` 目录，按[批量执行与核对](prism-annual-scan/references/batch.md)先做离线演练。全员两份 JSONL 按 user 字符串升序排列，脚本会分别读取一遍，集中计算公司纪录。每人只输出一份统计资料。核对当批清单后，再回到本包根目录按需渲染。

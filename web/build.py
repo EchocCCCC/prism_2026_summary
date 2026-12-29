@@ -2,7 +2,7 @@
 import json, base64, re
 from pathlib import Path
 HERE = Path(__file__).parent
-def render(data):
+def render(data, *, islands=False):
     def read(name): return (HERE/name).read_text(encoding='utf-8')
     def js(value):
         return json.dumps(value, ensure_ascii=False, separators=(',',':')).replace('<',r'\u003c')
@@ -43,6 +43,19 @@ def render(data):
     names=('holiday','models','token')
     art['covers']=[encoded(HERE/'silk'/('cover-'+name+'.webp')) for name in names]
     art['replies']=[encoded(HERE.parent/'card'/'images'/(name+'.jpg'),'jpeg') for name in names]
+    if islands:
+        if data.get('total', 0)>1:
+            art['studio']={p.stem:encoded(p) for p in sorted((HERE/'islands/desk').glob('*.webp'))}
+        # An island has one stream of objects, including those seen in the distance.
+        art['props']={p.stem:encoded(p) for p in sorted((HERE/'islands/props').glob('*.webp'))}
+        art['shores']={p.stem:encoded(p) for p in sorted((HERE/'islands/assets').glob('*.webp'))}
+        # Individual close-ups belong to their islands. Keep the regular edition intact.
+        for p in sorted((HERE/'islands/places').glob('*.webp')):
+            if p.stem in art:
+                art[p.stem]=encoded(p)
+        # The lit window also appears between two chapters for daytime readers.
+        if 'watchlight' not in art:
+            art['watchlight']=encoded(HERE/'silk/watchlight.webp')
     # The monthly language evidence belongs in the private profile only.
     if 'trendBase' in words:
         data = dict(data, webText={k: v for k, v in words.items()
@@ -54,11 +67,19 @@ def render(data):
         parts['style']+='\n'+read(scene+'.css')
     for page in ('music','voice','log','appendix',*scenes,'site'):
         parts[page]=read(page+'.js')
+    if islands:
+        parts['style']+='\n'+read('islands/chart.css')+'\n'+read('islands/reader.css')
+        for name in ('inspiration', 'locations', 'studio', 'scenery'):
+            parts['style']+='\n'+read('islands/'+name+'.css')
+        parts['site']=parts['site'].replace('去年度留念', '去宝藏岛')
+        modules=('motion','ocean','office','captain','action','berth','facade','harbors','places','studio','scenery','reader')
+        parts['site']+='\n;'+read('islands/chart.js')+'\n;(()=>{\n'+(
+            '\n'.join(read('islands/'+m+'.js') for m in modules))+'\n})();'
     return re.sub(r'@@(\w+)@@',lambda m:parts[m[1]],read('index.html'))
-def build(data,out_dir):
+def build(data,out_dir, *, islands=False):
     dest=Path(out_dir)
     dest.mkdir(parents=True,exist_ok=True)
-    (dest/'full.html').write_text(render(data),encoding='utf-8')
+    (dest/('voyage.html' if islands else 'full.html')).write_text(render(data,islands=islands),encoding='utf-8')
 if __name__=='__main__':
     import sys
     build(json.loads(Path(sys.argv[1]).read_text(encoding='utf-8-sig')),sys.argv[2])

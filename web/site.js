@@ -319,16 +319,20 @@ function comic(idx){
  pop(name,'<img class="reply" alt="'+esc((a+' '+b).replaceAll('<br>',' '))+'" src="'+art.replies[idx]+'">','strip')
 }
 async function save(){
- const c=document.createElement('canvas');c.width=1080;c.height=1560;const g=c.getContext('2d');
- const img=new Image();img.src=art.surfup;await img.decode();
- const height=c.width*img.naturalHeight/img.naturalWidth;
- g.drawImage(img,0,c.height-height,c.width,height);
- const line=(t,y,font,col='#0c3261')=>{g.fillStyle=col;g.textAlign='center';g.font=font;g.fillText(t,540,y,974)};
- line('P R I S M    /    2 0 2 6    航 海 日 志',96,'bold 38px sans-serif');
- line('同行 '+n(P.days)+' 天',278,'bold 150px '+getComputedStyle(root).fontFamily);
- line(n(P.total)+' 条消息'+(P.weeks>1?'   ·   最长连续使用 '+n(P.weeks)+' 周':''),385,'bold 51px sans-serif','#8c3217');
- line(range+(P.demo?'   ·   模拟数据':''),457,'32px sans-serif');
- const uri=c.toDataURL('image/jpeg',.94);pop('你的年度海报','<img class="poster" alt="年度航海日志 · 使用 '+n(P.days)+' 天" src="'+uri+'"><a class="pick" download="PRISM-2026-航海日志.jpg" href="'+uri+'">下载海报 '+right+'</a>','save');
+ const g=souvenirSheet(),c=g.canvas;
+ const img=new Image();img.src=art.surfup;
+ await Promise.all([souvenirPaper(g),img.decode()]);
+ // Keep the entire surfboard in frame and allow room above the feather.
+ const inset=76,w=c.width-2*inset,h=c.height-2*inset;
+ const height=w*img.naturalHeight/img.naturalWidth;
+ g.save();g.beginPath();g.roundRect(inset,inset,w,h,15);g.clip();
+ g.drawImage(img,inset,inset+h-height,w,height);g.restore();
+ const line=(t,y,font,col='#0c3261')=>{g.fillStyle=col;g.textAlign='center';g.font=font;g.fillText(t,c.width/2,y+inset,w-74)};
+ line('P R I S M    /    2 0 2 6    航 海 日 志',85,'bold 38px sans-serif');
+ line('同行 '+n(P.days)+' 天',230,'bold 136px '+getComputedStyle(root).fontFamily);
+ line(n(P.total)+' 条消息'+(P.weeks>1?'   ·   最长连续使用 '+n(P.weeks)+' 周':''),318,'bold 49px sans-serif','#8c3217');
+ line(range+(P.demo?'   ·   模拟数据':''),382,'32px sans-serif');
+ const uri=c.toDataURL('image/jpeg',.95);pop('你的年度海报','<img class="poster" alt="年度航海日志 · 使用 '+n(P.days)+' 天" src="'+uri+'"><a class="pick" download="PRISM-2026-航海日志.jpg" href="'+uri+'">下载海报 '+right+'</a>','save');
 }
 function perform(cmd){
  if(/^comic[012]$/.test(cmd))return comic(+cmd.slice(-1));

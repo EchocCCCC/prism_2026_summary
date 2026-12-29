@@ -39,6 +39,7 @@ def parse():
     p.add_argument('--img-key', help='上传 web/banner.jpg 后取得的飞书图片键')
     p.add_argument('--comic-keys',type=Path,help='含 holiday、models、token 三个飞书图片键的 JSON')
     p.add_argument('--production', action='store_true', help='要求非模拟数据、HTTPS 网址及图片键。只生成文件。')
+    p.add_argument('--voyage', action='store_true', help='在常规版外另生成七站游岛版 voyage.html')
     args = p.parse_args()
     if args.events is None and (args.company or args.full_history or args.include_web_regenerations or
             any(getattr(args,k) is not None for k in ('user','end','threshold','calendar','extra','web','rsi'))):
@@ -63,6 +64,10 @@ def write_obj(path, data):
     write_json(path, data)
 
 
+def output_names(a):
+    return FILES + (('voyage.html',) if a.voyage else ())
+
+
 def check_paths(a):
     from scan_io import reject_aliases
     if a.out.is_symlink():
@@ -73,7 +78,7 @@ def check_paths(a):
     if a.profile and a.profile.resolve() != dest/'profile.json':
         inputs.append(a.profile)
     protected = (ROOT/'card', ROOT/'web', SCRIPTS.parent, ROOT/'prism-captain-letter')
-    outputs = [dest/f for f in FILES]
+    outputs = [dest/f for f in output_names(a)]
     if a.review_out:
         outputs.append(a.review_out)
     reject_aliases(inputs, outputs)
@@ -141,10 +146,12 @@ def generate(a):
         build_card(data, a.url, ROOT/'web'/'banner.jpg', stage, a.img_key,
                    read_obj(a.comic_keys) if a.comic_keys else None)
         build_web(data,stage)
+        if a.voyage:
+            build_web(data,stage,islands=True)
         if review is not None:
             write_obj(a.review_out,review)
         a.out.mkdir(mode=0o700,parents=True,exist_ok=True)
-        for name in FILES:
+        for name in output_names(a):
             (stage/name).chmod(0o600)
             (stage/name).replace(a.out/name)
     print(('模拟数据' if data['demo'] else '个人年报') + '已生成。')
@@ -154,7 +161,7 @@ def generate(a):
     if a.web and total and not data['webText'].get('coverage'):
         print('未匹配到有效正文，请检查 user、role、client、日期和正文。')
     print('输出目录', a.out)
-    print(' '.join(FILES))
+    print(' '.join(output_names(a)))
     if not a.url or not a.img_key or not a.comic_keys:
         print('card.json 含占位链接或图片键，仅供预览。')
     elif a.production:

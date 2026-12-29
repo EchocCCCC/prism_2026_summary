@@ -1,4 +1,26 @@
 'use strict';
+// Both souvenirs use the same print size and the same framed paper.
+function souvenirSheet(){
+ const board=document.createElement('canvas');
+ board.width=1200;board.height=1560;
+ const c=board.getContext('2d');
+ c.imageSmoothingQuality='high';
+ return c
+}
+async function souvenirPaper(c){
+ const paper=new Image();paper.src=art.stationery;
+ await paper.decode();
+ const {width:w,height:h}=c.canvas;
+ const scale=Math.max(w/paper.naturalWidth,h/paper.naturalHeight);
+ const pw=scale*paper.naturalWidth,ph=scale*paper.naturalHeight;
+ c.fillStyle='#fff8e9';c.fillRect(0,0,w,h);
+ c.drawImage(paper,(w-pw)/2,(h-ph)/2,pw,ph);
+ for(const [inset,tone,size,dash] of [[49,'#0f406d',3,[]],[62,'#ad6a20',2,[10,8]]]){
+   c.beginPath();c.roundRect(inset,inset,w-inset*2,h-inset*2,24);
+   c.lineWidth=size;c.strokeStyle=tone;c.setLineDash(dash);c.stroke()
+ }
+ c.setLineDash([])
+}
 // The scene stays fully readable. These objects replay the letter or make local souvenirs.
 function bindKeepsake(id) {
  if(id!=='letter' && id!=='medal')return;
@@ -95,29 +117,20 @@ function bindKeepsake(id) {
 
  function award(){
    // Build the same keepsake for preview and download. The artwork is already embedded.
-   const board=document.createElement('canvas'),c=board.getContext('2d');
-   board.width=1200;board.height=1560;
+   const c=souvenirSheet(),board=c.canvas;
    const sans=' '+getComputedStyle(root).fontFamily;
    function type(t,x,y,size,ink,maxWidth,weight=650){
      c.font=weight+' '+size+'px'+sans;
      c.fillStyle=ink;c.textAlign='center';c.textBaseline='middle';
      c.fillText(t,x,y,maxWidth);
    }
-   function border(inset,tone,size,stitch=[]){
-     c.beginPath();c.roundRect(inset,inset,1200-inset*2,1560-inset*2,24);
-     c.lineWidth=size;c.strokeStyle=tone;c.setLineDash(stitch);c.stroke();c.setLineDash([]);
-   }
    const sea='#0f406d', ochre='#ad6a20', red='#ac391e';
-   c.fillStyle='#fff8e9';c.fillRect(0,0,1200,1560);
-   const paper=new Image();paper.src=art.stationery;
    const captain=world.querySelector('.scene-medal .tile-laurels img');
    // Keep the native image in the document for browsers that require a long press to save.
    pop('年度纪念证书','<div class="ks-certificate" role="status">正在印制</div>','save ks-award');
    const slot=dialog.querySelector('.ks-certificate');
-   Promise.all([paper.decode(),captain.decode()]).then(()=>{
+   Promise.all([souvenirPaper(c),captain.decode()]).then(()=>{
      if(!slot.isConnected || !dialog.open)return;
-     c.drawImage(paper,0,0,1200,1560);
-     border(49,sea,3);border(62,ochre,2,[10,8]);
      type('P R I S M    /    2 0 2 6',600,132,34,ochre,800);
      type('年度航海纪念证书',600,230,78,sea,1010,750);
      c.save();c.beginPath();c.arc(600,614,295,0,Math.PI*2);c.clip();

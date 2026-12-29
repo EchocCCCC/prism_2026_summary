@@ -1,6 +1,18 @@
-# PRISM 2026 年度航海日志 · 画中精简版
+# PRISM 2026 年度航海日志 · 常规版与游岛版
 
 [更新日志与网页、飞书逐项对照](CHANGELOG.md) · [公司环境执行指南](prism-annual-scan/references/handoff.md) · [迭代扫描与断点续扫](prism-annual-scan/references/memory.md) · [服务器批量运行](prism-annual-scan/references/batch.md) · [飞书接入](card/飞书接入.md)
+
+## 七站游岛版
+
+在项目根目录运行 `python3 -B make.py --demo --voyage`，打开 [游岛版](out/voyage.html)。同一目录还会生成 [常规版](out/full.html) 供对照。已有个人数据时运行 `python3 -B make.py --profile 路径/profile.json --voyage --out out/personal`。两版共用同一份数据，不需要重新扫描或生成来信。每个 HTML 都能单独离线打开，含真实个人数据的文件仅交给本人。
+
+按 Enter 出发，使用方向键、滚轮、滑动或侧边刻度翻页。顶部列出当前站、景点和岛内进度。点景点名可直接前往，跨岛时乘船。点左下角打开航线全图，按 V 可拉远看岛，再点画面回到近景。系统开启减少动态效果时直接换页。
+
+启航港沿甲板从登船口移到驾驶舱。灯塔岛从收信处出发，经过纸船栈桥，到山顶灯塔看公司纪录。灵感岛从观星台移动到广播站，再向下看海上的漂流瓶。回信港沿窗边从留言墙移向船长书桌。每站都能按原路返回。详见[连续镜头与插画](web/islands/连续镜头与插画.md)。
+
+在[时光岛](out/voyage.html#habit)，镜头沿同一张窗边长桌平移，从计划台上的台历移到旁边的闹钟，再到船长的工位。前两处始终是白天，工位的光线取决于你这一年最晚发消息的时刻。第 15 页到达宝藏岛，点「保存年度海报」或「领取纪念证书」预览和下载，金色纪念章也能打开证书。两张图都为 1200 × 1560 像素。详见[图片清晰度检查](web/islands/图片清晰度.md)。原飞书预览依旧打开同目录的 `full.html`，生产环境可按需将 `--url` 设为经鉴权的个人游岛版地址。
+
+[七站分镜与插画](web/islands/插画与分镜.md) 记录了完整章节分布。用 `python3 -B demo_ten.py` 和 `python3 -B make.py --profile out/ten/profile.json --voyage --out out/ten-voyage` 生成 10 条消息样例。若已配置 Playwright、Chromium 和 sharp，可在项目根目录运行 `node web/islands/verify.cjs out/voyage.html out/ten-voyage/voyage.html` 检查两种样例、地图、往返切换和证书。可通过环境变量 `CHROME_PATH` 指定浏览器。截图与时长记录写入本机 `.qa/islands/`，请仅用模拟数据测试。
 
 ## 进入报告
 
