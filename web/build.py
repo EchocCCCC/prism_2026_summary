@@ -22,13 +22,14 @@ def render(data, *, islands=False):
         art['flotilla']=encoded(HERE/'silk/flotilla.webp')
     if data.get('total',0)>1:
         art['inbox']=encoded(HERE/'silk/inbox.webp')
-        # The daytime version shares the clock with the weekday page.
-        hour=(data.get('late') or '')[-5:-3]
-        at_night=hour.isdigit() and not 6<=int(hour)<19
-        if at_night:
+        # Both timestamps can be selected, including an early message before dawn.
+        hours=[(data.get(k) or '')[-5:-3] for k in ('early','late')]
+        if not islands:
+            art['daydesk']=encoded(HERE/'islands/assets/daydesk.webp')
+        if any(h.isdigit() and not 6<=int(h)<19 for h in hours):
             for name in ('watchlight','lamplit'):
                 art[name]=encoded(HERE/'silk'/(name+'.webp'))
-        if data.get('days',0)>1 or not at_night:
+        if data.get('days',0)>1:
             art['alarms']=encoded(HERE/'silk/alarms.webp')
     words=data.get('webText') or {}
     if any(words.get(k) for k in ('phrases','phrase','starter','annualWords','annualChars','annualChar','characters','longest','thanks')):
@@ -60,18 +61,22 @@ def render(data, *, islands=False):
     if 'trendBase' in words:
         data = dict(data, webText={k: v for k, v in words.items()
                                    if k not in ('trendBase', 'topicTrends', 'phraseTrends')})
-    parts={'art':js(art),'report':js(data),'style':read('style.css')+'\n'+read('poster.css')+'\n'+read('reading.css')+'\n'+read('appendix.css'),'logo':read('logo.svg')}
+    # Send the cover first so the large inline scene library can load behind it.
+    front={k:art.pop(k) for k in ('surf','surfup','title')}
+    parts={'front':js(front),'art':js(art),'report':js(data),'style':read('style.css')+'\n'+read('poster.css')+'\n'+read('reading.css')+'\n'+read('appendix.css'),'logo':read('logo.svg')}
     parts['style']+='\n'+read('voice.css')
     scenes=('ocean','stars','play','helm','keepsake')
     for scene in scenes:
         parts['style']+='\n'+read(scene+'.css')
     for page in ('music','voice','log','appendix',*scenes,'site'):
         parts[page]=read(page+'.js')
+    parts['score']=base64.b64encode((HERE/'audio'/'Carefree.mp3').read_bytes()).decode('ascii')
+    parts['style']+='\n'+read('rhythm.css')+'\n'+read('daylight.css')
+    parts['site']=read('daylight.js')+'\n;'+parts['site']
     if islands:
         parts['style']+='\n'+read('islands/chart.css')+'\n'+read('islands/reader.css')
         for name in ('inspiration', 'locations', 'studio', 'scenery'):
             parts['style']+='\n'+read('islands/'+name+'.css')
-        parts['site']=parts['site'].replace('去年度留念', '去宝藏岛')
         modules=('motion','ocean','office','captain','action','berth','facade','harbors','places','studio','scenery','reader')
         parts['site']+='\n;'+read('islands/chart.js')+'\n;(()=>{\n'+(
             '\n'.join(read('islands/'+m+'.js') for m in modules))+'\n})();'

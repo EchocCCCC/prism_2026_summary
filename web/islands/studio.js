@@ -21,13 +21,11 @@ const deskTrack=prop('.desk-track'),coast=prop('.bay-shore'),casement=prop('.bay
  bench=prop('.bay-table'),edge=prop('.bay-edge'),sunset=prop('.bay-sunset');
 const deskImages=[];
 if(art.studio){
- studio.classList.toggle('day-stop',!afterHours);
  for(const [name,sel] of Object.entries({window:'.bay-shore',datepiece:'.desk-page',bellpiece:'.desk-bell',dutyplace:'.desk-station'})){
   const el=prop(sel+' img');el.src=art.studio[name];el.draggable=false;deskImages.push(el)
  }
  prop('.page-ink b').textContent=n(P.weeks);
  prop('.bell-ink').textContent=weekdaysMost.length===1?dayNames:maxDays+' 天';
- prop('time').textContent=P.late.slice(-5);
  // The vertical posts are structural landmarks picked up as the camera moves.
  for(let j=-5;j<=7;j++){
    const post=document.createElement('i');post.style.left=(j*.795+.39)*100+'%';
@@ -37,6 +35,8 @@ if(art.studio){
 const scenicScene=setScene;
 setScene=function setVoyageScene(id,instant){
  if(!byDesk(id)){studio.remove();scenicScene(id,instant);return}
+ studio.classList.toggle('day-stop',!afterHours);
+ prop('time').textContent=P[clockChoice].slice(-5);
  root.dataset.theme=scenes[id][1];root.classList.remove('awake');
  world.style.removeProperty('--backing');
  // The original plate is kept behind the set only for the optional coffee
@@ -58,6 +58,23 @@ function deskView(id){
  const usable=portrait?max(H*.16,min(size,(base-top)/[.81,.982,.94][i])):size;
  return {spot,size:usable,x:center,y:base,dark:dayAt(id)?0:1}
 }
+// The alarm-clock shot may also include the pen cup and laptop. Reuse
+// their collection keys and project the patches from the shared desk.
+function adjacentStitches(seat,a){
+ const scale=a.size/deskTrack.offsetWidth;
+ for(const [key,item] of [['habit','.desk-page'],['clock','.desk-station']]){
+  if(!byId(key)||!stitches[key])continue;
+  const obj=prop(item),[,x,y]=stitches[key];
+  const dx=scale*(obj.offsetLeft+obj.offsetWidth*x/100)-a.spot*a.size;
+  const dy=scale*(obj.offsetTop+obj.offsetHeight*y/100);
+  let pin=seat.querySelector('[data-stitch="'+key+'"]');
+  if(a.x+dx<0||a.x+dx>W){pin?.remove();continue}
+  if(!pin)pin=mountStitch(seat,key);
+  pin.style.left=(a.size*.5+dx)+'px';
+  pin.style.top=(a.size*.98+dy)+'px';
+  pin.style.width=max(36,a.size*.105)+'px';
+ }
+}
 function placeDesk(id){
  const a=deskView(id),seat=stage.querySelector('.mount');
  const w=a.size;
@@ -65,11 +82,17 @@ function placeDesk(id){
   const size=w*.814;
   locate(seat,a.x-size*.412,a.y-size*.988,size,size);
   const pin=stage.querySelector('.thread-u');
-  pin.style.cssText='--x:89.4%;--mx:89.4%;--y:87.8%;--my:87.8%;width:max(33px,13%)'
+  pin.style.width='max(33px,13%)'
  }else if(id==='compass'){
   locate(seat,a.x-w*.5,a.y-w*.98,w,w);
+  adjacentStitches(seat,a);
   const dial=seat.querySelector('.sun-dial');
   dial.style.cssText+=';left:18%;top:22.1%;width:64%;height:32.2%';
+ }else if(id==='clock'){
+  // Anchor the hit area to the station's final position, even mid-pan.
+  const station=prop('.desk-station'),scale=w/deskTrack.offsetWidth;
+  locate(seat,a.x-a.spot*w+station.offsetLeft*scale,a.y+station.offsetTop*scale,
+    station.offsetWidth*scale,station.offsetHeight*scale)
  }
  // At the end of a zoom through the window aim at the captain's eyes.
  placement.x=a.x;placement.y=a.y-w*(id==='clock'?.258:.42);

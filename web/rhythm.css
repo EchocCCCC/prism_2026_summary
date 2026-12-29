@@ -1,0 +1,102 @@
+/* The first bytes contain only the real cover. No header, placeholders or
+   controls are shown while the embedded artwork and the camera initialise. */
+#opening{position:fixed;inset:0;background:#d6efff;z-index:10000;overflow:hidden}
+#opening .cover-text,body.cover .cover-text{animation:none}
+#opening .panel{display:block}
+body[data-opening]>:is(header,#foot,#stage,#world){visibility:hidden!important}
+body[data-opening]{background:#d6efff}
+
+/* Monthly totals and weekly annotations use one shared horizontal time scale. */
+[data-page=habit] #stage .prose h1 em{font-style:normal;color:var(--red);white-space:nowrap}
+.streak-key{display:flex;align-items:center;gap:.68em;font-weight:560;font-variant-numeric:tabular-nums}
+.streak-key:before{content:"";width:1.9em;height:3px;border-radius:2px;background:var(--red)}
+.year-plot{container-type:inline-size;position:relative;margin-top:1.86em}
+#stage .plot-heading{display:flex;align-items:baseline;line-height:1.34;font-weight:680;font-size:.95em}
+#stage .plot-heading span{font-size:.86em;color:var(--muted);font-weight:500}
+#stage .plot-heading strong{color:var(--red);font-size:.96em;padding-left:.65em;text-align:right;margin-left:auto}
+.year-plot .peak-pin{
+ position:relative;height:3.35em;--label:min(13.8em,66%);font-size:.89em;
+ color:var(--ink);margin-top:.38em
+}
+.peak-pin span{
+ position:absolute;top:0;left:clamp(0%,calc(var(--pin) - var(--label)/2),calc(100% - var(--label)));
+ width:var(--label);text-align:center;line-height:1.42;font-weight:600;white-space:nowrap;
+ font-size:min(1em,5cqi)
+}
+.peak-pin strong{font-size:1.19em;color:var(--red);margin-left:.23em}
+.peak-pin time{display:block;font-size:.88em;font-weight:500;font-variant-numeric:tabular-nums;letter-spacing:.016em}
+.peak-pin i{position:absolute;bottom:0;left:var(--pin);translate:-50% 0;width:max(5px,var(--week));height:3px;background:var(--ink);border-radius:1px}
+.peak-pin i:before{content:"";position:absolute;left:50%;bottom:0;translate:-50% 0;height:.48em;border-left:1.5px solid var(--ink)}
+#stage .year-plot .route{height:clamp(100px,18dvh,12em);margin:0 0 1.66em;position:relative;isolation:isolate}
+.year-plot>.plot-heading+.route{margin-top:1em}
+.year-plot .route:before{content:"";position:absolute;top:0;bottom:0;left:var(--from);width:var(--range);background:linear-gradient(#ffceb487,#ffd8be29);border-inline:1px dashed #b6391557;box-sizing:border-box;z-index:-1}
+.year-plot .peak-pin+.route:after{content:"";position:absolute;top:0;bottom:0;left:var(--pin);border-left:1px dashed #173f63a8;z-index:-1}
+#stage .year-plot .route>div:after{background:var(--accent);width:.4em;height:.4em}
+#stage .year-plot .route>div:is(.during,.top):after{background:var(--red);width:.49em;height:.49em}
+#stage .year-plot .route>div.top:not(.during):after{background:var(--accent)}
+#stage .year-plot .route b{font-size:min(.91em,calc(13cqi / var(--digits)));font-weight:610;line-height:1.2;bottom:calc(var(--h) + 6px);color:var(--ink);font-variant-numeric:tabular-nums}
+#stage .year-plot .route>div small{color:var(--muted);font-size:.82em;top:105%}
+#stage .year-plot .route .during :is(b,small){color:var(--red);font-weight:700}
+
+/* Same baseline and value positions for weekday and hourly counts. */
+[data-page=compass] #stage .story .rhythm-section{
+ container-type:inline-size;font-size:1em;margin:0 0 1.6em;padding-bottom:1.34em
+}
+[data-page=compass] #stage .story .hours-plot{margin-bottom:1.14em}
+#stage .rhythm-section .plot-heading{flex-wrap:wrap;row-gap:.22em}
+#stage .rhythm-section .plot-heading strong{font-variant-numeric:tabular-nums}
+[data-page=compass] #stage .story .rhythm-bars{
+ display:flex;height:min(6.7em,13dvh);min-height:64px;gap:0;
+ font-variant-numeric:tabular-nums;margin:.18em 0 0;border-bottom:1px solid var(--line)
+}
+.rhythm-bars>div{
+ position:relative;display:flex;gap:0;flex-direction:column;flex:1;min-width:0;
+ align-items:center;justify-content:flex-end
+}
+#stage .rhythm-section .rhythm-bars>div b{
+ font:600 .86em/1.3 var(--sans);font-variant-numeric:tabular-nums;display:block;
+ margin-bottom:.2em;text-align:center;color:var(--ink);background:none
+}
+#stage .rhythm-bars>div i{
+ display:block;flex:none;width:min(44%,2em);background:#3980b9;
+ border-radius:.23em .23em 0 0;transform-origin:center bottom;animation:grow .52s ease-out backwards
+}
+#stage .rhythm-section .rhythm-bars small{position:absolute;top:103%;color:var(--muted);font-size:.8em;line-height:1.5}
+#stage .rhythm-section .rhythm-bars>div.top :is(b,small){color:var(--red);font-weight:750}
+#stage .rhythm-bars>div.top i{background:var(--red)}
+#stage .dial-series>div i{width:62%}
+#stage .hours-plot[data-slices="24"] .dial-series>div b{font-size:min(.78em,calc(6.25cqi / var(--digits)))}
+#stage .hours-plot[data-slices="24"] .dial-series>div small{font-size:min(.75em,3.04cqi)}
+/* Split long labels into two aligned half-days on narrow screens. */
+@container (max-width:570px){
+ [data-page=compass] #stage .story [data-slices="24"] .dial-series.many-digits{
+  display:grid;grid-template-columns:repeat(12,1fr);grid-template-rows:1fr 1fr;
+  height:clamp(118px,18dvh,11em);row-gap:1.37em;border-bottom:none
+ }
+ #stage .hours-plot[data-slices="24"] .dial-series.many-digits>div{border-bottom:1px solid var(--line);min-height:0}
+ #stage .hours-plot[data-slices="24"] .dial-series.many-digits>div b{font-size:min(.8em,calc(13cqi / var(--digits)))}
+ #stage .hours-plot[data-slices="24"] .dial-series.many-digits>div small{font-size:.74em}
+}
+#stage .frequent-time{font-size:.86em;color:var(--muted);line-height:1.5}
+#stage .frequent-time b{font-weight:650;color:var(--ink)}
+@media(max-aspect-ratio:11/10),(max-height:690px){
+ .year-plot{margin-top:1.18em}
+ #stage .year-plot .route{height:clamp(80px,14dvh,9em)}
+ [data-page=compass] #stage .story .rhythm-section{margin-bottom:.88em}
+ [data-page=compass] #stage .story .rhythm-bars{height:clamp(53px,8.7dvh,6.4em);min-height:0}
+ [data-page=compass] #stage .story .hours-plot{margin-bottom:.7em}
+ #stage .rhythm-section .plot-heading{font-size:.88em}
+}
+@media(max-aspect-ratio:11/10) and (max-height:660px){
+ [data-page=compass] #stage .prose:has(.many-digits) .chapter{margin-bottom:.46em}
+ [data-page=compass] #stage .prose:has(.many-digits) h1{margin-bottom:.22em}
+ [data-page=compass] #stage .story:has(.many-digits) .rhythm-section{margin-bottom:.37em;padding-bottom:1.16em}
+ [data-page=compass] #stage .story:has(.many-digits) .sticks{height:43px}
+ [data-page=compass] #stage .story [data-slices="24"] .dial-series.many-digits{height:99px;row-gap:1.17em}
+ [data-page=compass] #stage .story:has(.many-digits) .minis{margin-top:.23em}
+ [data-page=compass] #stage .story:has(.many-digits) .minis b{margin:0;font-size:1.12em}
+}
+@media(max-height:520px){
+ [data-page=compass] #stage .story .rhythm-bars{height:3.6em}
+ [data-page=compass] #stage .story .rhythm-section{margin-bottom:.64em}
+}

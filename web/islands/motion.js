@@ -10,7 +10,7 @@ function s(a,b,v){return ease((v-a)/(b-a))}
 function smoother(a,b,v){let x=remap(v,a,b);return x*x*x*(10+x*(6*x-15))}
 function noise(n){let v=sin(n*165.234+43.543)*4357.73;return v-Math.floor(v)}
 let W,H,U,portrait,dpr,L;
-const duration=1900, focal=1.48, power=.647;
+const focal=1.48, power=.647;
 const leap={leave:.052, board:.358, jump:1.436, rest:1.764};
 // World time drives the hull and particles. Stage time keeps the jumps and landing independent.
 function impact(t,frequency,decay){

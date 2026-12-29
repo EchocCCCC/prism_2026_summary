@@ -104,10 +104,17 @@ function buildSet(key){
    label.style.left=cx+'%';label.style.top=cy+'%';
    label.textContent=id==='ports'?n(P.total)+' 条消息':id==='peak'?n(P.peakCount)+' 条':'';
    if(id==='words'){
-    const tmp=document.createElement('div');tmp.innerHTML=byId(id).body;
-    const text=tmp.querySelector('.figure')?.textContent||'';
-    label.style.fontSize=min(16,120/max(1,Array.from(text).length))+'cqw';
-    label.textContent=text
+    const lines=speechLines(featuredWords);
+    label.style.height=inkBox[id][3]+'cqw';
+    label.style.fontSize=min(16/lines.length,75/max(1,Array.from(lines[0]).length))+'cqw';
+    label.textContent=lines.join('\n');
+    if(phrase)label.insertAdjacentHTML('beforeend',sayingRank(1));
+    if(quoteFrequency){
+     const caption=document.createElement('span');
+     caption.className='quote-frequency';
+     caption.textContent=quoteFrequency;
+     label.append(caption);
+    }
    }
    piece.append(label)
   }

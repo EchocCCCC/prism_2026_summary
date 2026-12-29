@@ -42,6 +42,7 @@ async function open(browser,file,preset,motion,short=false){
  p.on('console',m=>{if(m.type()==='error')problem(preset+' console',m.text())});
  await p.goto(pathToFileURL(file).href+'#cover');
  await p.evaluate(()=>window.voyage.ready);
+ await p.waitForSelector('#opening',{state:'detached'});
  await waitIdle(p,'cover');
  const meta=await p.evaluate(()=>({ids:pages.map(o=>o.id),count:P.total,dots:document.querySelectorAll('#foot .stop').length}));
  assert.equal(meta.dots,meta.ids.length,'chapter navigation');
@@ -66,7 +67,7 @@ async function inspectSpots(page,id,ids){
    const actual=buttons.map(b=>b.dataset.go);
    if(!visible(label)||!label.innerText.replace(/\s/g,'').includes(name))bad.push('Expected island '+name);
    if(actual.join()!==expected.join())bad.push('Spots '+actual+' should be '+expected);
-   if(['habit','compass'].includes(id)&&bar.dataset.art!=='workday' || id==='clock'&&bar.dataset.art!==(nightHours?'work':'workday'))bad.push('Unexpected light '+id);
+   if(['habit','compass'].includes(id)&&bar.dataset.art!=='workday' || id==='clock'&&bar.dataset.art!==(afterHours?'work':'workday'))bad.push('Unexpected light '+id);
    if((name==='时光岛'||expected.length>1)&&!visible(document.querySelector(rail.set+' '+rail.track)))
      bad.push('Missing shared scenery at '+id);
    const outbound=document.querySelector('#outbound'),next=pages[pages.findIndex(p=>p.id===id)+1];
@@ -109,6 +110,7 @@ function inspect(id){
    check(labels.length===source.length&&labels.every((el,i)=>visible(el)&&compact(el.textContent)===str(source[i])),'Series mismatch '+sel);
  };
  check(document.body.dataset.page===id&&location.hash==='#'+id,'URL or page mismatch');
+ check(!main.getAnimations({subtree:true}).some(a=>a.id==='data-entry'),'Instant navigation must show all data immediately');
  check(!/undefined|NaN|\[objectObject\]/.test(txt),'Missing value printed');
  check(!document.querySelector('dialog[open]'),'dialog open');
  check(document.querySelector('#foot .stop[aria-current=page]')===document.querySelectorAll('#foot .stop')[pages.findIndex(x=>x.id===id)],'Wrong active navigation dot');
@@ -116,14 +118,14 @@ function inspect(id){
   case 'cover':need('[data-act=start]');break;
   case 'first':has(P.yearFirst,...Object.values(P.firstByPort||{}).filter(Boolean));need('.visits');if(P.met)has(P.met);break;
   case 'ports':need('.bars u',3);has(P.web,P.lark,P.desktop,P.total,P.days);break;
-  case 'habit':need('.route svg .stroke');series('.route b',P.monthCounts.slice(0,Number(P.end.slice(5,7))));has(P.weeks);break;
-  case 'compass':series('.sticks b',P.weekdays);need('.sticks i',7);break;
-  case 'clock':has(P.avgFirst,P.avgLast,P.early,P.late.slice(-5));if(P.hourCounts?.length===24)series('.dial-series b',P.hourCounts);break;
+  case 'habit':need('.route svg .stroke',2);series('.route b',P.monthCounts.slice(0,Number(P.end.slice(5,7))));need('.route .consecutive');has(P.weeks,P.weekStart,P.weekEnd);if(P.peakWeekCount)has(P.peakWeekStart,P.peakWeekEnd);break;
+  case 'compass':has('发消息的时间分布');series('.sticks b',P.weekdays);need('.sticks i',7);if(P.hourCounts?.length===24){series('.dial-series b',P.hourCounts);need('.dial-series i',24)}break;
+  case 'clock':need('.mount .thread-u');has(P.avgFirst,P.avgLast,P.early.slice(0,10),P.early.slice(-5),P.late.slice(0,10),P.late.slice(-5));need('[data-clock-choice]',2);break;
   case 'rest':has(P.restDays,P.restMessages,...(P.holidayNames||[]),P.restPeak?.date,P.holidayPeak?.date);need('.island-total');break;
   case 'peak':has(P.peakCount,P.peakDay);if(P.burstCount>1)has(P.burstStart,P.burstCount);break;
   case 'people':if(P.milestone>1)has(P.milestone);has(P.busiestPeople);if(P.windowSeconds===600&&P.others>0)has(P.others,'这一时刻');break;
   case 'record':if(P.records?.length){
-    need('.course [role=meter]',P.records.length);
+    need('.record-signal.beacon');need('.course [role=meter]',P.records.length);
     all('.course [role=meter]').forEach((m,i)=>{
      const r=P.records[i];check(+m.ariaValueNow===r.value&&+m.ariaValueMax===r.max,'Record mismatch '+i);
      has(r.value,r.max);if(r.gap)has('还差'+str(r.gap));
@@ -134,13 +136,28 @@ function inspect(id){
     for(const [s,c] of topics)has(s,str(c)+'条');break;
   }
   case 'words':{
-    const w=P.webText||{};has(w.phrases?.[0]?.[0]??w.phrase?.[0]??w.starter?.[0],w.characters);break;
+    const w=P.webText||{},top=w.phrases?.[0]??w.phrase??w.starter;
+    has(top?.[0],w.characters);
+    const ranks=(w.phrases??(w.phrase?[w.phrase]:[])).slice(0,3).map((_,i)=>'TOP '+(i+1));
+    need('.saying-rank',ranks.length);
+    const labels=all('.print .saying-rank,.other-phrases .saying-rank').map(el=>el.textContent).sort();
+    check(labels.join()===ranks.join(),'Unexpected saying ranks');
+    if(ranks.length){
+      const first=all('.print .saying-rank')[0];
+      check(first?.textContent==='TOP 1'&&first.getBoundingClientRect().bottom<=all('.stamp strong')[0].getBoundingClientRect().top,'TOP 1 overlaps the saying');
+    }
+    if(top){
+      need('.stamp .quote-frequency');
+      check(all('.stamp strong')[0]?.textContent===top[0],'Wrong featured phrase');
+      check(compact(all('.stamp .quote-frequency')[0]?.textContent)===str(top[1])+'条消息','Count separated from featured phrase');
+    }
+    break;
   }
   case 'company':for(const kind of ['topics','phrases']){
     const entries=P.companyLanguage?.[kind]||[];
     need('.bottle[data-category="'+kind+'"]',entries.length);for(const [s,c] of entries)has(s,str(c)+'人');
    }break;
-  case 'voice':need('[data-boost]',3);need('[data-act=voice-write]');has('cl**de',P.rsiFeedbackCount);break;
+  case 'voice':need('[data-boost]',3);need('[data-act=voice-write]');has('想用全球旗舰模型','O 社、A 社、G 社、X 社',P.rsiFeedbackCount);break;
   case 'letter':need('.letter');if(P.webText?.letter)has(P.webText.letter.replaceAll('\\n',''));break;
   case 'medal':series('.log-totals b',[P.days,P.total,...(P.weeks>1?[P.weeks]:[])]);need('[data-act=save]');break;
  }
@@ -190,10 +207,50 @@ async function checkSouvenirs(p,name){
  }
  report.checks.push(name+' souvenir actions and two 1200 × 1560 downloads');
 }
+async function checkDiscoveries(p,preset,ids){
+ const openAt=async id=>{await p.evaluate(id=>window.go(id,true),id);await waitIdle(p,id)};
+ const press=async selector=>{
+   const button=p.locator(selector);
+   if(preset==='mobile')await button.tap();else await button.click();
+ };
+ await openAt('record');
+ const marks=()=>p.locator('.course [role=meter]').evaluateAll(list=>list.map(x=>[x.ariaValueNow,x.ariaValueMax]));
+ const actual=await marks();
+ await press('.record-signal.beacon');
+ await p.waitForSelector('.record-signal.lit');
+ assert.deepEqual(await marks(),actual);
+ const pins=['first','habit','clock','rest','peak'].filter(id=>ids.includes(id));
+ for(const [index,id] of pins.entries()){
+   await openAt(id);
+   await press('.mount .thread-u');
+   assert.equal(await p.locator('.thread-u').getAttribute('aria-pressed'),'true');
+   if(id==='habit'&&ids.includes('compass')){
+     await openAt('compass');
+     const cup='.thread-u[data-stitch="habit"]';
+     if(await p.locator(cup).count()){
+       assert.equal(await p.locator(cup).getAttribute('aria-pressed'),'true');
+       await press(cup);
+       assert.equal(await p.evaluate(()=>foundStitches.size),index+1,'One shared pen cup');
+     }
+   }
+   if(id==='clock'){
+     await press('[data-clock-choice=early]');
+     await press('.mount .thread-u');
+     assert.equal(await p.evaluate(()=>foundStitches.size),index+1,'Day and night share a U');
+   }
+ }
+ await openAt('medal');
+ assert.equal(await p.locator('.ks-finder').count(),1);
+ await press('.ks-finder');
+ await p.locator('dialog .poster').waitFor({state:'visible'});
+ assert.equal(await p.locator('#subject').textContent(),'年度纪念证书');
+ await p.keyboard.press('Escape');
+ report.checks.push(preset+' lighthouse and '+pins.length+' U badges, day/night deduplication and certificate');
+}
 async function sheets(browser,file,short){
- const {p,ids}=await open(browser,file,'desktop',false,short);
- try{
  for(const [preset,dimensions] of Object.entries(views)){
+  const {p,ids}=await open(browser,file,preset,false,short);
+  try{
   const name=(short?'ten-':'')+preset;
   const width=preset==='desktop'?386:220,height=Math.round(width*dimensions.height/dimensions.width),head=20,columns=4;
   const pieces=[],depths=report.sets[name]={};
@@ -218,8 +275,10 @@ async function sheets(browser,file,short){
   await sharp({create:{width:columns*width,height:Math.ceil(ids.length/columns)*(head+height),channels:3,background:'#0c3256'}})
    .composite(pieces).jpeg({quality:92,chromaSubsampling:'4:4:4'}).toFile(target);
   console.log(target);
+  // Verify the completed collection after the uncollected sample screenshots.
+  await checkDiscoveries(p,preset,ids);
+  }finally{await p.close()}
  }
- }finally{await p.close()}
 }
 // Sample presentation frames from inside the page, so Node and screenshot
 // overhead are excluded. A second click or key must never skip a stop.
@@ -252,7 +311,7 @@ async function navigate(p,preset,from,to,launch,guard=false){
     }
     const id=document.body.dataset.page;
     if(id!==from&&id!==to)detours.add(id);
-    if((document.body.dataset.page!==to||sailing())&&now-started<4000){
+    if((document.body.dataset.page!==to||sailing())&&now-started<5100){
      if(guard&&seen&&now-started>240&&sailing()){
       guard=false;document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}));
      }
@@ -285,15 +344,31 @@ async function navigate(p,preset,from,to,launch,guard=false){
    if(t.modes.join()!=='local')problem(where,'Expected local transition, saw '+t.modes);
    if(t.seaSeen||t.panorama)problem(where,'Same-island change showed the sea or island overview');
    const spots=islandOf(from)[1];
-   const target=Math.abs(spots.indexOf(from)-spots.indexOf(to))===2?1480:1100;
+   const target=Math.abs(spots.indexOf(from)-spots.indexOf(to))===2?1750:1350;
    if(Math.abs(t.ms-target)>150)problem(where,'Expected '+target+'ms camera pan, measured '+t.ms+'ms');
    if(t.railHidden||t.railReplaced)problem(where,rail.set+' or '+rail.track+' was hidden or replaced');
    if(t.positions<3)problem(where,'Expected horizontal camera motion, saw '+t.positions+' positions');
  }
  if(cross&&(!t.seaSeen||t.modes.join()!=='crossing'))problem(where,'Missing sailing scene');
- if(cross&&(!t.seen||t.ms<970||t.ms>2060))problem(where,'Expected 1–2s animated crossing, measured '+t.ms+'ms (including one frame of scheduling tolerance)');
+ if(cross&&(!t.seen||Math.abs(t.ms-4200)>150))problem(where,'Expected 4200ms crossing, measured '+t.ms+'ms');
+ if(from==='cover'&&Math.abs(t.ms-1550)>150)problem(where,'Expected 1550ms boarding, measured '+t.ms+'ms');
  if(!cross&&t.ms>2060)problem(where,'Travel over 2s');
  if(t.p95>35)report.warnings.push(where+' slow frames, p95 '+t.p95+'ms');
+ if(to==='compass'){
+   // The first chart should be ahead of the second on arrival. No bar
+   // moves relative to its axis, and navigation is already available.
+   const reveal=await p.evaluate(async()=>{
+     const plots=[...document.querySelectorAll('.rhythm-section')];
+     const opacity=()=>plots.map(el=>Number(getComputedStyle(el).opacity));
+     const before=opacity(),active=!document.getElementById('stage').inert;
+     await Promise.all(plots.flatMap(el=>el.getAnimations().filter(a=>a.id==='data-entry').map(a=>a.finished)));
+     return {before,after:opacity(),active};
+   });
+   const [week,hour]=reveal.before;
+   if(!reveal.active||!(week>hour&&hour>0)||!reveal.after.every(x=>x===1))
+     problem(where,'Expected two staggered plots without a navigation delay '+JSON.stringify(reveal));
+   report.checks.push(preset+' both plots fade in, from '+reveal.before.map(x=>x.toFixed(2)).join(', ')+' to full opacity');
+ }
  await waitIdle(p,to);
 }
 async function exercise(browser,preset){

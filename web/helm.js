@@ -149,7 +149,29 @@ function bindHelm(id){
   };
  }
 
- if(id==='record')stage.querySelectorAll('.course').forEach(course=>{
+ if(id!=='record')return;
+ const tower=!!art.props?.booklight;
+ const hint=tower?'点亮灯塔':'转动罗盘';
+ const hasCourses=!!stage.querySelector('.course');
+ const signal=button('record-signal '+(tower?'beacon':'compass'),hasCourses?hint+'，让小船驶到你的纪录':hint);
+ signal.innerHTML='<span>'+hint+'</span>'+(tower?'<i aria-hidden="true"></i>':'');
+ mount.append(signal);
+ const runs=[];
+ let timer;
+ signal.onclick=()=>{
+  clearTimeout(timer);
+  signal.classList.remove('lit');
+  void signal.offsetWidth;
+  signal.classList.add('lit');
+  signal.firstElementChild.textContent=tower?'灯塔已亮':'已校准';
+  runs.forEach((run,i)=>run(i*85));
+  timer=setTimeout(()=>{
+    signal.classList.remove('lit');
+    signal.firstElementChild.textContent=hint;
+  },1600);
+ };
+
+ stage.querySelectorAll('.course').forEach(course=>{
   const lane=course.querySelector('.lanes');
   const home=parseFloat(course.style.getPropertyValue('--sail'))/100;
   const nav=button('boat-run',lane.getAttribute('aria-label')+'，让小船试航');
@@ -161,14 +183,20 @@ function bindHelm(id){
   lane.replaceWith(route);
   route.append(lane,nav);
   const boat=nav.firstElementChild;
-  let pointer=null,flight=null;
+  let pointer=null,flight=null,startX,moved,still;
+  function prepare(){
+   clearTimeout(still);
+   flight?.cancel();
+   nav.classList.add('sailing');
+   boat.style.left='var(--sail)';
+  }
   function reset(){
    nav.classList.remove('sailing');
    boat.style.left='';
   }
   function point(x){
    const bounds=lane.getBoundingClientRect();
-   boat.style.left=100*Math.min(1,Math.max(home,(x-bounds.left)/bounds.width))+'%';
+   boat.style.left=100*Math.min(1,Math.max(0,(x-bounds.left)/bounds.width))+'%';
   }
   function release(){
    pointer=null;
@@ -182,25 +210,44 @@ function bindHelm(id){
    ],{duration:560,easing:'cubic-bezier(.2,.73,.31,1)'});
    flight.onfinish=reset;
   }
+  // Only the red trial boat sails. The blue marker stays at the actual result.
+  runs.push(delay=>{
+   if(pointer!==null||!effects)return;
+   prepare();
+   flight=boat.animate([
+     {left:'0%',opacity:0},
+     {opacity:1,offset:.1},
+     {left:'var(--sail)',opacity:1,offset:.85},
+     {left:'var(--sail)',opacity:0}
+   ],{duration:1100,delay,fill:'backwards',easing:'ease-in-out'});
+   flight.onfinish=reset;
+  });
+  function trial(){
+   prepare();
+   if(!effects){still=setTimeout(reset,700);return}
+   boat.style.left=home>.75?'0%':'100%';
+   flight=boat.animate([{left:'var(--sail)'},{left:boat.style.left}],{duration:510,easing:'ease-out'});
+   flight.onfinish=release;
+  }
   nav.onpointerdown=e=>{
    if(!e.isPrimary||e.button!==0)return;
-   flight?.cancel();
+   prepare();
    nav.setPointerCapture(e.pointerId);
    pointer=e.pointerId;
-   nav.classList.add('sailing');
-   point(e.clientX);
+   startX=e.clientX;
+   moved=false;
   };
-  nav.onpointermove=e=>{if(pointer===e.pointerId)point(e.clientX)};
-  nav.onlostpointercapture=nav.onpointerup=e=>{if(pointer===e.pointerId)release()};
-  nav.onclick=e=>{
-   if(e.detail)return;
-   flight?.cancel();
-   nav.classList.add('sailing');
-   boat.style.left='100%';
-   if(effects){
-    flight=boat.animate([{left:'var(--sail)'},{left:'100%'}],{duration:510,easing:'ease-out'});
-    flight.onfinish=release;
-   }else release();
+  nav.onpointermove=e=>{
+   if(pointer!==e.pointerId)return;
+   if(Math.abs(e.clientX-startX)>5)moved=true;
+   if(moved)point(e.clientX);
   };
+  nav.onpointerup=e=>{
+   if(pointer!==e.pointerId)return;
+   pointer=null;
+   if(moved)release();else trial();
+  };
+  nav.onlostpointercapture=e=>{if(pointer===e.pointerId)release()};
+  nav.onclick=e=>{if(!e.detail&&pointer===null)trial()};
  });
 }

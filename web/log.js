@@ -10,29 +10,64 @@ const right=svg('dir');
 const rows=a=>'<dl>'+a.filter(([k,x])=>val(x)).map(([k,x])=>`<div><dt>${esc(k)}</dt><dd>${n(x)}</dd></div>`).join('')+'</dl>';
 const mini=a=>'<div class="minis">'+a.map(([k,x])=>`<span><b>${n(x)}</b>${esc(k)}</span>`).join('')+'</div>';
 const range=`${P.start} — ${P.end}`, period=`<small class="date">${range}</small>`;
-function weekdayChart(a,names){
- let max=Math.max(...a,1);
- return `<div class="chart" aria-label="按星期统计使用天数"><div class="sticks">${a.map((v,i)=>`<div class="${v===max?'top':''}"><b>${n(v)}</b><i style="height:${Math.max(1,Math.round(v/max*69))}%"></i><small>${names[i]}</small></div>`).join('')}</div></div>`
+// Each month occupies one column. Resolve week boundaries within that column,
+// including partial weeks that straddle the start or end of the report.
+function calendarX(date, length, inclusiveEnd=false){
+ const [year,month,day]=date.split('.').map(Number);
+ const days=new Date(Date.UTC(year,month,0)).getUTCDate();
+ const index=12*(year-Number(P.start.slice(0,4)))+month-1;
+ return 100*Math.min(1,Math.max(0,(index+(day-1+Number(inclusiveEnd))/days)/length));
 }
 function route(months){
- const max=Math.max(1,...months);
- const x=i=>(i+.5)/months.length*100;
- const y=v=>9+v/max*57;
- const path=months.map((v,i)=>`${i?'L':'M'}${x(i)},${100-y(v)}`).join(' ');
- return `<div class="chart"><div class="cap">每月消息数（条）</div><div class="sticks route">
+ const max=Math.max(1,...months), x=i=>100*(i+.5)/months.length, y=v=>10+v/max*64;
+ const a=calendarX(P.weekStart,months.length), b=calendarX(P.weekEnd,months.length,true);
+ // Monthly counts stay on the line. The pin above it reads dates only, never the monthly y-axis.
+ let peak='',pin=0;
+ if(P.peakWeekCount && P.peakWeekStart && P.peakWeekEnd){
+  const l=calendarX(P.peakWeekStart,months.length), r=calendarX(P.peakWeekEnd,months.length,true);
+  pin=(l+r)/2;
+  peak=`<aside class="peak-pin" style="--week:${r-l}%">
+    <span>消息最多的一周 <strong>${n(P.peakWeekCount)} 条</strong>
+    <time>${esc(P.peakWeekStart)} — ${esc(P.peakWeekEnd)}</time></span>
+    <i aria-hidden="true"></i></aside>`;
+ }
+ const path='M'+Math.min(a,x(0))+','+(100-y(months[0]))+
+  months.map((v,i)=>' L'+x(i)+','+(100-y(v))).join(' ')+' H'+Math.max(b,x(months.length-1));
+ const digits=n(max).length;
+ return `<div class="year-plot" style="--pin:${pin}%;--from:${a}%;--range:${b-a}%;--digits:${digits}">
+ <div class="plot-heading">每月消息数<span>（条）</span></div>
+ ${peak}
+ <div class="sticks route">
  <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
- <defs><linearGradient id="wake" x1="0" y1="0" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".34"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>
- <path d="${path} V100 H${x(0)} Z" fill="url(#wake)"/>
- <path class="stroke" d="${path}" pathLength="1" fill="none" stroke="currentColor" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>
- ${months.map((v,i)=>`<div style="--h:${y(v)}%;--lag:${x(i)*9}ms" class="${v===max?'top':''}"><b>${n(v)}</b><small>${i+1}</small></div>`).join('')}
+  <defs>
+   <linearGradient id="wake" x1="0" y1="0" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".21"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient>
+   <clipPath id="weeks-on-line"><rect x="${a}" width="${b-a}" height="100"/></clipPath>
+  </defs>
+  <path d="${path} V100 H${Math.min(a,x(0))} Z" fill="url(#wake)"/>
+  <path class="stroke" d="${path}" pathLength="1" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/>
+  <path class="stroke consecutive" d="${path}" pathLength="1" fill="none" stroke="var(--red)" stroke-width="3" vector-effect="non-scaling-stroke" clip-path="url(#weeks-on-line)"/>
+ </svg>
+ ${months.map((v,i)=>`<div style="--h:${y(v)}%;--lag:${x(i)*7}ms" class="${v===max?'top ':''}${x(i)>=a&&x(i)<b?'during':''}"><b>${n(v)}</b><small>${i+1}</small></div>`).join('')}
  </div></div>`
 }
-function hourPlot(){
- if(P.hourCounts?.length!==24)return '';
- const all=P.hourCounts, max=Math.max(1,...all);
- const strips=[0,12].map(start=>'<div class="dial-series">'+all.slice(start,start+12).map((v,i)=>
-   '<div class="'+(v===max?'high':'')+'" style="--q:'+v/max+'"><small>'+pad(start+i)+'</small><b>'+n(v)+'</b></div>').join('')+'</div>');
- return '<div class="hours"><div class="cap">各小时消息数（条）</div>'+strips.join('')+'</div>';
+function rhythmBars(counts,names,byHour=false){
+ const high=Math.max(1,...counts);
+ const cls=byHour?'dial-series':'sticks';
+ return `<div class="rhythm-bars ${cls}${n(high).length>2?' many-digits':''}" style="--digits:${n(high).length}">${counts.map((v,i)=>
+  `<div class="${v===high?'top':''}"><b>${n(v)}</b><i style="height:${v/high*72}%"></i><small>${names[i]}</small></div>`
+ ).join('')}</div>`;
+}
+function hourBars(){
+ const hourly=P.hourCounts?.length===24;
+ const counts=hourly?P.hourCounts:P.bandCounts;
+ if(!counts?.length)return '';
+ const max=Math.max(...counts), step=24/counts.length;
+ const names=counts.map((_,i)=>pad(i*step));
+ const peaks=names.filter((_,i)=>counts[i]===max);
+ const highlight=peaks.length===1?peaks[0]+':00–'+pad(Number(peaks[0])+step)+':00':peaks.length+' 个时段并列';
+ return `<div class="rhythm-section hours-plot" data-slices="${counts.length}">
+  <div class="plot-heading">${hourly?'每小时':'每 4 小时'}消息数<span>（条）</span><strong>${highlight} · ${n(max)} 条</strong></div>
+  ${rhythmBars(counts,names,true)}</div>`;
 }
 function bars(a,suffix){
  let max=Math.max(1,...a.map(r=>r[1]));
@@ -83,25 +118,42 @@ add('ports','三个入口',`这一年，有 <b>${n(P.days)} 天</b><br>你捎来
  brief(P.first100&&P.last100&&`最初 100 条 <b>${n(P.first100)} 天</b>　最近 100 条 <b>${n(P.last100)} 天</b>`));
 const months=P.monthCounts.slice(0,Number(P.end.slice(5,7)));
 const weekRange=P.weekStart+' — '+P.weekEnd;
-if(P.months>1||P.days>1)add('habit','全年航线',P.weeks>1?'那段日子，周周见':'相遇的这一周',
- hero(P.weeks,'周')+p(weekRange)+route(months)+
- brief(P.days>7&&P.peakWeekCount&&`消息最多的一周　<b>${n(P.peakWeekCount)} 条</b><br>${esc(P.peakWeekStart)} — ${esc(P.peakWeekEnd)}`));
+if(P.months>1||P.days>1)add('habit','全年航线',P.weeks>1?'连续 <em>'+n(P.weeks)+' 周</em>，每周都见':'这一周，我们见过面',
+ hero(P.weeks,'周')+'<div class="streak-key">'+esc(weekRange)+'</div>'+route(months));
 const maxDays=Math.max(...P.weekdays);
 const weekdaysMost=wk.filter((_,i)=>P.weekdays[i]===maxDays).map(day=>'周'+day);
 const dayNames=weekdaysMost.length===7?'一周七天':weekdaysMost.join('、');
 const hourBand=t=>t+'–'+pad(Number(t.slice(-5,-3))+1)+':00';
-if(P.days>1)add('compass','航海罗盘','一周里，哪天最常见？',
- (weekdaysMost.length>1?hero(maxDays,'天')+p(`<b>${dayNames}</b>并列最多，各 ${n(maxDays)} 天。`):
- hero(dayNames)+p(`有 <b>${n(maxDays)} 个${dayNames}</b>，你给我发过消息。`))+
- weekdayChart(P.weekdays,wk)+
- brief(P.peakHourDays>1&&`最常在 <b>${esc(hourBand(P.peakHour))}</b> 见面，共 ${n(P.peakHourDays)} 天。`)+
+if(P.days>1)add('compass','航海罗盘','发消息的时间分布',
+ (weekdaysMost.length>1?hero(maxDays,'天'):hero(dayNames))+
+ `<div class="rhythm-section chart"><div class="plot-heading">使用天数
+ <strong>${weekdaysMost.length>1?dayNames+'并列最多，各 '+n(maxDays)+' 天':n(maxDays)+' 个'+dayNames}</strong></div>
+ ${rhythmBars(P.weekdays,wk.map(day=>'周'+day))}</div>`+
+ hourBars()+
+ (P.peakHourDays>1?`<div class="frequent-time">有 <b>${n(P.peakHourDays)} 天</b>，你在 <b>${esc(hourBand(P.peakHour))}</b> 发过消息</div>`:'')+
  mini([['09:00 前',P.beforeNine],['上下午都来',P.twice],['至少发 10 条',P.daysTen]].filter(([,d])=>d).map(([label,d])=>[label,d+' 天'])));
-const lastHour=Number(P.late?.slice(-5,-3)), nightHours=lastHour>=19||lastHour<6;
-if(P.total>1)add('clock',nightHours?'夜航船舱':'消息时刻',nightHours?'那晚，灯还亮着':'你最晚的一条消息',
- hero(P.late.slice(-5))+p(P.late.slice(0,10)+(nightHours?'，你发来这一年最晚的消息。':'，收到了你的消息。'))+
- mini([['平均每天第一条',P.avgFirst],['平均每天最后一条',P.avgLast]])+
- hourPlot()+brief('最早一条　<b>'+esc(P.early)+'</b>',
- P.sameDays>1&&'有 '+n(P.sameDays)+' 天，你都在 <b>'+esc(P.sameTime)+'</b> 发来消息。'));
+// The two records can both fall in daylight, or both after dark.
+function darkAt(value){
+ const hour=Number(value?.slice(-5,-3));
+ return hour>=19||hour<6
+}
+function clockMoments(){
+ function moment(key,label,avgLabel,average){
+  const value=P[key],night=darkAt(value);
+  const icon=night?'<path d="M21 14a9.4 9.4 0 1 1-11-11A8.5 8.5 0 0 0 21 14Z"/><path d="M17 3v5m-2.5-2.5h5"/>':
+   '<circle cx="12" cy="12" r="5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2.2 2.2m11.6 11.6L20 20M4 20l2.2-2.2M17.8 6.2 20 4"/>';
+  return `<div><button type="button" data-clock-choice="${key}" aria-pressed="${key==='late'}">
+   <span><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>${label}</span>
+   <b>${esc(value.slice(-5))}</b><time>${esc(value.slice(0,10))}</time>
+   </button>${val(average)?`<div class="daily-time">${avgLabel}<b>${esc(average)}</b></div>`:''}</div>`
+ }
+ return '<div class="clock-moments" role="group" aria-label="切换工位时刻">'+
+  moment('early','最早一条','平均每天第一条',P.avgFirst)+
+  moment('late','最晚一条','平均每天最后一条',P.avgLast)+'</div>'
+}
+if(P.total>1)add('clock','消息时刻','这一年，最早和最晚',
+ hero(P.late.slice(-5))+clockMoments()+
+ brief(P.sameDays>1&&'有 '+n(P.sameDays)+' 天，你都在 <b>'+esc(P.sameTime)+'</b> 发来消息。'));
 
 // The illustrated pages carry one main fact. The directory keeps the underlying counts.
 function writtenFigure(value,unit){
@@ -132,7 +184,7 @@ function daysOff(){
  if(peak&&P.restDays===1){
   const time=peak.minutes?esc(peak.first)+'–'+esc(peak.last):esc(peak.first);
   return '<div class="island-total">'+writtenFigure(P.restDays,'天')+
-   '<div class="only-date"><b>'+esc(peak.kind)+'</b><div>'+esc(peak.date)+'</div><div>'+time+'</div></div></div>'+
+   '<div class="only-date"><b'+(P.holidayDays?' class="holiday-stamp"':'')+'>'+esc(peak.kind)+'</b><div>'+esc(peak.date)+'</div><div>'+time+'</div></div></div>'+
    (peak.minutes?brief('首尾相隔 '+elapsed(peak.minutes)):peak.count>1?brief('消息都发在同一分钟。'):'');
  }
  const highlights=[];
@@ -284,6 +336,8 @@ if(topics.length||terms.length||W.topicChange){
  add('topics',topics.length||W.topicChange?topicLabel:'关键词',
    topics.length?(partialText?'这些消息里，常聊什么？':'这一年，我们常聊什么？'):'你常提到哪些词？','');
 }
+// Keep the reviewed order, including ties. A fallback opener or word is not a saying.
+const sayingRank=place=>`<span class="saying-rank rank-${place}">TOP ${place}</span>`;
 const writingData=!!(phrase||opener||firstItem||W.characters||W.longest||W.thanks);
 function habits(){
  const numbers=[
@@ -293,7 +347,7 @@ function habits(){
  ].filter(Boolean);
  const more=phrases.slice(1);
  const long=more.some(([text])=>Array.from(text).length>7);
- const also=more.map(([text,count])=>`<div><strong>「${esc(text)}」</strong><span>${n(count)} 条消息</span></div>`).join('');
+ const also=more.map(([text,count],i)=>`<div>${sayingRank(i+2)}<strong>「${esc(text)}」</strong><span class="phrase-count">${n(count)} 条消息</span></div>`).join('');
  const remaining=visibleItems.slice(phrase||opener?0:1);
  const commonClass=useWords?'common-words'+(remaining.some(([word])=>word.length>5)?' long':''):'common-chars';
  const common=remaining.map(([word,count])=>
@@ -305,7 +359,7 @@ function habits(){
  return `<section class="habits">
    ${also?`<div class="other-phrases${long?' long':''}">${also}</div>`:''}
    ${allPhrases.length>3?`<button type="button" class="more-sayings" data-explore="ledger">查看前 ${allPhrases.length} 句${right}</button>`:''}
-   ${details?`<h2>书写习惯${common&&useWords&&(phrase||opener)?' · 常用词':''}</h2>`:''}
+   ${details?`<h2>书写习惯${common&&(phrase||opener)?' · '+commonLabel:''}</h2>`:''}
    ${common?`<div class="${commonClass}" aria-label="${commonLabel}">${common}</div>`:''}
    ${stats?'<dl>'+stats+'</dl>':''}${openerLine}
   </section>`;
@@ -314,11 +368,18 @@ const wordLabel=phrase?phraseLabel:opener?'常用开场':firstItem?commonLabel:'
 const quote=phrase||opener||firstItem;
 const countOnly=W.characters?['你在这些消息里写了',n(W.characters)+' 字']:
  W.longest?['最长的那条消息，写了',n(W.longest)+' 字']:['你单独说「谢谢」的次数',n(W.thanks)+' 次'];
-const wordTitle=phrase?`你在 <b>${n(phrase[1])} 条消息</b>里说过`:
- opener?`有 <b>${n(opener[1])} 条消息</b>这样开头`:
- !firstItem?countOnly[0]:
- useWords?`你在 <b>${n(firstItem[1])} 条消息</b>里用过这个词`:`这个字，你写了 <b>${n(firstItem[1])} 次</b>`;
-if(writingData)add('words',wordLabel,wordTitle,hero(quote?quote[0]:countOnly[1])+'<div class="quote-space" aria-hidden="true"></div>'+habits());
+const wordTitle=quote?wordLabel:countOnly[0];
+// The first reviewed phrase stays attached to its own count, even when the
+// editorial order differs from the frequency ranking.
+const quoteFrequency=quote?n(quote[1])+' '+(phrase||opener?'条消息':commonUnit):'';
+const featuredWords=quote?quote[0]:countOnly[1];
+function speechLines(text){
+ const chars=Array.from(text);
+ if(chars.length<=8)return [text];
+ const cut=Math.ceil(chars.length/2);
+ return [chars.slice(0,cut).join(''),chars.slice(cut).join('')];
+}
+if(writingData)add('words',wordLabel,wordTitle,hero(featuredWords)+'<div class="quote-space" aria-hidden="true"></div>'+habits());
 // The public cloud contains aggregate labels and unique-person counts only.
 const shared=P.companyLanguage;
 const sharedKinds=Object.entries({topics:'年度话题',phrases:'年度口头禅'}).filter(([kind])=>shared?.[kind]?.length);
@@ -327,7 +388,7 @@ if(sharedKinds.length){
 }
 const pleas=[
  ['holiday','想多休几天','工作强度太大了，希望多休几天假'],
- ['models','想换个模型','公司内 AI 太蠢了，希望合理引入 ChatGPT、cl**de'],
+ ['models','想用全球旗舰模型','O 社、A 社、G 社、X 社，<span class="model-request">能不能都合理引进来？</span>'],
  ['token','想要无限额度','Token 根本不够用，强烈要求取消额度限制！']
 ];
 add('voice','用户年度心声','哪句说中了你？',annualVoice.summary(),annualVoice.options(pleas));

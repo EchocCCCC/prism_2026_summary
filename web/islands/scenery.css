@@ -60,6 +60,9 @@
  position:absolute;z-index:3;transform:translate(-50%,-50%);font:700 8.2cqw/1.1 var(--sans);white-space:nowrap;color:#123e74
 }
 .in-transit-ink{opacity:var(--flyover,0)}
+.prop-words .in-transit-ink{display:flex;flex-direction:column;justify-content:center;text-align:center;white-space:pre;line-height:1.2}
+.prop-words .in-transit-ink .quote-frequency{font-size:4.8cqw}
+.prop-words .in-transit-ink .saying-rank{font-size:3.78cqw}
 #island-set[data-location=lighthouse] .set-planks{top:-3%}
 .set-beacon{position:absolute;overflow:hidden}
 #island-set .set-beacon img{height:auto}

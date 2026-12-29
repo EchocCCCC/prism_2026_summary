@@ -233,7 +233,32 @@
 #stage .later b{color:var(--accent);font-weight:700;white-space:nowrap}
 
 /* The quote stays on the loudspeaker illustration. Its supporting figures follow. */
-#stage .habits{margin-top:2.1em}
+/* Keep the featured saying and its count inside the embroidered balloon.
+   Use the print box for the caption size, independent of phrase length. */
+[data-page=words] #stage .mount:has(.saying-rank){overflow:visible}
+[data-page=words] .print:has(.quote-frequency){container-type:size}
+.quote-frequency{
+ display:flex;align-items:center;justify-content:center;gap:.56em;
+ color:#a83416;font:680 clamp(11px,min(7.5cqw,17.8cqh),45px)/1.35 var(--sans);
+ padding-top:.25em;letter-spacing:.035em;font-variant-numeric:tabular-nums;
+}
+.saying-rank{
+ --fabric:#ffce69;display:inline-flex;position:relative;align-items:center;justify-content:center;
+ width:4.45em;height:1.82em;flex:none;align-self:center;white-space:nowrap;
+ background:linear-gradient(#fff4,transparent 70%,#71390516),repeating-linear-gradient(52deg,#fff2 0 1px,transparent 1px 3px),var(--fabric);
+ color:#122d4b;font:800 max(11px,.77em)/1 var(--sans);letter-spacing:.055em;font-variant-numeric:tabular-nums;
+ clip-path:polygon(0 0,100% 0,93% 50%,100% 100%,0 100%,7% 50%);pointer-events:none
+}
+.saying-rank:before{
+ content:"";position:absolute;inset:.16em .29em;border-block:1px dashed #23365455
+}
+.saying-rank.rank-1{position:absolute;left:50%;top:min(-26%,calc(-.91em - 4px));transform:translate(-50%,-50%);font-size:clamp(12px,14cqh,28px)}
+.saying-rank.rank-2{--fabric:#bddef9}
+.saying-rank.rank-3{--fabric:#ffb88e}
+.quote-frequency:before,.quote-frequency:after{
+ content:"";width:1.15em;border-top:max(1px,.07em) solid currentColor;opacity:.63
+}
+#stage .habits{margin-top:1.45em}
 #stage .habits h2{display:flex;align-items:center;gap:.78em;font:650 .94em/1.35 var(--sans);letter-spacing:.11em;color:var(--accent)}
 #stage .habits h2:after{content:"";flex:1;border-top:1px dashed var(--line)}
 #stage .habits dl{display:flex;margin:.88em 0 0;font-size:1em}
@@ -346,17 +371,15 @@
 }
 
 /* The most frequent saying stays in the illustration. The remaining lines are captions. */
-#stage .other-phrases{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.52em 1em;margin-bottom:1.58em}
+#stage .other-phrases{display:grid;gap:.68em;margin-bottom:1.4em}
 #stage .more-sayings{display:inline-flex;align-items:center;gap:.4em;font:600 max(12px,.87em)/1.5 var(--sans);color:var(--accent);margin:-.6em 0 .8em}
 #stage .more-sayings svg{width:1.28em;height:1.28em}
 #stage .more-sayings:hover{text-decoration:underline}
-#stage .other-phrases div{display:flex;flex-direction:column;gap:.21em}
-#stage .other-phrases strong{font:600 1.24em/1.4 var(--sans);color:#104787;margin-left:-.5em}
-#stage .other-phrases span{color:var(--muted);font-weight:520;font-size:.88em}
-#stage .other-phrases.long{grid-template-columns:1fr}
-#stage .other-phrases.long div{flex-direction:row;justify-content:space-between;align-items:baseline}
-#stage .other-phrases.long strong{font-size:1.08em}
-#stage .other-phrases.long span{flex:none}
+#stage .other-phrases div{display:flex;align-items:center;gap:.65em}
+#stage .other-phrases div:before{content:"";order:1;flex:1;border-top:1px dotted var(--line);align-self:center}
+#stage .other-phrases strong{font:600 1.24em/1.4 var(--sans);color:#104787;text-indent:-.5em}
+#stage .other-phrases .phrase-count{order:2;flex:none;font:600 .98em/1.4 var(--sans);font-variant-numeric:tabular-nums;color:var(--accent)}
+#stage .other-phrases.long strong{font-size:1.08em;overflow-wrap:anywhere}
 #stage .common-chars{display:flex;justify-content:space-between;gap:.6em;margin-top:.68em}
 #stage .common-chars span{color:var(--muted);font-size:.93em;white-space:nowrap}
 #stage .common-chars strong{font:650 1.52em/1.3 var(--sans);color:var(--accent);margin-right:.14em}
@@ -378,7 +401,7 @@
 }
 @media(max-height:680px){
  #stage .other-phrases{margin-bottom:.81em;gap:.32em .5em}
- #stage .other-phrases div{gap:0}
+ #stage .other-phrases div{gap:.42em}
  #stage .other-phrases strong{font-size:1.1em}
  #stage .common-chars{margin-top:.41em}
  #stage .common-chars+dl{padding-top:.54em}
@@ -389,4 +412,28 @@
  body[data-page=words] #stage .other-phrases{margin-bottom:.54em}
  body[data-page=words] #stage .habits{margin-top:.8em}
  body[data-page=words] #stage .chapter{margin-bottom:.65em}
+}
+
+/* The holidays marked on the beach calendar. */
+body[data-page=rest] #stage .holidays{gap:.42em .46em}
+body[data-page=rest] #stage :is(.holidays span,.holiday-stamp){
+ display:inline-block;padding:.16em .5em;border:1px solid #2168a184;
+ border-radius:.4em;background:#f6fcffce;box-shadow:inset 0 -2px #cee4f57a;
+ font-weight:600;line-height:1.42;color:#0a518b;
+}
+@media(max-aspect-ratio:11/10){
+ body[data-page=rest] #stage .holidays{gap:.35em .29em;font-size:clamp(12px,3.32vw,21px)}
+ body[data-page=rest] #stage .holidays span{padding:.14em .35em}
+}
+@media(max-width:350px){
+ body[data-page=rest] #stage .holidays{column-gap:.16em}
+ body[data-page=rest] #stage .holidays span{padding-inline:.23em}
+}
+@media(max-height:660px) and (max-aspect-ratio:11/10){
+ body[data-page=rest] #stage .holidays{margin-top:.4em}
+ body[data-page=rest] #stage .day-notes{margin-top:.4em;padding-top:.4em}
+ body[data-page=rest] #stage .day-note{line-height:1.35}
+ body[data-page=rest] #stage .island-total .figure strong{font-size:min(4.5em,17vw,8.2dvh)}
+ body[data-page=rest] #stage .actions{margin-top:.35em}
+ body[data-page=rest] #stage .actions button{background:#e4f6ffed;box-shadow:0 0 .65em .3em #e4f6ffed}
 }

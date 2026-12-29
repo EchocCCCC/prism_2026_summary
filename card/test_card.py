@@ -51,7 +51,7 @@ class FeishuTests(unittest.TestCase):
         self.assertNotIn('voice_gallery', dumps(card))
         requests = panels_in(voice)
         self.assertEqual(list(requests), ['panel_cheer_' + k for k in COMICS])
-        for name, topic in zip(COMICS, ['多休几天假', 'ChatGPT、cl**de', '取消额度限制']):
+        for name, topic in zip(COMICS, ['多休几天假', 'O 社、A 社、G 社、X 社，能不能都合理引进来？', '取消额度限制']):
             row = requests['panel_cheer_' + name]
             self.assertFalse(row['expanded'])
             label = row['header']['title']['content']

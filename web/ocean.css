@@ -73,15 +73,6 @@
 .bottle-note small{display:block;color:#517181;font-size:14px;margin-top:.18em}
 .bottle-note p{font-size:17px;line-height:1.87;border-top:1px dashed #a8815c7d;margin:1.25em 0 0;padding-top:1.1em}
 .bottle-note span{display:table;margin:1.4em 0 0 auto;padding:.19em .5em;border:2px solid currentColor;font-size:14px;color:#b83e21;rotate:-5deg;font-weight:700}
-/* Counts remain printed, including the 12 monthly totals and both halves of a day. */
-#stage .chart .route b{font-size:clamp(10px,min(1.02vw,1.6dvh),19px);line-height:1.25;font-weight:650;bottom:calc(var(--h) + 7px)}
-#stage .hours{font-size:max(13px,.86em)}
-#stage .dial-series{display:flex;gap:.21em;margin:.51em 0;font-variant-numeric:tabular-nums}
-.dial-series div{display:grid;flex:1;min-width:0;place-items:center;gap:.28em}
-.dial-series small{color:var(--muted);font-size:.84em}
-.dial-series b{display:block;width:100%;border-radius:3px;background:color-mix(in srgb,var(--accent) calc(3% + 27% * var(--q)),transparent);text-align:center;font-size:.88em;padding:.17em 0;line-height:1.4}
-.dial-series .high b{color:var(--paper);background:var(--accent)}
-[data-theme=midnight] .dial-series .high b{color:#142441}
 @media(max-width:1100px){
  .post-groups .postal-legend{flex-basis:100%}
 }
@@ -96,7 +87,6 @@
  .postal-legend{gap:.42em;font-size:max(12px,.78em)}
  .sea-post{padding-bottom:44px}
  .bottle-note p{font-size:16px}
- #stage .chart .route b{font-size:min(3vw,14px)}
 }
 #paper.mail-dialog .heading{position:relative;justify-content:space-between}
 #paper.mail-dialog .uncork{position:absolute;right:69px;top:23px;width:60px;background-size:300% 200%;rotate:-7deg}
@@ -112,7 +102,6 @@
  .mention-days{padding-right:12vw;gap:.4em}
 }
 @media(max-width:374px){
- #stage .chart .route b{font-size:10px}
  .postal-legend{flex-direction:column;align-items:flex-start;gap:.25em}
  #stage .ocean-title h1{font-size:21px}
 }

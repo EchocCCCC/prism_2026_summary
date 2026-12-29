@@ -7,10 +7,6 @@ const sheet=document.createElement('style');
 sheet.textContent=(art.bottles?'.sea-post .sewn{background-image:url("'+art.bottles+'")}':'')+
  '#peek .scene-medal .panel img{content:url("'+art.shores.treasure+'");object-fit:contain;background:linear-gradient(#acf 0%,#d8faff 65%,#28b6d3 66%)}';
 document.head.append(sheet);
-if(!afterHours&&byId('clock')){
- art.daydesk=art.shores.daydesk;
- scenes.clock=['daydesk','paper'];
-}
 for(const [id,name] of [['rest','休息日'],['medal','宝藏岛'],['peak','消息高峰'],['clock','消息时刻'],['compass','一周节奏'],['habit','每月消息']]){
  const item=byId(id);
  if(!item)continue;
@@ -52,16 +48,6 @@ function locate(node,x,y,w,h){
 }
 function extras(id){
  updatePlaces(id);
- if(id==='clock'&&!afterHours){
-   const stamp=stage.querySelector('.print');
-   for(const [prop,value] of Object.entries({'--cx':'50%','--cy':'16.9%','--fw':'46%','--fh':'15%'}))stamp.style.setProperty(prop,value)
-   fitStamp()
- }
- if(id==='rest'){
-   const seat=stage.querySelector('.mount');
-   seat.querySelector('.play-drawing')?.remove();
-   seat.querySelector('.play-computer').append(img.laptop.cloneNode());
- }
  if(id==='medal'){
    const prose=stage.querySelector('.prose'),collect=stage.querySelector('.ks-gold');
    const label=document.createElement('button');
@@ -113,6 +99,22 @@ function rest(){
  lensLabel();key.update(id);measure();still(clock());
  if(ocean&&effects)request=requestAnimationFrame(idle)
 }
+// A panel arrives halfway through the pan. Start its figures during the
+// final approach, keeping each plot, axis and label in one stationary layer.
+function revealData(remaining){
+ const groups=stage.querySelectorAll([
+   '.story > :not(.courses,.habits,.quote-space)', '.courses > *', '.habits > *',
+   '.prose > .scope', '.actions:not(:empty)', '.ocean-title > p', '.mention-days',
+   '.sea-chart', '.post-groups > *'
+ ].join(','));
+ const start=max(0,remaining-330);
+ groups.forEach((part,i)=>{
+   part.animate([{opacity:0},{opacity:1}],{
+     id:'data-entry',duration:540,delay:start+min(i,3)*90,
+     easing:'cubic-bezier(.25,.1,.3,1)',fill:'backwards'
+   });
+ });
+}
 function mount(id,changing=false){
  if(dialog.open)dialog.close();
  stage.inert=false;
@@ -122,26 +124,28 @@ function mount(id,changing=false){
  extras(id);measure();
  if(id==='first'&&earlyMeet)unfoldPass();
  if(changing){
-   stage.inert=true;stage.style.opacity='0';world.style.opacity='0'
+   stage.inert=true;stage.style.opacity='0';world.style.opacity='0';
+   if(effects&&flight)revealData(flight.ms-when)
  }
 }
 function voyageSpec(from,to){
  const leg=passage(from,to),opening=from==='cover';
  if(opening)leg.from={name:'',key:'sea',day:1};
  const local=!opening&&leg.from===leg.to;
- const start=near>0?departAt:154;
+ const timing=opening?openingTiming:crossingTiming;
+ const start=near>0?timing.depart:154;
  const desk=local&&near===1&&byDesk(from)&&byDesk(to);
  const lineup=sceneGroups[leg.from.key]||baySpots;
  const span=abs(lineup.indexOf(from)-lineup.indexOf(to));
- return {from,to,leg,local,desk,opening,start,initial:near,
-   ms:local?(near===0?changeMS:span===2?1480:1100):opening?1550:duration,swapped:false}
+ return {from,to,leg,local,desk,opening,start,landing:timing.land,initial:near,
+   ms:local?(near===0?changeMS:span===2?1750:1350):timing.ms,swapped:false}
 }
 function fade(v,id){
  stage.style.opacity=s(.36,.958,v);
  wash.style.opacity=live(id)?s(.27,.94,v):0;
 }
 function film(f,elapsed,wall){
- const {from,to,leg,ms,local,opening,start,initial}=f;
+ const {from,to,leg,ms,local,opening,start,landing,initial}=f;
  const ratio=clamp(elapsed/ms);
  if(f.lens){
    near=mix(initial,f.end,smoother(0,1,ratio));
@@ -167,12 +171,12 @@ function film(f,elapsed,wall){
  if(f.pass&&elapsed>=ms-215){
   f.pass.playbackRate=1.65;f.pass.play();f.pass=null
  }
- const landing=ms-(duration-arriveAt);
  const stageAge=opening?leap.board+.098:0;
- const age=mix(stageAge,leap.rest,remap(elapsed,start,landing))+max(0,elapsed-landing)/1000;
+ const phase=remap(elapsed,start,landing);
+ const age=mix(stageAge,leap.rest,opening?phase:crossingPhase(phase))+max(0,elapsed-landing)/1000;
  const r=rig(age,wall,leg);
  r.prep=remap(elapsed,start-148,start);
- near=f.swapped?smoother(landing+(closeAt-arriveAt),ms,elapsed):initial*(1-smoother(0,start,elapsed));
+ near=f.swapped?smoother(landing+afterLanding,ms,elapsed):initial*(1-smoother(0,start,elapsed));
  fade(near,id);
  frame(r,id,near,false);
  if(!opening)key.move(from,to,along(r.t))

@@ -1,6 +1,13 @@
-// The time of impact is independent of the camera. The last beat of either
-// crossing belongs to the destination. t is in ms, rig.age in stage seconds.
-const arriveAt=1490, closeAt=1510, departAt=326;
+// Real time in ms. Leave the opening on its own clock so a slower passage
+// doesn't delay boarding. The stage age for jumping and rowing is in seconds.
+const crossingTiming={ms:4200,depart:620,land:3370};
+// Spend the extra time on the water. The curve is monotone, with no stop
+// at its midpoint. The camera, oars, wake and chart use the same clock.
+function crossingPhase(u){
+ return u+.36*(u-ease(u));
+}
+const openingTiming={ms:1550,depart:326,land:1140};
+const afterLanding=20;
 let beachTop=0;
 function beachLens(r,near){
  r.near=near;

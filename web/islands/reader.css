@@ -38,12 +38,17 @@
 @media(hover:hover){
  [data-page=medal] #stage .actions .pick:hover{scale:1;background:#07356c}
 }
-[data-page=rest] #stage .mount .play-computer{inset:0;width:100%;height:100%;border-radius:10%}
-.play-computer>img{width:100%;height:auto;transform-origin:50% 91%;filter:drop-shadow(1px 3px 2px #5c331c60);transition:transform .32s ease}
-[data-holiday=closed] .play-computer img,[data-holiday=gone] .play-computer img{transform:perspective(250px) rotateX(-83deg)}
-[data-holiday=gone] .play-computer img{transform:translateY(26%) rotate(3deg) scale(.75,.14)}
+/* Leave a separate tap target on the keyboard side of the 24px U patch. */
+[data-page=rest] #stage .mount .play-computer{
+ inset:50% 0 auto auto;translate:0 -50%;width:calc(100% + 24px);height:max(100%,44px);border-radius:10%;
+}
+[data-page=rest] #stage .mount .play-drawing{overflow:visible;filter:drop-shadow(1px 3px 2px #5c331c60)}
 [data-page=rest] #stage .mount .thread-u{left:58.6%;top:48%;width:max(24px,26%);height:auto;aspect-ratio:1;pointer-events:auto}
-[data-page=rest] .mount .play-ping{left:55%;bottom:94%;font-size:clamp(12px,1.21vw,18px)}
+[data-page=rest] .mount .play-ping{
+ left:auto;right:10%;bottom:100%;border-radius:1em 1em .14em 1em;
+ font-size:clamp(12px,1.21vw,18px);transform-origin:90% 100%;
+}
+[data-page=rest] .mount[data-holiday=gone] .play-ping{bottom:47%}
 [data-page=rest] #stage .mount .thread-u[aria-pressed=true]{pointer-events:none}
 [data-page=rest] .play-ping:empty{display:none}
 @media(max-aspect-ratio:11/10){
@@ -78,4 +83,3 @@
  #shore-view{font-size:12px;height:30px}
  .reading #stage{height:calc(100% - 52px)}
 }
-@media(prefers-reduced-motion:reduce){.play-computer>img{transition:none}}

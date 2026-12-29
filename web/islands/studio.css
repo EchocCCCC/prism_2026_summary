@@ -14,6 +14,9 @@ body.awake #long-desk{visibility:hidden}
 body.awake #long-desk~.land{visibility:visible}
 /* Keep the native figure available to screen readers alongside the chart. */
 body[data-island=work] #stage .mount .print{clip-path:inset(50%);pointer-events:none}
+/* Let the U take taps above the night-time coffee button, only on the patch. */
+body[data-island=work][data-page=clock] #stage .mount{z-index:2}
+body[data-island=work][data-page=clock] #stage .thread-u{width:max(44px,10%)}
 #long-desk>*{position:absolute;top:0;left:0;transform-origin:0 0}
 #long-desk img{display:block;user-select:none;width:100%;height:100%;object-fit:contain}
 #long-desk .bay-shore{bottom:0;background:#091e42}
@@ -78,6 +81,18 @@ body[data-island=work] #stage .mount .print{clip-path:inset(50%);pointer-events:
 .bell-ink{left:50%;top:66.5%;font-size:9.4cqw;transform:translate(-50%,-50%)}
 .desk-station time{top:-6%;left:55%;transform:translate(-50%,-100%);font:750 14.4cqw/1 var(--digits);color:#ffdc89;letter-spacing:.03em;text-shadow:0 2px 4px #000b17}
 #long-desk.day-stop .desk-station time{color:#082e60;text-shadow:0 2px 6px #fff9e8;letter-spacing:.01em}
+@media(min-aspect-ratio:11/10) and (max-height:560px){
+ body.reading[data-page=clock] #stage{height:100%}
+ body[data-page=clock]:not(.awake) #stage .lamp{width:43vw;right:8vw;padding-bottom:2dvh}
+ body[data-page=clock]:not(.awake) #stage .lamp span{font-size:14px}
+}
+/* Let the window light change without moving the camera. During a pan the
+   continuous desk animation sets those values itself. */
+@media(prefers-reduced-motion:no-preference){
+ body[data-page=clock]:not([data-sailing]) #long-desk :is(.bay-shore img,.bay-stars,.lamp-pool,.bay-paper.evening),
+ body[data-page=clock]:not([data-sailing]) #long-desk .bay-shore:after{transition:opacity .36s ease}
+ body[data-page=clock]:not([data-sailing]) #long-desk :is(.bay-glass,.bay-table,.bay-edge){transition:filter .36s ease}
+}
 .bay-paper{
  --wash:226 243 255;
  background:linear-gradient(90deg,rgb(var(--wash)) 1%,rgb(var(--wash)) 38%,rgb(var(--wash) / .988) 42%,rgb(var(--wash) / .86) 45%,rgb(var(--wash) / .04) 54%,transparent 56%);

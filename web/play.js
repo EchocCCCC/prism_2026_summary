@@ -27,24 +27,24 @@ function bindPlay(id){
  if(id==='people'){
    // Follow the sewn paper boats, from the captain's pier to the horizon.
    const boats=[[445,867,171],[155,817,130],[338,645,93],[626,690,86],[739,582,53],[620,533,48],[451,533,48]];
-   const sea=button(seat,'play-fleet','点亮纸船，全船护送',()=>{
+   let dim;
+   button(seat,'play-fleet','点亮纸船',()=>{
+     clearTimeout(dim);
      replay(seat);
-     caption.textContent='全船护送';
+     caption.textContent=nearby?'原来你也在呀':'收到啦';
+     dim=setTimeout(()=>{seat.classList.remove('performing');caption.textContent=''},4400);
    });
-   sea.title='点亮纸船';
    const caption=announce(seat,'play-escort');
    drawing(seat,`<defs>
      <radialGradient id="harbor-glow"><stop stop-color="#fff7a2"/><stop offset=".44" stop-color="#ffc142" stop-opacity=".49"/><stop offset="1" stop-color="#ffad0c" stop-opacity="0"/></radialGradient>
    </defs>
    ${boats.map(([x,y,r],i)=>`<g transform="translate(${x} ${y}) scale(${r/100})">
       <g class="play-beacon" style="--delay:${i*.19}s">
-       <ellipse rx="124" ry="96" fill="url(#harbor-glow)"/>
+       <ellipse rx="79" ry="62" fill="url(#harbor-glow)"/>
        <path d="M-78 59q70-17 151-2m-117 12q42-6 79-3" fill="none" stroke="#fff4ba" stroke-width="4" stroke-dasharray="14 8 23 9" stroke-linecap="round"/>
-       <g transform="translate(-21 -7) scale(.72)">${star}</g>
+       <g transform="translate(-9 -6) scale(.57)">${star}</g>
       </g>
    </g>`).join('')}
-   <path class="play-signal" fill="none" stroke="#fff8d4" stroke-width="12" stroke-linecap="round" stroke-dasharray="4 22"
-    d="M304 445Q361 478 484 433T627 377"/>
    `);
  }
  if(id==='clock'&&afterHours){
@@ -71,9 +71,21 @@ function bindPlay(id){
    <path class="play-steam" d="M947 824c-11-79 134-137 61-226-37-49-126-43-100-120q18-50 67 4c58-88 155 22-6 86" fill="none" stroke="#fff1c8" stroke-width="11" stroke-linecap="round" pathLength="1"/>`);
  }
  if(id==='rest'){
-   // The laptop pivots on its hinge. The cloth, water and hammock behind
-   // it use the very same stitches and stay still when the laptop leaves.
-   drawing(seat,`<defs>
+   // The voyage has a standalone cutout. In the regular edition the
+   // laptop belongs to the beach illustration, so first fill the area behind it.
+   const island=art.shores?.laptop;
+   if(island){
+    drawing(seat,`<defs>
+      <clipPath id="play-lid"><path d="M68 281 99 53Q103 27 127 22L426 1Q461 0 460 35L423 244Q420 267 399 273L83 306Q64 304 68 281Z"/></clipPath>
+      <linearGradient id="keyboard" x2="0" y2="1"><stop stop-color="#f7f0de"/><stop offset="1" stop-color="#b6c4d1"/></linearGradient>
+     </defs>
+     <g class="play-laptop">
+      <path d="M5 228L343 194 413 255Q418 269 398 273L83 304Q71 306 61 297L4 244Q0 239 5 228Z" fill="#7689a1"/>
+      <path d="M7 226L343 192 411 255 75 293Z" fill="url(#keyboard)" stroke="#e6e8e4" stroke-width="6" stroke-linejoin="round"/>
+      <path d="M35 236l294-30m-282 42 294-30m-282 42 294-30m-282 42 294-30" stroke="#8393a9" stroke-width="8" stroke-dasharray="20 4"/>
+      <g class="play-lid"><image href="${island}" clip-path="url(#play-lid)" width="460" height="307"/></g>
+     </g>`,'460 307');
+   }else drawing(seat,`<defs>
      <image id="play-cove" width="1672" height="941" href="${art.cove}"/>
      <clipPath id="play-lid"><path d="M1164 657l25-102q3-12 16-13l107-10q16-2 13 14l-27 90q-38 19-126 31-12 1-8-10"/></clipPath>
      <clipPath id="play-base"><path d="M1102 662q0-8 9-9l81-10 75-2q-99 38-165 21"/></clipPath>
@@ -86,48 +98,68 @@ function bindPlay(id){
    <g class="play-scenery">
     <g clip-path="url(#play-gap)">
      <use href="#play-cove" x="620" style="filter:brightness(.90) saturate(1.3)"/>
-     <g clip-path="url(#play-rope)"><use href="#play-cove" transform="translate(-939 157) scale(1.6 .78)"/></g>
+     <g clip-path="url(#play-rope)"><use href="#play-cove" transform="translate(-887 -85) scale(1.6 1.2)"/></g>
      <g clip-path="url(#play-chest)"><use href="#play-cove" transform="translate(-475 -695) scale(1.5 2.1)"/></g>
      <g clip-path="url(#play-edge)"><use href="#play-cove" transform="translate(2215 -173) scale(-1 1.318)"/></g>
     </g>
     <g class="play-laptop">
+     <path d="M1104 656L1236 623 1296 633Q1242 656 1167 666L1104 661Z" fill="#8a8590"/>
      <use href="#play-cove" clip-path="url(#play-base)"/>
      <g class="play-lid"><use href="#play-cove" clip-path="url(#play-lid)"/></g>
     </g>
     <g class="play-shades" clip-path="url(#play-eyes)"><use href="#play-cove" y="-91" x="17"/></g>
-    <g class="play-splash" fill="none" stroke-linecap="round" stroke="#fcfff8">
-     <ellipse cx="677" cy="644" rx="84" ry="16" stroke-width="6" stroke-dasharray="39 9"/>
-     <path d="M662 628q-36-67-65-50m78 35q-7-92 16-106m-41 128-54-17m103 0q12-34 43-43" stroke-width="10"/>
-    </g>
     <g class="play-snooze" fill="#fff9cf" stroke="#14619a" stroke-width="6" paint-order="stroke" font-family="Georgia,serif" font-weight="bold" transform="rotate(-12 1159 403)">
       <text x="1165" y="412" font-size="38">z</text><text x="1190" y="387" font-size="47">Z</text><text x="1220" y="353" font-size="58">Z</text>
     </g>
    </g>`,'1672 941');
-   let taps=0,reply;
-   const sticker=seat.querySelector('.thread-u'),note=announce(seat,'play-ping');
-   const laptop=button(seat,'play-computer','合上电脑，放个假',()=>{
-     clearTimeout(reply);
-     taps=(taps+1)%4;
-     const gone=taps===3;
-     note.textContent='';
-     seat.dataset.holiday=taps?'closed':'';
-     if(sticker)sticker.hidden=!!taps;
-     laptop.title=['合上电脑，放个假','再合一次','这回彻底下线','再玩一次'][taps];
-     laptop.setAttribute('aria-label',laptop.title);
-     if(!taps)return;
-     if(gone){
-       seat.dataset.holiday='gone';
-       reply=setTimeout(()=>{if(note.isConnected)note.textContent='已离线'},effects?960:0);
-     }else{
-       reply=setTimeout(()=>{
-         if(!seat.isConnected)return;
-         seat.dataset.holiday='ping';
-         if(sticker)sticker.hidden=false;
-         note.textContent=taps===1?'在吗？':'就一个小问题';
-       },effects?1450:400);
+   // Project the rotating lid about its fixed hinge. Each illustration
+   // supplies the hinge origin, hinge axis and open / shut edge vectors.
+   const [x,y,h,k,u,v,a,b]=island?[74,293,337,-35,33,-264,-67,-68]:[1166,662,132,-26,25,-111,-61,-13];
+   const area=h*v-k*u,offset=k*x-h*y;
+   const lid=seat.querySelector('.play-lid'),sticker=seat.querySelector('.thread-u');
+   const note=announce(seat,'play-ping');
+   let taps=0,reply,frame,opening=1;
+   function swing(target,finish){
+     cancelAnimationFrame(frame);
+     const start=performance.now(),from=opening;
+     const duration=effects?Math.abs(target-from)*420:0;
+     function step(now){
+       if(!seat.isConnected)return;
+       const p=duration?Math.max(0,Math.min(1,(now-start)/duration)):1;
+       opening=from+(target-from)*(.5-.5*Math.cos(p*Math.PI));
+       const angle=opening*Math.PI/2,up=Math.sin(angle)-1,down=Math.cos(angle);
+       // A point at signed distance zero from the hinge stays fixed.
+       const dx=(a*down+u*up)/area,dy=(b*down+v*up)/area;
+       lid.setAttribute('transform','matrix('+[1-k*dx,-k*dy,h*dx,1+h*dy,offset*dx,offset*dy].join(' ')+')');
+       if(p<1)frame=requestAnimationFrame(step);
+       else finish();
      }
+     step(start);
+   }
+   function open(){
+     seat.dataset.holiday='opening';
+     swing(1,()=>{
+       seat.dataset.holiday=taps?'ping':'';
+       if(sticker)sticker.hidden=false;
+       note.textContent=['','在吗？','就一个小问题'][taps];
+     });
+   }
+   const laptop=button(seat,'play-computer','合上电脑',()=>{
+     clearTimeout(reply);
+     $('note').hidden=true;
+     taps=(taps+1)%4;
+     note.textContent='';
+     const label=['合上电脑','再合一次','再合一次','打开电脑'][taps];
+     laptop.setAttribute('aria-label',label);
+     if(matchMedia('(hover:none)').matches)laptop.title=label;
+     if(!taps){open();return}
+     if(sticker)sticker.hidden=true;
+     seat.dataset.holiday=taps===3?'gone':'closed';
+     swing(0,()=>{
+       if(taps===3)note.textContent='休假中';
+       else reply=setTimeout(open,930);
+     });
    });
-   laptop.title='合上电脑，放个假';
  }
  if(id==='words'&&phrases.length){
    // The stage never replaces the phrase or count with the reaction.

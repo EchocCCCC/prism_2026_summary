@@ -4,17 +4,18 @@ const effects=!matchMedia('(prefers-reduced-motion: reduce)').matches;
 let at=0, playing=false, canAuto=true, flipTimer=0, notifyTimer;
 
 const world=$('world'),peek=$('peek'),mobile=matchMedia('(max-aspect-ratio: 11/10)');
+if(P.demo)$('demo').textContent='模拟数据';
 const cover=`<div class="hero"><div class="cover-text">
- <div class="edition"><i></i> <span>2026</span> 个人年度报告 <i></i></div>
- <h1><img src="${art.title}" alt="航海日志"></h1>
+ ${opening.querySelector('.cover-text').innerHTML}
  <p>${P.weeks>1?'最长连续使用 <b>'+n(P.weeks)+' 周</b>，周周见':'今年，我们从'+esc(P.yearPort)+'出发'}</p>
  </div>${act('start','<kbd>Enter ↵</kbd> 开船','start')}</div>`;
-const afterHours=nightHours;
+let clockChoice='late',afterHours=darkAt(P.late);
+if(art.shores?.daydesk)art.daydesk=art.shores.daydesk;
 // Each background uses picture coordinates. Values are rendered as live type in the illustration.
 // Each scene uses a full original. Alternative views are separate files.
 const scenes={
  cover:['surf','sky'],first:['pier','sky'],ports:['deck','sky'],habit:['diary','paper'],
- compass:['alarms','paper'],clock:afterHours?['watchlight','midnight']:['alarms','paper'],rest:['cove','sky'],
+ compass:['alarms','paper'],clock:clockScene(),rest:['cove','sky'],
  peak:['inbox','paper'],people:['flotilla','sky'],record:['ascent','sky'],topics:['stargaze','midnight'],company:['postsea','sky'],
  words:['airwaves','sky'],voice:['pinboard','sky'],letter:['letterdesk','sand'],medal:['laurels','sky']
 };
@@ -40,7 +41,7 @@ function hang(item){
   ports:[77.9,39.6,23.6,24.4,0,'全年',''],
   habit:[56,42,39.3,33,0,'最长连续使用',''],
   compass:[49.6,65.2,29,14.6,0,'',''],
-  clock:afterHours?[50,16.8,70,18.5,0,'','']:[49.6,65.2,30,14.6,0,'',''],
+  clock:afterHours?[50,16.8,70,18.5,0,'','']:[50,16.9,46,15,0,'',''],
   peak:[52.2,66.2,46,31.8,0,'单日最多',P.peakDay],
   words:[47.7,22.6,71,23.7,-1,'','']
  };
@@ -50,11 +51,15 @@ function hang(item){
  seat.querySelector('.inked').append(fig);
  const word=fig.querySelector('strong');
  if(id==='words'){
-   const chars=Array.from(word.textContent);
-   if(chars.length>8){
-     const cut=Math.ceil(chars.length/2);
-     word.replaceChildren(chars.slice(0,cut).join(''),document.createElement('br'),chars.slice(cut).join(''));
+   if(phrase)seat.querySelector('.print').insertAdjacentHTML('beforeend',sayingRank(1));
+   if(quoteFrequency){
+     const caption=document.createElement('span');
+     caption.className='quote-frequency';
+     caption.textContent=quoteFrequency;
+     seat.querySelector('.stamp').append(caption);
    }
+   const lines=speechLines(word.textContent);
+   if(lines.length>1)word.replaceChildren(lines[0],document.createElement('br'),lines[1]);
  }
 }
 function setScene(id,instant){
@@ -120,7 +125,10 @@ function message(txt){
  notifyTimer=setTimeout(()=>$('note').hidden=true,2300)
 }
 function sound(want){
- playing=VoyageSound.set(want);
+ playing=VoyageSound.set(want,()=>{
+   sound(false);
+   message('当前浏览器暂时无法播放音乐')
+ });
  $('sound').setAttribute('aria-pressed',String(playing));$('sound').setAttribute('aria-label',playing?'暂停音乐':'开启音乐');
  if(want&&!playing)message('当前浏览器暂时无法播放音乐')
 }
@@ -141,6 +149,11 @@ const stitches={
  rest:['电脑贴纸',77.05,61.0],
  peak:['信箱',91,77.3]
 };
+// Only the island desk has a stitched U. Both hours share the same laptop.
+if(art.studio?.dutyplace){
+ stitches.habit=['笔筒',89.4,87.8];
+ stitches.clock=['工位电脑',49.5,79.8];
+}
 const foundStitches=new Set();
 const stitchCount=pages.filter(page=>stitches[page.id]).length;
 // Take the starting position from the stitched badge in the current orientation.
@@ -161,27 +174,29 @@ function zoomPass(button,expanded){
  button.setAttribute('aria-pressed',String(expanded));
  button.title=expanded?'缩小工牌':'放大工牌';
 }
+function mountStitch(seat,id){
+ const [label,x,y,mx=x,my=y]=stitches[id];
+ const pin=document.createElement('button');
+ pin.type='button';pin.className='thread-u';pin.dataset.stitch=id;
+ pin.style.cssText='--x:'+x+'%;--y:'+y+'%;--mx:'+mx+'%;--my:'+my+'%';
+ pin.setAttribute('aria-label',label+'上的 U');
+ pin.setAttribute('aria-pressed',String(foundStitches.has(id)));
+ pin.onclick=()=>{
+   if(id==='first'&&earlyMeet){
+     zoomPass(stage.querySelector('.boarding-pass'),false);
+     unfoldPass();
+   }
+   foundStitches.add(id);
+   pin.setAttribute('aria-pressed','true');
+   message(foundStitches.size===stitchCount?'U 都找齐了！去'+byId('medal').label+'领「联合寻宝员」勋章吧':label+'上的 U　'+foundStitches.size+' / '+stitchCount);
+ };
+ seat.append(pin);
+ return pin;
+}
 function bindIllustration(id){
  const seat=stage.querySelector('.mount');
  if(!seat)return;
- if(stitches[id]){
-   const [label,x,y,mx=x,my=y]=stitches[id];
-   const pin=document.createElement('button');
-   pin.type='button';pin.className='thread-u';
-   pin.style.cssText='--x:'+x+'%;--y:'+y+'%;--mx:'+mx+'%;--my:'+my+'%';
-   pin.setAttribute('aria-label',label+'上的 U');
-   pin.setAttribute('aria-pressed',String(foundStitches.has(id)));
-   pin.onclick=()=>{
-     if(id==='first'&&earlyMeet){
-       zoomPass(stage.querySelector('.boarding-pass'),false);
-       unfoldPass();
-     }
-     foundStitches.add(id);
-     pin.setAttribute('aria-pressed','true');
-     message(foundStitches.size===stitchCount?'U 都找齐了！去年度留念领「联合寻宝员」勋章吧':label+'上的 U　'+foundStitches.size+' / '+stitchCount);
-   };
-   seat.append(pin);
- }
+ if(stitches[id])mountStitch(seat,id);
  if(id==='first'&&earlyMeet){
    const pass=stage.querySelector('.boarding-pass');
    pass.onclick=()=>zoomPass(pass,pass.getAttribute('aria-pressed')!=='true');
@@ -210,9 +225,10 @@ function go(id,instant=false){
  else if(id==='topics'||id==='company')openOcean(item);
  else{
   const showScope=id==='company'||(['topics','words'].includes(id)&&W.coverage>0&&!partialText);
+  const chapter=id==='words'&&quote?'广播站':id==='company'?'全公司':item.label;
   stage.innerHTML=`<article class="spread">
    <section class="copy"><div class="mount"></div><div class="prose">
-    <div class="chapter"><i>${pad(at)}</i><span>${id==='company'?'全公司':item.label}${showScope?' · '+textScope:''}</span></div>
+    <div class="chapter"><i>${pad(at)}</i><span>${chapter}${showScope?' · '+textScope:''}</span></div>
     <h1>${item.title}</h1>
     <div class="story">${item.body}</div>${denoted(item)}
     <div class="actions">${item.actions}</div>
@@ -221,6 +237,7 @@ function go(id,instant=false){
  }
  if(id==='voice')annualVoice.bind();
  if(id==='clock'){
+  bindClockMoments();
   if(afterHours)stage.insertAdjacentHTML('beforeend','<button class="lamp" data-act="knock" aria-label="敲一敲窗" aria-pressed="false"><span>船长，还在吗？</span></button>');
  }
  if(id==='cover')stage.insertAdjacentHTML('beforeend','<button class="ride" data-act="ride" aria-label="乘 Enter 键开船"></button>');
@@ -262,7 +279,7 @@ function fit(){
  const h=stage.clientHeight,w=stage.clientWidth,id=root.dataset.page,port=mobile.matches;
  const sizing=root.style;
  root.classList.remove('snug','crisp','tiny');
- const voice=id==='voice',clock=id==='clock'&&afterHours;
+ const voice=id==='voice',clock=id==='clock';
  const speech=port&&id==='words';
  if(speech)sizing.setProperty('--ph','0px');
  const extent=port?(id==='company'?h*.58:voice?h*.86:clock?h*.50:id==='first'?h*.52:h*.53):h*(id==='letter'?.82:.76);
@@ -288,7 +305,10 @@ function fitStamp(){
  const box=stage.querySelector('.print'),mark=box?.firstElementChild;
  if(mark){
    mark.style.fontSize='100px';
-   const approx=Math.min(box.clientWidth/Math.max(mark.scrollWidth,1),box.clientHeight/Math.max(mark.scrollHeight,1));
+   const caption=mark.querySelector('.quote-frequency');
+   const ink=caption?mark.querySelector('.inked'):mark;
+   const available=box.clientHeight-(caption?.offsetHeight||0);
+   const approx=Math.min(box.clientWidth/Math.max(ink.scrollWidth,1),available/Math.max(ink.scrollHeight,1));
    let v=Math.min(320,Math.max(10,100*approx));
    mark.style.fontSize=v+'px';
    // Some short labels have a minimum text size. Re-measure after the first fit.
@@ -307,12 +327,13 @@ function turn(step){
 }
 function startReading(){if(canAuto){sound(true);canAuto=false}helmLaunch();go('first')}
 function list(){
- pop('航海目录',act('ledger',svg('sail')+'<span>数据附页</span>'+right,'open-ledger')+'<div class="entries">'+pages.map((v,i)=>jump(v.id,'<b>'+pad(i)+'</b>'+v.label,i===at?'here':'')).join('')+'</div>'+period,'contents')
+ const musicCredit='<small class="music-credit">配乐 <a href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400037" target="_blank" rel="noopener noreferrer">Carefree · Kevin MacLeod</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a> · 首尾交叠循环</small>';
+ pop('航海目录',act('ledger',svg('sail')+'<span>数据附页</span>'+right,'open-ledger')+'<div class="entries">'+pages.map((v,i)=>jump(v.id,'<b>'+pad(i)+'</b>'+v.label,i===at?'here':'')).join('')+'</div>'+period+musicCredit,'contents')
 }
 const strips=[
  ['申请多休几天假','船长，能帮大伙儿多请几天假吗？','我只是个船长，不是董事长。<br>我的也没批。'],
- ['想用 ChatGPT 和 cl**de','公司内 AI 太蠢了，希望合理引入 ChatGPT、cl**de。船长刚盖完章，海鸥警官就到了。','等一下！我说的是合理，没说合法啊！'],
- ['Token 无限供应','周五 17:59，无限额度的金币快淹没船长了。','领导：帮我搞个 GPT 7 出来。<br>电脑上弹出「今日额度已用完」。船长问「这个弹窗，能给我留着吗？」']
+ ['想用全球旗舰模型','申请单上写着 O / A / G / X。船长刚盖完章，海鸥警官就到了。','等一下！我说的是合理，没说合法啊！'],
+ ['Token 无限供应','周五 17:59，无限额度的金币快淹没船长了。','领导说「周一要用，搞个 O 家同款！」<br>电脑上弹出「今日额度已用完」。船长问「这个弹窗，能给我留着吗？」']
 ];
 function comic(idx){
  const [name,a,b]=strips[idx];

@@ -11,7 +11,7 @@ async function run(browser){
    await p.evaluate(async()=>{await document.fonts.ready;await Promise.all([...document.images].filter(i=>i.src).map(i=>i.decode()));await new Promise(res=>requestAnimationFrame(()=>requestAnimationFrame(res)))});
    await p.screenshot({path:path.join(qa,key+'.jpg'),type:'jpeg',quality:91,...opts})
  };
- const view=async (width,height)=>{await p.setViewportSize({width,height});await p.goto(uri());await p.evaluate(()=>document.fonts.ready)};
+ const view=async (width,height)=>{await p.setViewportSize({width,height});await p.goto(uri());await p.waitForSelector('#opening',{state:'detached'});await p.evaluate(()=>document.fonts.ready)};
  const see=async id=>p.evaluate(id=>{go(id,true);fit()},id);
  const check=async id=>assert.equal(await p.getAttribute('body','data-page'),id);
  const click=async t=>p.click('[data-act="'+t+'"]');
@@ -54,7 +54,7 @@ async function run(browser){
      const fitted=getComputedStyle(img).objectFit;
      if(Math.abs(r.width/r.height-img.naturalWidth/img.naturalHeight)>.002&&
         !((panorama||preview)&&['cover','contain'].includes(fitted)))return 'stretched artwork';
-     if(id==='clock'&&name!=='alarms'){
+     if(id==='clock'&&name!=='daydesk'){
        const coffee=scene.querySelector('.tile-lamplit.coffee');
        if(!coffee||visible(coffee)!==(name==='lamplit'))return 'wrong window state';
      }
@@ -201,11 +201,31 @@ async function run(browser){
      assert.deepEqual(await assertPost(data),before,'positions changed after '+label);
    }
  };
+ // A highlighted column must use the same baseline and scale as its peers.
+ // Narrow screens can split the hours into two rows, each with its own baseline.
+ const checkBarGeometry=async()=>{
+   const issues=await p.locator('.rhythm-bars').evaluateAll(charts=>charts.flatMap(chart=>{
+     const bars=[...chart.children].map(cell=>({
+       count:Number(cell.querySelector('b').textContent.replaceAll(',','')),
+       box:cell.getBoundingClientRect(),bar:cell.querySelector('i').getBoundingClientRect(),
+       border:parseFloat(getComputedStyle(cell).borderBottomWidth)
+     }));
+     const max=Math.max(1,...bars.map(b=>b.count)),height=Math.max(...bars.map(b=>b.bar.height));
+     return bars.flatMap(({count,box,bar,border},i)=>{
+       const label=chart.className+' column '+i;
+       if(Math.abs(box.bottom-border-bar.bottom)>.2)return [label+' above baseline'];
+       if((count>0&&height===0)||Math.abs(bar.height-height*count/max)>.2)return [label+' incorrect scale'];
+       return [];
+     });
+   }));
+   assert.deepEqual(issues,[]);
+ };
  const printedCounts=async(id,values)=>{
    const monthly=id==='habit',selector=monthly?'.route > div':'.dial-series > div';
+   if(!monthly)await checkBarGeometry();
    const counts=await p.locator(selector).evaluateAll(nodes=>nodes.map(el=>{
      const value=el.querySelector('b'),tick=el.querySelector('small');
-     return [tick.textContent,value.textContent,el.classList.contains('top')||el.classList.contains('high'),
+     return [tick.textContent,value.textContent,el.classList.contains('top'),
        [value,tick].every(n=>n.checkVisibility({opacityProperty:true,visibilityProperty:true})&&n.getBoundingClientRect().width>0)];
    }));
    assert.equal(await p.locator('.route input,.hours input').count(),0);
@@ -334,7 +354,7 @@ async function run(browser){
      assert(hit,w+'px '+id+' artwork trigger covered');
    }
    if(id==='topics')await assertStars(demoText.topics);
-   if(id==='clock'||id==='habit')await printedCounts(id,id==='habit'?demo.monthCounts:demo.hourCounts);
+   if(id==='compass'||id==='habit')await printedCounts(id,id==='habit'?demo.monthCounts:demo.hourCounts);
    if(id==='company'){
      await assertPost(demoCompany);
      await capture(w+'-company');
@@ -417,29 +437,51 @@ async function run(browser){
    await assertScene(id,sceneArt[id],true);
  }
  await capture('nav');
- assert((await p.innerText('#peek')).includes('夜航船舱'));
+ assert((await p.innerText('#peek')).includes('消息时刻'));
  assert(await p.evaluate(()=>{const w=k=>document.querySelector('.stop[data-go='+k+'] i').getBoundingClientRect().width;return w('clock')>w('rest')&&w('rest')>w('habit')}));
  await p.click('.stop[data-go=clock]');await check('clock');
- await printedCounts('clock',demo.hourCounts);
+ await p.click('[data-clock-choice=early]');await assertScene('clock','daydesk');
+ await p.click('[data-clock-choice=late]');await assertScene('clock');
+ await p.click('.back');await check('compass');
+ await printedCounts('compass',demo.hourCounts);
  assert.equal(await p.locator('.dial-series b').nth(22).innerText(),'1');
  assert.equal(await p.locator('.dial-series b').nth(21).innerText(),'0');
- await p.click('.back');await check('compass');
  await p.mouse.move(0,0);await p.click('.forward');await check('clock');
  await view(390,844);
+ // Check the audio graph, including the real offline MP3 decoder, rather than only the button.
+ await p.evaluate(()=>{
+   const start=AudioBufferSourceNode.prototype.start;
+   window.scoreSources=[];
+   AudioBufferSourceNode.prototype.start=function(...args){
+     if(this.loop)window.scoreSources.push(this);
+     return start.apply(this,args);
+   };
+ });
  await click('start');await check('first');
+ await p.waitForFunction(()=>window.scoreSources[0]?.context.state==='running');
+ assert(await p.evaluate(()=>{
+   const s=window.scoreSources[0];
+   return s.buffer.numberOfChannels===2&&s.buffer.duration>205&&s.buffer.duration<206&&
+     Math.abs(s.loopEnd-s.loopStart-202.5)<1/s.buffer.sampleRate;
+ }));
  assert.equal(await p.getAttribute('#sound','aria-pressed'),'true');await click('audio');
+ await p.waitForFunction(()=>window.scoreSources[0].context.state==='suspended');
  assert.equal(await p.locator('#bag,[data-act=take]').count(),0);
  await p.evaluate(()=>{
   for(const [type,prop,y] of [['touchstart','touches',600],['touchend','changedTouches',365]])document.dispatchEvent(Object.assign(new Event(type),{[prop]:[{clientX:99,clientY:y}]}))
  });await check('ports');
+ await click('audio');
+ await p.waitForFunction(()=>window.scoreSources[0].context.state==='running');
+ assert.equal(await p.evaluate(()=>window.scoreSources.length),1);
+ await click('audio');
  await p.keyboard.press('ArrowLeft');await check('first');
  for(const id of idx.slice(1)){
   await check(id);
   assert.equal(await p.locator('[data-act=detail]').count(),0);
   const article=await p.innerText('#stage');
   assert(!/周年再会|U 盘|第一版|看看三个入口/.test(article));
-  if(id==='clock'){
-    await printedCounts('clock',demo.hourCounts);
+  if(id==='compass'){
+    await printedCounts('compass',demo.hourCounts);
     assert.equal(await p.locator('.dial-series b').nth(13).innerText(),'68');
     assert.equal(await p.locator('.dial-series b').nth(9).innerText(),'43');
   }
@@ -466,7 +508,7 @@ async function run(browser){
     assert.equal(await p.locator('.envelopes svg').count(),36);
     assert.equal(await p.locator('.envelopes .burst').count(),21)
   }
-  if(id==='compass')assert(article.includes('17 个周二')&&article.includes('12:00–13:00'));
+  if(id==='compass')assert(article.includes('17 个周二')&&article.includes('12:00–13:00')&&article.includes('13:00–14:00'));
   if(id==='habit')assert(article.includes('70 条')&&article.includes('2026.11.22'));
   if(id==='clock')assert(article.includes('06:41')&&article.includes('08:54'));
   if(id==='people'){
@@ -476,6 +518,8 @@ async function run(browser){
   }
   if(id==='record'){
     assert.equal(await p.locator('#stage .course').count(),4);
+    await p.click('.record-signal.compass');
+    assert.equal(await p.innerText('.record-signal'),'已校准');
     assert.equal(await p.locator('#stage table').count(),0);
     const boats=await p.locator('#stage .lanes').evaluateAll(lanes=>lanes.map(lane=>{
       const rect=lane.getBoundingClientRect(), bar=lane.querySelector('i').getBoundingClientRect();
@@ -525,6 +569,10 @@ async function run(browser){
   }
   if(id==='words'){
     verifyExpressions(article);
+    assert.equal(await p.locator('.stamp .quote-frequency').innerText(),'7 条消息');
+    assert.equal(await p.locator('h1').innerText(),'年度口头禅');
+    assert.equal(await p.locator('#stage .print .saying-rank').innerText(),'TOP 1');
+    assert.deepEqual(await p.locator('#stage .other-phrases .saying-rank').allInnerTexts(),['TOP 2','TOP 3']);
     assert.equal(await p.locator('.other-phrases div').count(),2);
     assert.equal(await p.locator('.common-words span').count(),3);
     assert(article.includes('年度口头禅')&&article.includes('再短一点')&&article.includes('7 条消息'));
@@ -546,9 +594,9 @@ async function run(browser){
     await click('voice-send');assert((await p.innerText('.voice-result')).includes('未发送'));await closed()
   }
   if(id==='voice')for(let j=0;j<3;j++){
-   assert(article.includes('ChatGPT、cl**de'));
+   assert(article.includes('想用全球旗舰模型')&&article.includes('O 社、A 社、G 社、X 社'));
    assert(await p.locator('.plea img').nth(j).evaluate(i=>i.src.startsWith('data:image/webp;')));
-   await click('comic'+j);assert.equal(await p.locator('.reply').count(),1);if(j===2)assert((await p.getAttribute('.reply','alt')).includes('GPT 7'));await assertComic('.reply',['holiday','models','token'][j]);await capture('v'+j);await closed()
+   await click('comic'+j);assert.equal(await p.locator('.reply').count(),1);if(j===2)assert((await p.getAttribute('.reply','alt')).includes('O 家同款'));await assertComic('.reply',['holiday','models','token'][j]);await capture('v'+j);await closed()
   }
   if(['rest','record','words','people','first','compass','clock','habit','topics','company'].includes(id)){
     await click('list');
@@ -604,7 +652,10 @@ async function run(browser){
  }
  await click('save');const [down]=await Promise.all([p.waitForEvent('download'),p.click('.save a')]);assert(fs.statSync(await down.path()).size>30000);fs.copyFileSync(await down.path(),path.join(qa,'poster.jpg'));await closed();
  await p.click('.forward');await check('cover');
- await p.click('#menu');await p.click('.entries [data-go="voice"]');await check('voice');
+ await p.click('#menu');
+ assert((await p.innerText('.music-credit')).includes('Carefree · Kevin MacLeod'));
+ assert.equal(await p.locator('.music-credit a').last().getAttribute('href'),'https://creativecommons.org/licenses/by/4.0/');
+ await p.click('.entries [data-go="voice"]');await check('voice');
  for(const [w,h] of [[320,568],[390,844],[1366,820]]){
    await p.setViewportSize({width:w,height:h});await p.goto(uri('card'));await capture('card-'+w);
    const els=p.locator('#report > details > summary');
@@ -646,7 +697,7 @@ async function run(browser){
     if(w===390){
      await part(panel).evaluate(e=>e.scrollIntoView({block:'center'}));
      if(panel==='voice'){
-       assert((await part('voice').innerText()).includes('ChatGPT、cl**de'));
+       assert((await part('voice').innerText()).includes('O 社、A 社、G 社、X 社'));
        await snap(panel,'voice-wishes');
        await p.evaluate(()=>window.scrollTo(0,0));
      }
@@ -707,6 +758,7 @@ async function run(browser){
    if(key==='ten')await capture('ten-topics');
    await see('words');
    const words=await p.innerText('#stage');
+   assert.equal(await p.locator('#stage .saying-rank').count(),0);
    assert(words.includes('常用开场')&&words.includes('帮我')&&words.includes('书写习惯')&&!words.includes('口头禅'));
    if(key==='ten'){await capture('ten-words');tenTiles.push('ten-people','ten-words')}
  }
@@ -765,14 +817,16 @@ async function run(browser){
    const data={...JSON.parse(fs.readFileSync(path.join(base,'profile.json'),'utf8')),...fields};
    await p.goto('about:blank');
    await p.setContent(source.replace(/const P=.*?, art=/,()=> 'const P='+JSON.stringify(data)+', art='));
+   await p.waitForSelector('#opening',{state:'detached'});
  };
  await p.setViewportSize({width:320,height:568});
  await patch({late:'2026.10.12 18:59'});
- await see('clock');await assertScene('clock','alarms');
+ await see('clock');await assertScene('clock','daydesk');
  assert.equal(await p.locator('.lamp,.coffee').count(),0,'daytime clock must not show the night interaction');
  for(const [weekdays,text,top] of [[[17,17,17,13,10,10,8],'周一、周二、周三并列最多，各 17 天',3],[Array(7).fill(1),'一周七天并列最多，各 1 天',7]]){
    await patch({weekdays,firstByPort:{web:'2025.09.22 10:11',desktop:null,lark:null},windowSeconds:undefined});
    await see('compass');assert((await p.innerText('#stage')).includes(text));assert.equal(await p.locator('.chart .top').count(),top);
+   await checkBarGeometry();
    if(top===3)await capture('tied-weekdays');
    await see('first');
    assert.deepEqual(await p.locator('.visits a').evaluateAll(links=>links.map(a=>a.getAttribute('href'))),
@@ -828,6 +882,8 @@ async function run(browser){
      annualChars:[['序',16],['帆',12],['桨',4]],starter:['先把顺序倒过来',4]}});
  await see('words');
  assert.equal(await p.innerText('.stamp strong'),'换个方向试试');
+ assert.equal(await p.innerText('.stamp .quote-frequency'),'3 条消息');
+ assert.deepEqual(await p.locator('#stage .saying-rank').allTextContents().then(a=>a.sort()),['TOP 1','TOP 2']);
  assert.equal(await p.locator('.other-phrases div').count(),1);
  assert.equal(await p.locator('.pen-notes').count(),0);
  assert.deepEqual(await p.locator('.common-chars strong').allInnerTexts(),['帆','桨']);
@@ -852,6 +908,7 @@ async function run(browser){
  await see('words');
  assert.equal(await p.locator('.pen-notes').count(),0);
  assert.equal(await p.innerText('.stamp strong'),'再改改');
+ assert.deepEqual(await p.locator('#stage .saying-rank').allTextContents(),['TOP 1']);
  await click('list');await click('ledger');
  const appendix=await p.innerText('dialog.ledger details[open]');
  assert(appendix.includes('常用字')&&appendix.includes('12 次')&&appendix.includes('常用开场'));

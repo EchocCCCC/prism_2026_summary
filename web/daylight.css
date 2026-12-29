@@ -1,0 +1,44 @@
+/* Two readings along one line. Only the marker changes when selecting a time. */
+body[data-page=clock][data-theme=paper] #stage .stamp .figure strong{
+ color:#072055;-webkit-text-fill-color:currentColor;background:none;font-style:normal;text-shadow:none
+}
+body[data-page=clock][data-theme=paper] #stage .stamp{background:#effbffd4;border-radius:.24em;padding:.1em .42em}
+.clock-moments{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:1.52em 0 1.15em;width:100%;
+ text-align:center;font-variant-numeric:tabular-nums
+}
+.clock-moments button{
+ position:relative;display:flex;flex-direction:column;align-items:center;
+ width:100%;color:var(--ink);font:inherit;padding:0 0 .9em;border-bottom:1px solid var(--line);
+ border-radius:0;gap:.28em;cursor:pointer;outline-offset:4px
+}
+.clock-moments button span{display:flex;align-items:center;gap:.4em;font-size:1.1em;font-weight:650}
+.clock-moments svg{width:1.1em;height:1.1em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.clock-moments button b{font:700 3.6em/1.1 var(--digits);letter-spacing:.005em;color:var(--accent)}
+.clock-moments time{font:550 1em/1.45 var(--sans);color:var(--muted);letter-spacing:.05em}
+.clock-moments button:after{
+ position:absolute;content:"";bottom:-2px;left:10%;width:80%;height:3px;background:var(--accent);
+ transform:scaleX(0);border-radius:10px
+}
+.clock-moments button[aria-pressed=true]:after{transform:scaleX(1)}
+.clock-moments button[aria-pressed=false]:is(:hover,:focus-visible):after{transform:scaleX(.46)}
+.daily-time{margin-top:1em;font-size:.92em;color:var(--muted);line-height:1.45}
+.daily-time b{display:block;color:var(--ink);font-size:1.42em}
+@media(min-aspect-ratio:11/10){
+ body[data-page=clock]{--space:38vw}
+}
+@media(max-aspect-ratio:11/10),(max-height:590px){
+ .clock-moments{margin:.92em 0 .7em}
+ .clock-moments button{padding-bottom:.64em;gap:.14em}
+ .clock-moments button b{font-size:2.78em}
+ .clock-moments button span{font-size:1em}
+ .clock-moments time{font-size:.95em}
+ .daily-time{margin-top:.72em;font-size:.9em}
+ .daily-time b{font-size:1.25em}
+}
+@media(max-height:670px) and (max-aspect-ratio:11/10){
+ .clock-moments{margin:.6em 0 .4em}
+ .clock-moments button{gap:.1em;padding-bottom:.4em}
+ .clock-moments button b{font-size:2.4em}
+ .daily-time{margin-top:.52em}
+}

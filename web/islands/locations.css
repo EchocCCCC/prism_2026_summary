@@ -59,8 +59,6 @@ body[data-page=peak] #world:before,body[data-page=clock][data-theme=paper] #worl
  background:repeating-linear-gradient(1deg,var(--thread) 0 .8px,transparent .9px 3px),repeating-linear-gradient(91deg,var(--thread) 0 .8px,transparent .95px 3px),radial-gradient(ellipse at 9% 48%,#f1fbff 1%,#dcefff 40%,transparent 76%)
 }
 body[data-page=compass] header:before{content:none}
-body[data-page=clock][data-theme=paper] #stage .stamp .figure strong{color:#072055;-webkit-text-fill-color:currentColor;background:none;letter-spacing:-.025em;font-style:normal;text-shadow:none}
-body[data-page=clock][data-theme=paper] #stage .stamp{background:#effbffd4;border-radius:.24em;padding:.1em .42em}
 @media(min-aspect-ratio:11/10){
  body:is([data-page=habit],[data-page=compass],[data-page=clock][data-theme=paper],[data-page=peak]) #world .land{
   --left-fade:13%;--seam:8%;

@@ -3,7 +3,8 @@
 // dialog over the current scene, and uses the reader's own page links.
 window.chartKey=(()=>{
   let ports=[],current='',button,route,marker,caption,active=-1;
-  let nodes=[],points=[],landmarks=[],places={};
+  let nodes=[],points=[],landmarks=[],places={},span=0;
+  const pitch=40,mapHeight=56;
   const index=id=>ports.findIndex(port=>port.ids.includes(id));
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const ship='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 14h8zM14 5l6 9h-6zM2 16h20l-4 5H6z"/></svg>';
@@ -23,15 +24,15 @@ window.chartKey=(()=>{
   }
   function pin(pos){
     const [x,y]=waypoint(pos);
-    marker.style.left=x/120*100+'%';
-    marker.style.top=y/40*100+'%';
+    marker.style.left=x/span*100+'%';
+    marker.style.top=y/mapHeight*100+'%';
     route.setAttribute('stroke-dasharray',(points.length===1?0:pos/(points.length-1))+' 1');
   }
   function mark(i){
     if(active===i)return;
     active=i;
     caption.textContent='第 '+(i+1)+' / '+ports.length+' 站';
-    button.setAttribute('aria-label','航线全图，当前在'+ports[i].name);
+    button.setAttribute('aria-label','打开航线全图，当前在'+ports[i].name+'，'+caption.textContent);
     nodes.forEach((node,j)=>node.classList.toggle('ck-active',j===i));
   }
   function update(id){
@@ -150,7 +151,9 @@ window.chartKey=(()=>{
     button?.remove();active=-1;
     ports=stops.map(p=>({...p,ids:p.ids.filter(id=>id!=='cover'&&byId(id))})).filter(p=>p.ids.length);
     if(!ports.length){button=null;return}
-    points=ports.map((port,i)=>[ports.length>1?10+100*i/(ports.length-1):60,[25,13,16,26,19,12,23][i]||20]);
+    // Short reports keep the illustrated stops at the same scale.
+    span=ports.length*pitch;
+    points=ports.map((_,i)=>[pitch*(i+.5),[39,20,30,42,26,19,40][i]||32]);
     const path='M'+points.map(([x,y],i)=>{
       if(!i)return x+','+y;
       const [a,b]=points[i-1];
@@ -159,9 +162,11 @@ window.chartKey=(()=>{
     button=document.createElement('button');button.id='chart-key';button.hidden=true;
     button.setAttribute('aria-haspopup','dialog');button.setAttribute('aria-controls','paper');
     button.type='button';
-    button.innerHTML='<span class="ck-mini" aria-hidden="true"><svg class="ck-line" viewBox="0 0 120 40"><path d="'+path+'"/><path pathLength="1" d="'+path+'"/></svg>'+
-      ports.map((p,i)=>'<i style="left:'+points[i][0]/120*100+'%;top:'+points[i][1]/40*100+'%"></i>').join('')+
-      '<span class="ck-vessel">'+ship+'</span></span><span class="ck-where"><small>航线全图 '+enlarge+'</small><b></b></span>';
+    button.style.setProperty('--ck-steps',ports.length);
+    button.style.setProperty('--ck-span',span+' / '+mapHeight);
+    button.innerHTML='<span class="ck-mini" aria-hidden="true"><svg class="ck-line" viewBox="0 0 '+span+' '+mapHeight+'"><path d="'+path+'"/><path pathLength="1" d="'+path+'"/></svg>'+
+      ports.map((_,i)=>'<i style="left:'+points[i][0]/span*100+'%;top:'+points[i][1]/mapHeight*100+'%"></i>').join('')+
+      '<span class="ck-vessel"><span class="ck-flag"></span>'+ship+'</span></span><span class="ck-where"><small>航线全图 '+enlarge+'</small><b></b></span>';
     nodes=Array.from(button.querySelectorAll('i'));
     nodes.forEach((el,i)=>picture(el,ports[i]));
     caption=button.querySelector('b');marker=button.querySelector('.ck-vessel');

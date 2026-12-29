@@ -1,140 +1,109 @@
-/* PRISM · 夜航 — a quiet, original 6/8 score. Everything is synthesized locally. */
+/* Carefree · Kevin MacLeod (incompetech.com) · CC BY 4.0
+   https://creativecommons.org/licenses/by/4.0/ · live loop crossfade */
 (() => {
   'use strict';
   const Context = window.AudioContext || window.webkitAudioContext;
-  const eighth = 0.318;
-  // Bass, open fifth or tenth, upper strings, then six melody slots per bar.
-  const score = [
-    [38, 45, 54, 61, [66, 0, 69, 73, 0, 0]],
-    [37, 45, 52, 59, [71, 0, 0, 69, 0, 64]],
-    [35, 42, 50, 57, [66, 0, 0, 62, 0, 0]],
-    [31, 43, 50, 59, [ 0, 0, 62, 64, 0, 0]],
-    [40, 47, 55, 62, [67, 0, 71, 76, 0, 0]],
-    [42, 49, 57, 62, [74, 0, 0, 69, 0, 66]],
-    [31, 43, 54, 59, [69, 0, 0, 71, 0, 0]],
-    [33, 45, 52, 62, [ 0, 0, 69, 64, 0, 0]],
-    [35, 42, 50, 57, [66, 0, 69, 74, 0, 0]],
-    [31, 43, 54, 59, [71, 0, 0, 69, 0, 66]],
-    [38, 45, 54, 61, [64, 0, 66, 69, 0, 0]],
-    [37, 45, 52, 59, [ 0, 0, 0, 64, 0, 0]],
-    [35, 47, 54, 62, [62, 0, 66, 71, 0, 73]],
-    [31, 43, 50, 59, [74, 0, 0, 71, 0, 69]],
-    [33, 45, 52, 62, [64, 0, 0, 66, 0, 64]],
-    [38, 45, 54, 59, [62, 0, 0,  0, 0, 0]]
-  ];
-  let ctx, master, strings, running = false, wanted = false;
-  let tick = 0, next = 0, lastBell = -Infinity, clock, sleep;
+  let ctx, master, sleep, onError;
+  let wanted = false, lastBell = -Infinity;
+
+  // At 96 BPM the closing chord lands at 200 s. Give it one full bar,
+  // then let its tail ring under the next downbeat. Decoders differ in
+  // how much MP3 padding they keep, so fix the period, not the overlap.
+  function startScore(buffer) {
+    const rate = buffer.sampleRate;
+    const period = Math.round(202.5 * rate);
+    const overlap = buffer.length - period;
+    if (overlap <= 0 || overlap >= period) throw new Error('Unexpected score length');
+    const attack = Math.round(.012 * rate);
+    for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
+      const pcm = buffer.getChannelData(channel);
+      for (let i = 0; i < overlap; i++) {
+        const tail = 1 - i / overlap;
+        pcm[period + i] = pcm[period + i] * tail * tail + pcm[i] * Math.min(1, i / attack);
+      }
+    }
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    source.loopStart = overlap / rate;
+    source.loopEnd = buffer.duration;
+    source.connect(master);
+    source.start();
+  }
+
+  function failed(context) {
+    if (!context || context !== ctx) return;
+    clearTimeout(sleep);
+    ctx = master = null;
+    context.close().catch(() => {});
+    const notify = wanted;
+    wanted = false;
+    if (notify) onError?.();
+  }
+
+  function scoreBytes() {
+    const track = document.getElementById('voyage-score').textContent;
+    if (Uint8Array.fromBase64) return Uint8Array.fromBase64(track);
+    const data = atob(track), bytes = new Uint8Array(data.length);
+    for (let i = 0; i < data.length; i++) bytes[i] = data.charCodeAt(i);
+    return bytes;
+  }
 
   function init() {
-    ctx = new Context();
+    const context = ctx = new Context();
     master = ctx.createGain();
     master.gain.value = 0;
     master.connect(ctx.destination);
-    strings = ctx.createGain();
-    strings.connect(master);
-    // Single, muted reflection after a dotted beat.
-    const echo = ctx.createDelay(1), wet = ctx.createGain();
-    echo.delayTime.value = eighth * 3;
-    wet.gain.value = 0.135;
-    strings.connect(echo).connect(wet).connect(master);
-
-    // Low, slowly breathing surf. Only these two sources run continuously.
-    const buf = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 6.7), ctx.sampleRate);
-    const samples = buf.getChannelData(0);
-    for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
-    const sea = ctx.createBufferSource(), band = ctx.createBiquadFilter();
-    const swell = ctx.createGain(), tide = ctx.createOscillator(), depth = ctx.createGain();
-    sea.buffer = buf;
-    sea.loop = true;
-    band.type = 'bandpass';
-    band.frequency.value = 560;
-    band.Q.value = 0.72;
-    swell.gain.value = 0.068;
-    tide.frequency.value = 0.122;
-    depth.gain.value = 0.043;
-    tide.connect(depth).connect(swell.gain);
-    sea.connect(band).connect(swell).connect(master);
-    sea.start();
-    tide.start();
-  }
-
-  function tone(note, time, level, attack, length, type = 'sine') {
-    const o = ctx.createOscillator(), g = ctx.createGain();
-    o.type = type;
-    o.frequency.value = 440 * Math.pow(2, (note - 69) / 12);
-    g.gain.setValueAtTime(0, time);
-    g.gain.linearRampToValueAtTime(level, time + attack);
-    g.gain.exponentialRampToValueAtTime(0.0001, time + length);
-    o.connect(g).connect(strings);
-    o.start(time);
-    o.stop(time + length + 0.03);
-  }
-
-  function pluck(note, t, volume) {
-    tone(note, t, volume, 0.012, 2.15);
-    tone(note + 12.04, t, volume * 0.24, 0.005, 0.62);
-    tone(note + 24.19, t, volume * 0.085, 0.004, 0.16);
-  }
-
-  function schedule() {
-    if (!running) return;
-    const now = ctx.currentTime;
-    if (next < now) next = now + 0.025;
-    while (next < now + 0.25) {
-      const bar = Math.floor(tick / 6) % score.length;
-      const [root, fifth, mid, top, melody] = score[bar];
-      const k = tick % 6, t = next;
-      if (k === 0) {
-        tone(root, t, 0.115, 0.095, 3.28);
-        tone(mid, t, 0.047, 0.28, 2.85, 'triangle');
-        tone(top, t, 0.04, 0.445, 2.78);
-      }
-      if (k === 3) tone(fifth, t, 0.063, 0.08, 1.94);
-      if (k === 1 || k === 4) tone(k === 1 ? mid : top, t, 0.034, 0.01, 1.48, 'triangle');
-      if (melody[k]) pluck(melody[k], t, k % 3 === 0 ? 0.119 : 0.082);
-      next += eighth;
-      tick = (tick + 1) % (score.length * 6);
-    }
+    lastBell = -Infinity;
+    context.decodeAudioData(scoreBytes().buffer).then(buffer => {
+      if (context === ctx) startScore(buffer);
+    }).catch(() => failed(context));
   }
 
   function sync() {
     if (!ctx) return;
     const play = wanted && !document.hidden;
-    if (play && ctx.state !== 'running') ctx.resume().catch(() => {});
-    if (play === running) return;
-    running = play;
+    const context = ctx;
     clearTimeout(sleep);
-    clearInterval(clock);
     master.gain.cancelScheduledValues(ctx.currentTime);
-    master.gain.setTargetAtTime(play ? 0.61 : 0, ctx.currentTime, play ? 0.08 : 0.016);
+    master.gain.setTargetAtTime(play ? .34 : 0, ctx.currentTime, play ? .08 : .016);
     if (play) {
-      schedule();
-      clock = setInterval(schedule, 110);
+      context.resume().catch(() => failed(context));
     } else {
-      sleep = setTimeout(() => {
-        if (!running) ctx.suspend().catch(() => {});
-      }, 120);
+      // Finish the fade, then freeze the whole graph at its current position.
+      sleep = setTimeout(() => context.suspend().catch(() => {}), 120);
     }
   }
 
-  function set(on) {
-    if (on && !Context) return false;
+  function set(on, errorHandler) {
     if (on && !ctx) {
-      try { init(); } catch (_) { return false; }
+      if (!Context) return false;
+      try { init(); } catch (_) { failed(ctx); return false; }
     }
+    onError = errorHandler;
     wanted = !!on;
     sync();
     return wanted;
   }
 
+  // Keep the brief navigation cue and the Enter key on the same mute switch.
   function chime(index = 0) {
-    if (!running || ctx.currentTime - lastBell < 0.42) return;
+    if (!wanted || document.hidden || ctx.currentTime - lastBell < .42) return;
     lastBell = ctx.currentTime;
-    const n = [74, 78, 81, 76, 83][Math.abs(Math.floor(index)) % 5];
-    pluck(n, lastBell + 0.018, 0.068);
-    pluck(n + 7, lastBell + 0.182, 0.04);
+    const note = [77, 81, 84, 79, 86][Math.abs(Math.floor(index)) % 5];
+    for (const [pitch, delay] of [[note, 0], [note + 7, .16]]) {
+      const oscillator = ctx.createOscillator(), gain = ctx.createGain();
+      const t = lastBell + delay;
+      oscillator.frequency.value = 440 * Math.pow(2, (pitch - 69) / 12);
+      gain.gain.setValueAtTime(0, t);
+      gain.gain.linearRampToValueAtTime(.018, t + .012);
+      gain.gain.exponentialRampToValueAtTime(.0001, t + .6);
+      oscillator.connect(gain).connect(master);
+      oscillator.start(t);
+      oscillator.stop(t + .61);
+    }
   }
 
   document.addEventListener('visibilitychange', sync);
-  window.VoyageSound = { set, chime, keyTap(){ if(running)helmKeyTap(ctx,master) } };
+  window.VoyageSound = { set, chime, keyTap(){ if(wanted && !document.hidden) helmKeyTap(ctx,master) } };
 })();
