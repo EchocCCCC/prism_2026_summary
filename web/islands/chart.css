@@ -77,18 +77,6 @@ body:is([data-island=observatory],[data-theme=midnight],[data-panorama],[data-sa
  #chart-key .ck-line path:first-child{stroke-width:2.8}
  #chart-key .ck-line path:last-child{stroke-width:3.3}
 }
-@media(max-aspect-ratio:11/10) and (max-width:599px){
- /* The desk lamp occupies the other half of this edge. Start expanding
-    the route as the lamp fades, before the boat leaves the pier. */
- body[data-page=clock] #chart-key:not(.ck-sailing){--ck-pitch:min(5.35vw,28px)}
- body[data-page=clock] #chart-key:not(.ck-sailing) .ck-where{display:none}
- @media(prefers-reduced-motion:no-preference){
-  #chart-key .ck-mini{transition:width .25s ease}
-  #chart-key.ck-sailing .ck-mini{transition-delay:.14s}
-  #chart-key.ck-sailing .ck-where{transition:opacity .12s ease .28s}
-  @starting-style{#chart-key.ck-sailing .ck-where{opacity:0}}
- }
-}
 @media(max-height:425px) and (min-aspect-ratio:11/10){
  #chart-key{--ck-pitch:19px;left:2vw;bottom:max(env(safe-area-inset-bottom),1px);min-height:33px}
  #chart-key .ck-where small{display:none}

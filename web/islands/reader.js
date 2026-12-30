@@ -132,7 +132,7 @@ function voyageSpec(from,to){
  const leg=passage(from,to),opening=from==='cover';
  if(opening)leg.from={name:'',key:'sea',day:1};
  const local=!opening&&leg.from===leg.to;
- const timing=opening?openingTiming:crossingTiming;
+ const timing=crossingTiming;
  const start=near>0?timing.depart:154;
  const desk=local&&near===1&&byDesk(from)&&byDesk(to);
  const lineup=sceneGroups[leg.from.key]||baySpots;
@@ -171,9 +171,10 @@ function film(f,elapsed,wall){
  if(f.pass&&elapsed>=ms-215){
   f.pass.playbackRate=1.65;f.pass.play();f.pass=null
  }
- const stageAge=opening?leap.board+.098:0;
+ // On the cover the captain is already aboard, so use the extra time for rowing.
+ const stageAge=opening?leap.board:0;
  const phase=remap(elapsed,start,landing);
- const age=mix(stageAge,leap.rest,opening?phase:crossingPhase(phase))+max(0,elapsed-landing)/1000;
+ const age=mix(stageAge,leap.rest,crossingPhase(phase))+max(0,elapsed-landing)/1000;
  const r=rig(age,wall,leg);
  r.prep=remap(elapsed,start-148,start);
  near=f.swapped?smoother(landing+afterLanding,ms,elapsed):initial*(1-smoother(0,start,elapsed));
@@ -200,7 +201,6 @@ function tick(now){
 function run(f){
  clearLens();cancelAnimationFrame(request);
  if(dialog.open)dialog.close();
- if(root.classList.contains('awake'))openLamp();
  flight=f;root.dataset.sailing=f.lens?'lens':f.local?'local':'crossing';
  stage.inert=true;surface.hidden=!!(f.local&&f.initial);
  if(!surface.hidden)sizeSea(false);

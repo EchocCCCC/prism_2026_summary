@@ -10,11 +10,8 @@
 .watch-night #long-desk{--night:1}
 .watch-dusk #long-desk{--night:.45}
 #long-desk~.land{visibility:hidden}
-body.awake #long-desk{visibility:hidden}
-body.awake #long-desk~.land{visibility:visible}
 /* Keep the native figure available to screen readers alongside the chart. */
 body[data-island=work] #stage .mount .print{clip-path:inset(50%);pointer-events:none}
-/* Let the U take taps above the night-time coffee button, only on the patch. */
 body[data-island=work][data-page=clock] #stage .mount{z-index:2}
 body[data-island=work][data-page=clock] #stage .thread-u{width:max(44px,10%)}
 #long-desk>*{position:absolute;top:0;left:0;transform-origin:0 0}
@@ -83,8 +80,6 @@ body[data-island=work][data-page=clock] #stage .thread-u{width:max(44px,10%)}
 #long-desk.day-stop .desk-station time{color:#082e60;text-shadow:0 2px 6px #fff9e8;letter-spacing:.01em}
 @media(min-aspect-ratio:11/10) and (max-height:560px){
  body.reading[data-page=clock] #stage{height:100%}
- body[data-page=clock]:not(.awake) #stage .lamp{width:43vw;right:8vw;padding-bottom:2dvh}
- body[data-page=clock]:not(.awake) #stage .lamp span{font-size:14px}
 }
 /* Let the window light change without moving the camera. During a pan the
    continuous desk animation sets those values itself. */

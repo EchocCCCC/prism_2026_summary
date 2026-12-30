@@ -425,7 +425,7 @@ def writing(w, text_total, scope):
     phrases = expressions(w, 'phrases', 'phrase')
     sayings = {label_key(text) for text, _ in phrases}
     starter = label_key(w['starter'][0]) if w.get('starter') else ''
-    # Presentation only. All measurements stay in the profile and web appendix.
+    # Presentation only. All measurements stay in the profile.
     used = sayings | {starter}
     covered = labels + list(used)
     # SQL still carries information inside a longer request like “请给 SQL”.

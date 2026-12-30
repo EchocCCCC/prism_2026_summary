@@ -52,8 +52,6 @@
 [data-page=rest] #stage .mount .thread-u[aria-pressed=true]{pointer-events:none}
 [data-page=rest] .play-ping:empty{display:none}
 @media(max-aspect-ratio:11/10){
- body[data-page=clock]:not(.awake) #stage .lamp{padding-bottom:max(2dvh,calc(6px + env(safe-area-inset-bottom)));padding-left:min(42vw,170px)}
- body[data-page=clock]:not(.awake) #stage .lamp span{white-space:nowrap}
  #shore-view{height:36px;padding-inline:10px;gap:4px;font-size:12.5px}
  .tools{gap:7px}
  [data-page=rest] #shore-wash,[data-page=medal] #shore-wash{
@@ -76,8 +74,6 @@
  .tools{gap:4px}
  #shore-view{padding-inline:7px}
  #shore-view svg{display:none}
- body[data-page=clock]:not(.awake) #stage .lamp span{padding-inline:.66em;font-size:13px}
- [data-page=clock] #chart-key{--ck-w:57px}
 }
 @media(min-aspect-ratio:11/10) and (max-height:560px){
  #shore-view{font-size:12px;height:30px}

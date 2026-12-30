@@ -1,8 +1,3 @@
-/* A single visual emphasis per scene. The rest of the numbers live in the log. */
-.contents .open-ledger{display:flex;width:100%;justify-content:start;color:#15508a;font-weight:620;gap:.88em;font-size:16px;padding:.64em .72em;background:#e3f0fa;border-radius:6px;margin-bottom:.35em}
-.open-ledger svg:first-child{color:#0d5592;width:1.5em;height:1.5em}
-.open-ledger svg:last-child{margin-left:auto}
-.open-ledger:hover,.open-ledger:focus-visible{background:#d4e7f5}
 #stage .story .written{display:table;position:relative;isolation:isolate;padding:0 .2em .64em 0;margin:0 0 .94em}
 #stage .written .figure{position:relative;margin:0;line-height:1;display:flex;align-items:baseline;gap:.57em}
 #stage .written .figure strong{font:italic 800 min(8.6em,13vw,20dvh)/.99 var(--digits);letter-spacing:-.064em;color:#b83118;white-space:nowrap;padding:0 .06em 0 0;text-shadow:none;filter:drop-shadow(0 .014em 0 #fff4dd);background-image:repeating-linear-gradient(125deg,#fff1 0 1px,transparent 1px 2.5px),linear-gradient(currentColor,currentColor);background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent}

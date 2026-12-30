@@ -47,29 +47,6 @@ function bindPlay(id){
    </g>`).join('')}
    `);
  }
- if(id==='clock'&&afterHours){
-   // The close-up has its own camera on portrait screens. Only the mug
-   // intercepts a tap. The rest of the scene still toggles the window.
-   const scene=document.createElement('div');
-   scene.className='play-cafe';stage.append(scene);
-   const sip=button(scene,'play-mug','喝一口咖啡',()=>{
-     replay(scene);
-     const lamp=stage.querySelector('.lamp span');
-     if(lamp)lamp.textContent='醒了，刚才说到哪儿了？';
-   });
-   sip.title='喝一口咖啡';
-   drawing(scene,`<defs><radialGradient id="play-coffee">
-     <stop stop-color="#fff7cb" stop-opacity=".9"/><stop offset="1" stop-color="#ffb658" stop-opacity="0"/>
-   </radialGradient></defs>
-   <g class="play-alert">
-    <ellipse cx="942" cy="840" rx="198" ry="78" fill="url(#play-coffee)"/>
-    <g fill="#fff8d4"><circle cx="543" cy="524" r="8"/><circle cx="645" cy="524" r="8"/></g>
-    <g transform="translate(483 501) scale(.82)">${star}</g>
-    <g transform="translate(690 482) scale(.56)">${star}</g>
-    <path d="M573 209l-18-90m95 72 32-105m36 125 44-54" stroke="#ffdf84" stroke-width="13" stroke-linecap="round"/>
-   </g>
-   <path class="play-steam" d="M947 824c-11-79 134-137 61-226-37-49-126-43-100-120q18-50 67 4c58-88 155 22-6 86" fill="none" stroke="#fff1c8" stroke-width="11" stroke-linecap="round" pathLength="1"/>`);
- }
  if(id==='rest'){
    // The voyage has a standalone cutout. In the regular edition the
    // laptop belongs to the beach illustration, so first fill the area behind it.
@@ -144,7 +121,9 @@ function bindPlay(id){
        note.textContent=['','在吗？','就一个小问题'][taps];
      });
    }
-   const laptop=button(seat,'play-computer','合上电脑',()=>{
+   const laptop=button(seat,'play-computer','合上电脑',event=>{
+     // A pointer click shouldn't capture the next Enter for the laptop.
+     if(event.detail)laptop.blur();
      clearTimeout(reply);
      $('note').hidden=true;
      taps=(taps+1)%4;

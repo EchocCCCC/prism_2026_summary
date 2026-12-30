@@ -16,17 +16,17 @@ async function run(browser){
  const check=async id=>assert.equal(await p.getAttribute('body','data-page'),id);
  const click=async t=>p.click('[data-act="'+t+'"]');
  const closed=async()=>{await p.keyboard.press('Escape');await p.waitForSelector('dialog',{state:'hidden'})};
- const sceneArt={cover:'surf',first:'pier',ports:'deck',clock:'watchlight',people:'flotilla',record:'ascent',topics:'stargaze',company:'postsea',voice:'pinboard',medal:'laurels'};
+ const sceneArt={cover:'surf',first:'pier',ports:'deck',clock:'daydesk',people:'flotilla',record:'ascent',topics:'stargaze',company:'postsea',voice:'pinboard',medal:'laurels'};
  const portraits={surf:'surfup',pier:'pierup',deck:'deckup',pinboard:'postcards'};
  const openingSizes={
    stargaze:[1672,941],postsea:[1672,941],surf:[1672,941],pier:[1672,941],deck:[1672,941],
    surfup:[862,1825],pierup:[864,1821],deckup:[911,1727]
  };
  // Measured on the original images, independently of the CSS hit areas and text slots.
- const stamps={deck:[.779,.396],deckup:[.65,.709],watchlight:[.5,.168],alarms:[.496,.652]};
+ const stamps={deck:[.779,.396],deckup:[.65,.709],daydesk:[.5,.169],watchlight:[.5,.168],alarms:[.496,.652]};
  const targets={
    pier:['.thread-u',.648,.711],pierup:['.thread-u',.458,.836],
-   deck:['.helm',.7385,.805],deckup:['.helm',.572,.897],watchlight:['.lamp',.5,.445]
+   deck:['.helm',.7385,.805],deckup:['.helm',.572,.897]
  };
  const assertScene=async(id,name=sceneArt[id],preview=false)=>{
    const {width,height}=p.viewportSize();
@@ -54,11 +54,20 @@ async function run(browser){
      const fitted=getComputedStyle(img).objectFit;
      if(Math.abs(r.width/r.height-img.naturalWidth/img.naturalHeight)>.002&&
         !((panorama||preview)&&['cover','contain'].includes(fitted)))return 'stretched artwork';
-     if(id==='clock'&&name!=='daydesk'){
-       const coffee=scene.querySelector('.tile-lamplit.coffee');
-       if(!coffee||visible(coffee)!==(name==='lamplit'))return 'wrong window state';
+     if(preview||panorama)return null;
+     if(id==='cover'){
+       const mount=document.querySelector('#stage .mount'),button=mount?.querySelector('.ride');
+       const start=document.querySelector('#stage .cover-text [data-act=start]'),cap=start?.querySelector('img.enter-cap');
+       if(!cap||cap.src!==art.enter||cap.naturalWidth<600||start.innerText.trim()!=='开船')return 'missing embroidered Enter button';
+       const face=cap.getBoundingClientRect();
+       if(face.width<85||face.bottom>innerHeight||face.top<document.querySelector('#stage .cover-text p').getBoundingClientRect().bottom||
+          !start.contains(document.elementFromPoint(face.left+face.width/2,face.top+face.height/2)))return 'Enter button covered';
+       if(!button||button.textContent.trim()||!button.getAttribute('aria-label'))return 'expected unlabelled artwork with accessible hit area';
+       const box=mount.getBoundingClientRect(),portrait=name==='surfup';
+       const x=box.left+box.width*(portrait?.5:.7),y=box.top+box.height*(portrait?.78:.7);
+       if(!button.contains(document.elementFromPoint(x,y)))return 'Enter artwork not clickable';
+       return {x,y};
      }
-     if(preview||name==='lamplit'||panorama||id==='cover')return null;
      if(!same(document.querySelector('.mount').getBoundingClientRect()))return 'art and overlay misaligned';
      const centered=(b,x,y)=>Math.abs(b.left+b.width/2-r.left-r.width*x)<2&&Math.abs(b.top+b.height/2-r.top-r.height*y)<2;
      if(stamp){
@@ -73,7 +82,7 @@ async function run(browser){
        const [selector,x,y]=target,button=document.querySelector(selector);
        const point={x:r.left+r.width*x,y:r.top+r.height*y};
        if(!button?.contains(document.elementFromPoint(point.x,point.y)))return selector+' artwork centre not clickable';
-       if(id!=='clock'&&!centered(button.getBoundingClientRect(),x,y))return selector+' off centre';
+       if(!centered(button.getBoundingClientRect(),x,y))return selector+' off centre';
        return point;
      }
      return null;
@@ -249,6 +258,13 @@ async function run(browser){
  const demo=JSON.parse(fs.readFileSync(path.join(base,'profile.json'),'utf8'));
  const {webText:demoText,companyLanguage:demoCompany}=demo;
  assert.equal(demo.chat,186);
+ const assertClock=async(choice,image=choice==='early'?'daydesk':'watchlight',time=demo[choice].slice(-5))=>{
+   await check('clock');await assertScene('clock',image);
+   assert.equal(await p.getAttribute('[data-clock-choice][aria-pressed=true]','data-clock-choice'),choice);
+   assert.equal(await p.innerText('.mount .figure strong'),time);
+   assert.equal(await p.locator('[data-act=knock],.lamp,.coffee').count(),0);
+   assert(!(await p.innerText('#stage')).includes('船长，还在吗'));
+ };
  assert.equal(demo.textTotal,demo.web+demo.lark);
  assert.equal(demoText.coverage,demo.textTotal);
  const wheelStates=[['全年',demo.total],['网页端',demo.web],['飞书端',demo.lark],['桌面端',demo.desktop]];
@@ -281,9 +297,14 @@ async function run(browser){
  assert(await p.evaluate(names=>names.every(name=>art[name]?.startsWith('data:image/'))&&
    new Set(names.map(name=>art[name])).size===names.length&&
    !['devices','night','memory','summit','manuscript','atlas','water'].some(name=>name in art),
-   [...Object.values(sceneArt),...Object.values(portraits),'lamplit','bottles']),'standalone illustrations must be unique and replace all five sheets');
+   [...Object.values(sceneArt),...Object.values(portraits),'watchlight','bottles']),'standalone illustrations must be unique and replace all five sheets');
  assert.deepEqual(idx.slice(10,14),['topics','words','company','voice']);
  const navigationIds=selector=>p.locator(selector+' [data-go]').evaluateAll(items=>items.map(b=>b.dataset.go));
+ const assertDirectory=async(expected=idx)=>{
+   assert.deepEqual(await navigationIds('dialog.contents .entries'),expected);
+   assert(!/数据附页|配乐|Carefree|Kevin MacLeod/.test(await p.innerText('dialog.contents')));
+   assert.equal(await p.locator('dialog [data-act=ledger],dialog .music-credit,dialog #score-credit').count(),0);
+ };
  assert.deepEqual(await navigationIds('.stops'),idx);
  assert(!idx.includes('writing'));
  await p.goto(uri()+'#writing');await check('words');
@@ -294,18 +315,11 @@ async function run(browser){
    await see(id);
    if(sceneArt[id]){
      const point=await assertScene(id);
-     if(id==='ports'||id==='clock'){
-       if(id==='ports')await assertWheel(0,false);
+     if(id==='ports'){
+       await assertWheel(0,false);
        await p.mouse.click(point.x,point.y);
-       if(id==='ports'){
-         await assertWheel(1);
-         await see(id); // Clear the temporary message before capturing the page.
-       }
-       else{
-         await assertScene(id,'lamplit');
-         await p.keyboard.press('Escape');
-         await assertScene(id);
-       }
+       await assertWheel(1);
+       await see(id); // Clear the temporary message before capturing the page.
      }
    }
    if(w/h>1.1&&['ports','habit'].includes(id)){
@@ -363,11 +377,10 @@ async function run(browser){
      await p.evaluate(()=>{stage.scrollTop=0});
    }
    const res=await p.evaluate(()=>{
-      const main=document.querySelector('main'), btn=document.querySelector('.start'), copy=document.querySelector('.copy');
+      const main=document.querySelector('main'),copy=document.querySelector('.copy');
       const problem=[];
       if(main.scrollWidth>main.clientWidth+2)problem.push('horizontal');
       if(!main.querySelector(".ocean-page")&&main.scrollHeight>main.clientHeight+4){const extra=main.scrollHeight-main.clientHeight; problem.push('scroll '+extra)}
-      if(btn&&btn.getBoundingClientRect().bottom>innerHeight*.78)problem.push('start');
       if(copy&&parseFloat(getComputedStyle(copy).fontSize)<12)problem.push('tiny');
       if(/undefined|NaN|null/.test(document.body.innerText))problem.push('missing');
       if(document.body.dataset.page==='medal'){
@@ -425,12 +438,18 @@ async function run(browser){
      await assertWheel(index+2);
      await assertScene('ports');
    }
-   await see('cover');await click('ride');await check('first');
-   await see('clock');await click('knock');assert(await p.evaluate(()=>document.body.classList.contains('awake')));
-   await capture(w+'-coffee');await p.keyboard.press('Escape');assert(!await p.evaluate(()=>document.body.classList.contains('awake')));
+   await see('cover');const key=await assertScene('cover');
+   await p.mouse.click(key.x,key.y);await check('first');
+   await see('clock');await assertClock('early');
+   await p.keyboard.press('Enter');await assertClock('late');
+   await capture(w+'-clock-late');
+   await p.keyboard.press('Enter');await check('rest');
+   await p.keyboard.press('Enter');await check('peak');
+   await p.keyboard.press('ArrowLeft');await check('rest');
+   await p.keyboard.press('ArrowLeft');await assertClock('early');
    await p.evaluate(()=>go('cover',true));await p.keyboard.press('Enter');await check('first');
  }
- console.log('Enter, boarding, window & coffee passed');
+ console.log('Enter, artwork boarding and early → late → rest passed');
  await view(1366,820);await see('words');
  for(const id of [...Object.keys(sceneArt).filter(id=>id!=='clock'),'clock']){
    await p.hover('.stop[data-go='+id+']');await p.waitForSelector('#peek:not([hidden])');
@@ -440,13 +459,15 @@ async function run(browser){
  assert((await p.innerText('#peek')).includes('消息时刻'));
  assert(await p.evaluate(()=>{const w=k=>document.querySelector('.stop[data-go='+k+'] i').getBoundingClientRect().width;return w('clock')>w('rest')&&w('rest')>w('habit')}));
  await p.click('.stop[data-go=clock]');await check('clock');
- await p.click('[data-clock-choice=early]');await assertScene('clock','daydesk');
- await p.click('[data-clock-choice=late]');await assertScene('clock');
+ await assertClock('early');
+ await p.click('[data-clock-choice=late]');await assertClock('late');
+ await p.click('[data-clock-choice=early]');await assertClock('early');
+ await p.keyboard.press('Enter');await assertClock('late');
  await p.click('.back');await check('compass');
  await printedCounts('compass',demo.hourCounts);
  assert.equal(await p.locator('.dial-series b').nth(22).innerText(),'1');
  assert.equal(await p.locator('.dial-series b').nth(21).innerText(),'0');
- await p.mouse.move(0,0);await p.click('.forward');await check('clock');
+ await p.mouse.move(0,0);await p.click('.forward');await assertClock('early');
  await view(390,844);
  // Check the audio graph, including the real offline MP3 decoder, rather than only the button.
  await p.evaluate(()=>{
@@ -598,63 +619,19 @@ async function run(browser){
    assert(await p.locator('.plea img').nth(j).evaluate(i=>i.src.startsWith('data:image/webp;')));
    await click('comic'+j);assert.equal(await p.locator('.reply').count(),1);if(j===2)assert((await p.getAttribute('.reply','alt')).includes('O 家同款'));await assertComic('.reply',['holiday','models','token'][j]);await capture('v'+j);await closed()
   }
-  if(['rest','record','words','people','first','compass','clock','habit','topics','company'].includes(id)){
-    await click('list');
-    if(id==='rest'){
-      assert.deepEqual(await navigationIds('.entries'),idx);
-      await capture('contents');
-    }
-    await click('ledger');
-    if(id==='rest'){
-      const order=await p.locator('dialog.ledger details').evaluateAll(items=>items.map(el=>el.dataset.chapter));
-      assert.deepEqual(order.filter(key=>['topics','words','company'].includes(key)),['topics','words','company']);
-    }
-    const opened=p.locator('dialog.ledger details[open]');
-    assert.equal(await opened.count(),1);assert.equal(await opened.getAttribute('data-chapter'),id);
-    const text=await opened.innerText();
-    if(id==='rest'){
-     assert(text.includes('9 小时 44 分钟')&&text.includes('2026.04.05')&&text.includes('清明节')&&text.includes('110 条'));
-     await capture('appendix-rest')
-    }
-    if(id==='record'){
-     assert.equal(await opened.locator('tbody tr').count(),4);assert(text.includes('3,568'));await capture('appendix-record')
-    }
-    if(id==='words')for(const [label,n] of [...demoText.phrases,...demoText.annualWords])assert(text.includes(label)&&text.includes(String(n)));
-    if(id==='words')assert(text.includes('书写习惯')&&text.includes('再短一点')&&text.includes('指定回复格式')&&text.includes('1,316'));
-    if(id==='people')assert(!text.includes('前后各')&&text.includes('这一时刻')&&text.includes('1,286')&&text.includes('4,080'));
-    if(id==='first')assert(text.includes('106 天')&&text.includes('21 天')&&!/间隔|再次发消息/.test(text));
-    if(id==='compass')assert(text.includes('09:00')&&text.includes('246'));
-    if(id==='clock')assert(text.includes('06:41')&&text.includes('08:54'));
-    if(id==='habit')assert(text.includes('2026.11.22')&&text.includes('178'));
-    if(id==='topics'){
-      for(const [name] of [...demoText.topics,...demoText.terms])assert(text.includes(name));
-      assert(text.includes('13 天'));
-    }
-    if(['topics','words','company'].includes(id)){
-      assert((await opened.locator('summary').textContent()).includes('网页与飞书'));
-      for(const source of ['网页 Chat','网页 Coworks Pi','飞书 Pi（含群聊）','暂不含桌面端'])assert(text.includes(source));
-      assert(!text.includes('样本输入'));
-    }
-    if(id==='company'){
-      assert(text.includes('公司词云'));
-      const headings=await opened.locator('h3').allTextContents();
-      assert(headings.some(s=>s.includes('话题'))&&headings.some(s=>s.includes('口头禅')));
-      const rows=await opened.locator('dl > div').evaluateAll(items=>items.map(row=>
-        [row.querySelector('dt').textContent,row.querySelector('dd').textContent]));
-      for(const {label,people} of companyEntries(demoCompany)){
-        assert(rows.some(([k,v])=>k===label&&v===peopleText(people)),label+' in company appendix');
-      }
-      await capture('appendix-company');
-    }
-    await closed();await check(id)
+  if(id==='rest'){
+    await click('list');await assertDirectory();await capture('contents');
+    await closed();await check(id);
   }
   if(id!=='medal')await p.click('.forward')
  }
  await click('save');const [down]=await Promise.all([p.waitForEvent('download'),p.click('.save a')]);assert(fs.statSync(await down.path()).size>30000);fs.copyFileSync(await down.path(),path.join(qa,'poster.jpg'));await closed();
  await p.click('.forward');await check('cover');
  await p.click('#menu');
- assert((await p.innerText('.music-credit')).includes('Carefree · Kevin MacLeod'));
- assert.equal(await p.locator('.music-credit a').last().getAttribute('href'),'https://creativecommons.org/licenses/by/4.0/');
+ await assertDirectory();
+ assert.equal(await p.getAttribute('#sound','aria-describedby'),'score-credit');
+ assert((await p.textContent('#sound + #score-credit')).includes('Carefree · Kevin MacLeod'));
+ assert.equal(await p.locator('#score-credit a').last().getAttribute('href'),'https://creativecommons.org/licenses/by/4.0/');
  await p.click('.entries [data-go="voice"]');await check('voice');
  for(const [w,h] of [[320,568],[390,844],[1366,820]]){
    await p.setViewportSize({width:w,height:h});await p.goto(uri('card'));await capture('card-'+w);
@@ -781,10 +758,6 @@ async function run(browser){
       const solo=await p.innerText('#stage');
       assert(!solo.includes('相隔')&&solo.includes('劳动节')&&solo.includes('10:45'));
       assert.equal((solo.match(/2026\.05\.01/g)||[]).length,1);
-      await click('list');await click('ledger');
-      const data=await p.innerText('dialog.ledger details[open]');
-      assert.equal((data.match(/2026\.05\.01/g)||[]).length,1);
-      assert(data.includes('10:45'));await closed()
     }
     if(id==='topics'&&key==='small'){
       const total=await p.evaluate(()=>P.textTotal??P.chat);
@@ -821,8 +794,11 @@ async function run(browser){
  };
  await p.setViewportSize({width:320,height:568});
  await patch({late:'2026.10.12 18:59'});
- await see('clock');await assertScene('clock','daydesk');
- assert.equal(await p.locator('.lamp,.coffee').count(),0,'daytime clock must not show the night interaction');
+ await see('clock');await assertClock('early');
+ await p.keyboard.press('Enter');await assertClock('late','daydesk','18:59');
+ await p.keyboard.press('Enter');await check('rest');
+ await patch({late:demo.early});
+ await see('clock');await assertClock('early');await p.keyboard.press('Enter');await check('rest');
  for(const [weekdays,text,top] of [[[17,17,17,13,10,10,8],'周一、周二、周三并列最多，各 17 天',3],[Array(7).fill(1),'一周七天并列最多，各 1 天',7]]){
    await patch({weekdays,firstByPort:{web:'2025.09.22 10:11',desktop:null,lark:null},windowSeconds:undefined});
    await see('compass');assert((await p.innerText('#stage')).includes(text));assert.equal(await p.locator('.chart .top').count(),top);
@@ -863,15 +839,6 @@ async function run(browser){
    await see('company');
    assert((await p.textContent('#stage .chapter')).includes(scope));
    assert.equal(await p.locator('#stage .scope').count(),0);
-   await click('list');await click('ledger');
-   for(const id of ['topics','words','company']){
-     const entry=p.locator('dialog.ledger details[data-chapter="'+id+'"]');
-     const body=await entry.textContent();
-     assert((await entry.locator('summary').textContent()).includes(scope));
-     assert.equal(body.includes('飞书 Pi'),textTotal!==undefined);
-     assert.equal(body.includes(coverage+' / '+total),partial&&id!=='company');
-   }
-   await closed();
  }
  await patch({web:0,chat:0,lark:0,desktop:sample.total,textTotal:0,webText:{letter:'我在日志里记下了你的消息。\n共 92 天。'}});
  await see('letter');assert((await p.innerText('#stage .letter')).includes('92 天'));
@@ -894,10 +861,12 @@ async function run(browser){
  assert.equal(await p.locator('.other-phrases div').count(),2);
  assert(!(await p.innerText('#stage')).includes('换个方向4'));
  await p.click('.more-sayings');
- const fullSayings=await p.innerText('dialog.ledger details[open]');
- for(const [text] of moreSayings)assert(fullSayings.includes(text));
+ const fullSayings=p.locator('dialog.sayings ol');
+ assert.deepEqual(await fullSayings.locator('li span').allTextContents(),moreSayings.map(([text])=>text));
+ assert.deepEqual(await fullSayings.locator('li strong').allTextContents(),moreSayings.map(([,n])=>n+' 条消息'));
+ assert.equal(await p.locator('dialog.sayings details').count(),0);
  await closed();
- // An overlap affects the reading view, never the full measurements.
+ // A redundant opening phrase should not repeat in the reading view.
  await patch({webText:{coverage:sample.textTotal,topics:[['写周报',11],['翻译',11]],terms:[['周报',5],['Excel',3],['EXCEL',2]],
     phrase:['再改改',5],starter:['再改改',3],annualChar:['改',12],characters:321}});
  await see('topics');
@@ -909,10 +878,7 @@ async function run(browser){
  assert.equal(await p.locator('.pen-notes').count(),0);
  assert.equal(await p.innerText('.stamp strong'),'再改改');
  assert.deepEqual(await p.locator('#stage .saying-rank').allTextContents(),['TOP 1']);
- await click('list');await click('ledger');
- const appendix=await p.innerText('dialog.ledger details[open]');
- assert(appendix.includes('常用字')&&appendix.includes('12 次')&&appendix.includes('常用开场'));
- await closed();
+ assert.equal(await p.locator('.more-sayings').count(),0);
  await patch({webText:{coverage:sample.textTotal,topics:[['写周报',12]],terms:[['周报',4]]}});
  await see('topics');await assertStars([['写周报',12]]);
  assert.equal(await p.locator('.mention-days').count(),0);
@@ -935,8 +901,8 @@ async function run(browser){
  for(const companyLanguage of [undefined,{...companyBase,topics:[],phrases:[]}]){
    await patch({companyLanguage});
    assert.deepEqual(await p.evaluate(()=>pages.map(item=>item.id)),idx.filter(id=>id!=='company'));
-   await see('topics');await click('list');await click('ledger');
-   assert.equal(await p.locator('.ledger details[data-chapter=company]').count(),0);
+   await see('topics');await click('list');
+   await assertDirectory(idx.filter(id=>id!=='company'));
    await closed();
  }
  for(const companyLanguage of [
@@ -989,13 +955,9 @@ async function run(browser){
    const copy=await p.innerText('#stage');
    assert.equal((copy.match(/2026\.11\.21/g)||[]).length,1);
    assert.equal(await p.locator('.written strong').innerText(),'29');
-   await click('list');await click('ledger');
-   assert.equal((await p.innerText('.ledger details[open]')).includes('9 小时 44 分钟'),true);
-   if(width===1366)await capture('appendix-desktop');
-   await p.locator('.ledger details[data-chapter="record"] summary').click();
-   assert.equal(await p.locator('.ledger details[open]').count(),2);
-   await p.evaluate(()=>document.querySelectorAll('.ledger details').forEach(d=>d.open=true));
-   assert(await p.evaluate(()=>{const m=document.querySelector('.ledger');return m.scrollWidth<=m.clientWidth+2&&!/NaN|undefined|null/.test(m.innerText)}));
+   assert(copy.includes('9 小时 44 分'));
+   await click('list');await assertDirectory();
+   assert(await p.locator('dialog.contents').evaluate(m=>m.scrollWidth<=m.clientWidth+2&&!/NaN|undefined|null/.test(m.innerText)));
    await click('close');await check('rest');
  }
  assert.deepEqual(errors,[]);

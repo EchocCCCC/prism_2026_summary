@@ -142,7 +142,7 @@ function clockMoments(){
   const value=P[key],night=darkAt(value);
   const icon=night?'<path d="M21 14a9.4 9.4 0 1 1-11-11A8.5 8.5 0 0 0 21 14Z"/><path d="M17 3v5m-2.5-2.5h5"/>':
    '<circle cx="12" cy="12" r="5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2.2 2.2m11.6 11.6L20 20M4 20l2.2-2.2M17.8 6.2 20 4"/>';
-  return `<div><button type="button" data-clock-choice="${key}" aria-pressed="${key==='late'}">
+  return `<div><button type="button" data-clock-choice="${key}">
    <span><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>${label}</span>
    <b>${esc(value.slice(-5))}</b><time>${esc(value.slice(0,10))}</time>
    </button>${val(average)?`<div class="daily-time">${avgLabel}<b>${esc(average)}</b></div>`:''}</div>`
@@ -152,10 +152,10 @@ function clockMoments(){
   moment('late','最晚一条','平均每天最后一条',P.avgLast)+'</div>'
 }
 if(P.total>1)add('clock','消息时刻','这一年，最早和最晚',
- hero(P.late.slice(-5))+clockMoments()+
+ hero(P.early.slice(-5))+clockMoments()+
  brief(P.sameDays>1&&'有 '+n(P.sameDays)+' 天，你都在 <b>'+esc(P.sameTime)+'</b> 发来消息。'));
 
-// The illustrated pages carry one main fact. The directory keeps the underlying counts.
+// Keep a single main figure in each illustrated scene.
 function writtenFigure(value,unit){
  const size=String(n(value)).length;
  return `<div class="written${size>=5?' wide':''}">${hero(value,unit)}<svg aria-hidden="true" viewBox="0 0 198 22" preserveAspectRatio="none"><path d="M3 14C49 3 82 6 118 10S169 18 194 5" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" fill="none"/><path d="M10 19 Q58 9 87 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg></div>`
@@ -282,19 +282,8 @@ function courses(){
   </section>`;
  }).join('')+'</div>'+recordNote();
 }
-function rankings(){
- if(!records.length)return '';
- const relative=records.some(r=>r.percent!=null);
- const headings=['项目','你','公司最高','还差',...(relative?['超过用户']:[])];
- const highlights=records.map((r,i)=>{
-  const u=units[i],percent=r.percent!=null?r.percent.toFixed(1)+'%':'—';
-  return `<tr><th scope="row">${measures[i]}</th><td>${n(r.value)}${u}</td><td>${n(r.max)}${u}</td><td>${recordGap(r,u)}</td>${relative?'<td>'+percent+'</td>':''}</tr>`;
- }).join('');
- return `<table class="comparison"><thead><tr>${headings.map(t=>'<th>'+t+'</th>').join('')}</tr></thead><tbody>${highlights}</tbody></table>`+recordNote();
-}
 if(records.length)add('record','公司纪录','离公司纪录还差多少？',courses());
 else if(P.days>1)add('record','我的纪录','最长连续使用',writtenFigure(P.weeks,'周')+p(weekRange));
-// Only the foreground is condensed. The appendix keeps the original labels and counts.
 // Profiles made before textTotal only covered web Chat, even when other ports had messages.
 const textTotal=P.textTotal??P.chat, textScope=P.textTotal==null?'网页 Chat':'网页与飞书';
 const partialText=W.coverage>0&&W.coverage<textTotal;
@@ -358,7 +347,7 @@ function habits(){
  if(!also&&!details)return '';
  return `<section class="habits">
    ${also?`<div class="other-phrases${long?' long':''}">${also}</div>`:''}
-   ${allPhrases.length>3?`<button type="button" class="more-sayings" data-explore="ledger">查看前 ${allPhrases.length} 句${right}</button>`:''}
+   ${allPhrases.length>3?`<button type="button" class="more-sayings" data-explore="sayings">查看前 ${allPhrases.length} 句${right}</button>`:''}
    ${details?`<h2>书写习惯${common&&(phrase||opener)?' · '+commonLabel:''}</h2>`:''}
    ${common?`<div class="${commonClass}" aria-label="${commonLabel}">${common}</div>`:''}
    ${stats?'<dl>'+stats+'</dl>':''}${openerLine}

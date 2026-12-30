@@ -1,10 +1,12 @@
-/* Keep the keycap on top of the page dissolve just long enough for a tactile click. */
-.departing-key{
- position:fixed;z-index:4;pointer-events:none;display:grid;place-items:center;
- font:700 1em/1.1 Helvetica,sans-serif;letter-spacing:.035em;color:#0a3365;
- background:#fffbec;box-shadow:0 .22em #a8c0df,0 .28em #082b58,0 5px 10px #063a7255;border-radius:.53em
+/* Match the two existing stitched key faces, in their own art coordinates. */
+.tile-surf .stitched-keycap{
+ --travel:clamp(3px,.56vw,9px);
+ clip-path:polygon(56.7% 70%,57.4% 68.5%,60.5% 67.1%,61.2% 68.9%,64% 69.2%,70.6% 65.8%,71.4% 67.6%,74% 66.1%,74.5% 64.1%,80% 61.3%,79.7% 59.5%,84.8% 56.8%,86.4% 57%,87.6% 58.6%,90.3% 67%,90% 69.1%,89% 70.5%,62.8% 84.4%,60.8% 84.2%,59.4% 82.5%)
 }
-.cover #stage:has(.ride:active) kbd{translate:0 .16em;box-shadow:0 .06em #88aace}
+.tile-surfup .stitched-keycap{
+ --travel:clamp(3px,1vw,6px);
+ clip-path:polygon(23% 80%,25% 79.4%,32% 78.5%,34.1% 79.7%,38.6% 79.8%,51% 78.4%,52% 79%,58.5% 78%,58% 77.3%,69.4% 75.6%,69% 74.6%,77% 73.7%,80% 74.2%,86% 79.2%,84.6% 80.5%,34.5% 87.3%,30% 87%,28.5% 86.3%)
+}
 [data-page=ports] #stage .bars>div{position:relative}
 [data-page=ports] #stage .port-row{position:absolute;inset:1px 0;border-radius:5px}
 [data-page=ports] #stage .bars>div:has(.port-row:focus-visible){

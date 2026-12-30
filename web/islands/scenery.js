@@ -127,7 +127,7 @@ const deskOrReader=setScene;
 setScene=function setAnchorage(id,instant){
  if(!onSet(id)){theater.remove();deskOrReader(id,instant);return}
  const key=station(id).key;
- root.dataset.theme=scenes[id][1];root.classList.remove('awake');
+ root.dataset.theme=scenes[id][1];
  world.style.removeProperty('--backing');
  if(key!==ensemble?.key)buildSet(key);
  const panel=document.createElement('div');panel.className='land scene-'+id;

@@ -8,8 +8,11 @@ if(P.demo)$('demo').textContent='模拟数据';
 const cover=`<div class="hero"><div class="cover-text">
  ${opening.querySelector('.cover-text').innerHTML}
  <p>${P.weeks>1?'最长连续使用 <b>'+n(P.weeks)+' 周</b>，周周见':'今年，我们从'+esc(P.yearPort)+'出发'}</p>
- </div>${act('start','<kbd>Enter ↵</kbd> 开船','start')}</div>`;
-let clockChoice='late',afterHours=darkAt(P.late);
+ <button type="button" class="start" data-act="start" aria-label="开船，按 Enter 键也可出发">
+  <img class="enter-cap" src="${art.enter}" width="720" height="295" alt="Enter ↵" draggable="false"><span>开船</span>
+ </button>
+ </div>
+ <div class="mount"><button type="button" class="ride" data-act="ride" tabindex="-1" aria-label="乘船出发"></button></div></div>`;
 if(art.shores?.daydesk)art.daydesk=art.shores.daydesk;
 // Each background uses picture coordinates. Values are rendered as live type in the illustration.
 // Each scene uses a full original. Alternative views are separate files.
@@ -30,7 +33,6 @@ function landscape(id){
  panel(file);
  if(['cover','first','ports'].includes(id))panel(file+'up',' vertical');
  if(id==='voice')panel('postcards',' vertical');
- if(file==='watchlight')panel('lamplit',' coffee');
  return frame
 }
 function hang(item){
@@ -64,7 +66,7 @@ function hang(item){
 }
 function setScene(id,instant){
  const [,theme]=scenes[id];
- root.dataset.theme=theme;root.classList.remove('awake');
+ root.dataset.theme=theme;
  const backing=id==='letter'?art.stationery:['words','people','medal'].includes(id)?art.seaweave:null;
  if(backing)world.style.setProperty('--backing','url("'+backing+'")');
  else world.style.removeProperty('--backing');
@@ -75,15 +77,6 @@ function setScene(id,instant){
    const a=next.animate([{opacity:0},{opacity:1}],{duration:470,easing:'ease-out'});
    a.onfinish=()=>old.remove()
  }else old?.remove()
-}
-function openLamp(){
- const open=root.classList.toggle('awake');
- const btn=document.querySelector('.lamp');
- if(btn){
-  btn.setAttribute('aria-pressed',open);
-  btn.setAttribute('aria-label',open?'回到窗外':'敲一敲窗');
-  btn.querySelector('span').textContent=open?'在呢。咖啡还热着。':'船长，还在吗？';
- }
 }
 const chapters=pages.map((v,i)=>`<button data-go="${v.id}" class="stop" aria-label="${pad(i)} ${esc(v.label)}"><i></i></button>`);
 foot.innerHTML=`<button class="back" data-act="prev" aria-label="上一页">${right}</button><div class="stops">${chapters.join('')}</div><button class="forward" data-act="next" aria-label="下一页">${right}</button><output id="meter"></output>`;
@@ -214,10 +207,14 @@ function bindIllustration(id){
 function go(id,instant=false){
  const idx=pages.findIndex(p=>p.id===id);
  if(idx<0)return;
+ // Reset on departure so even the preview and approach use the first record.
+ if(id!=='clock'&&clockChoice==='late')setClockChoice('early');
  const rev=idx<at;
  at=idx;const item=pages[idx];
- if(document.activeElement?.closest('#stage'))document.activeElement.blur();
  if(dialog.open)dialog.close();
+ // Closing a directory restores focus to its launcher. Release it along
+ // with the old stop so the next Enter is handled by the new chapter.
+ if(document.activeElement?.closest('#stage,#menu,#chart-key,#outbound,#spots,#foot,[data-go]'))document.activeElement.blur();
  $('note').hidden=true;root.className=at?'reading':'cover';root.dataset.page=id;$('demo').hidden=!P.demo;
  if(location.hash!=='#'+id)try{history.replaceState(null,'','#'+id)}catch{}
  setScene(id,instant);nav();
@@ -236,11 +233,7 @@ function go(id,instant=false){
   hang(item);bindIllustration(id)
  }
  if(id==='voice')annualVoice.bind();
- if(id==='clock'){
-  bindClockMoments();
-  if(afterHours)stage.insertAdjacentHTML('beforeend','<button class="lamp" data-act="knock" aria-label="敲一敲窗" aria-pressed="false"><span>船长，还在吗？</span></button>');
- }
- if(id==='cover')stage.insertAdjacentHTML('beforeend','<button class="ride" data-act="ride" aria-label="乘 Enter 键开船"></button>');
+ if(id==='clock')bindClockMoments();
  bindPlay(id);
  bindKeepsake(id);
  bindHelm(id);
@@ -327,8 +320,8 @@ function turn(step){
 }
 function startReading(){if(canAuto){sound(true);canAuto=false}helmLaunch();go('first')}
 function list(){
- const musicCredit='<small class="music-credit">配乐 <a href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400037" target="_blank" rel="noopener noreferrer">Carefree · Kevin MacLeod</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a> · 首尾交叠循环</small>';
- pop('航海目录',act('ledger',svg('sail')+'<span>数据附页</span>'+right,'open-ledger')+'<div class="entries">'+pages.map((v,i)=>jump(v.id,'<b>'+pad(i)+'</b>'+v.label,i===at?'here':'')).join('')+'</div>'+period+musicCredit,'contents')
+ const entries=pages.map((v,i)=>jump(v.id,'<b>'+pad(i)+'</b>'+v.label,i===at?'here':'')).join('');
+ pop('航海目录','<div class="entries">'+entries+'</div>'+period,'contents')
 }
 const strips=[
  ['申请多休几天假','船长，能帮大伙儿多请几天假吗？','我只是个船长，不是董事长。<br>我的也没批。'],
@@ -359,11 +352,10 @@ function perform(cmd){
  if(/^comic[012]$/.test(cmd))return comic(+cmd.slice(-1));
  switch(cmd){
    case 'start':case 'ride':startReading();break;
-   case 'knock':openLamp();break;
    case 'prev':turn(-1);break;
    case 'next':if(at===pages.length-1)go('cover');else turn(1);break;
    case 'list':list();break;
-   case 'ledger':pop('数据附页',ledgerContent(pages[at].id),'ledger');break;
+   case 'sayings':pop(phraseLabel,sayingDetails(),'sayings');break;
    case 'audio':canAuto=false;sound(!playing);break;
    case 'close':dialog.close();break;
    case 'save':save().catch(()=>message('图片生成失败，请在浏览器中重新打开。'));break;
@@ -380,11 +372,15 @@ document.addEventListener('keydown',e=>{
    zoomPass(stage.querySelector('.boarding-pass'),false);
    return;
  }
- if(root.classList.contains('awake')&&e.key==='Escape'){openLamp();return}
- if(e.key==='Enter'&&!e.target.closest('button,a,input')){
+ if(e.key==='Enter'){
+   // The current stop and the already-selected time should not trap Enter.
+   const control=e.target.closest('button,a,input');
+   if(control&&!control.matches('[data-clock-choice][aria-pressed=true],[data-go][aria-current=page],.thread-u[aria-pressed=true]'))return;
+   e.preventDefault();
    if(!at)startReading();
-   else if(root.dataset.page==='clock'&&afterHours)openLamp();
-   else turn(1);e.preventDefault();return;
+   else if(root.dataset.page==='clock'&&clockChoice==='early'&&P.early!==P.late&&!stage.inert)showClockMoment('late');
+   else turn(1);
+   return;
  }
  if(['ArrowRight','ArrowDown','PageDown'].includes(e.key))turn(1);
  else if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key))turn(-1);

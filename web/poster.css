@@ -71,8 +71,6 @@ body[data-page=medal]{--space:36vw}
 body[data-page=rest] #world .land:after{opacity:1;background:radial-gradient(ellipse 38% 55% at 19% 46%,#e7f5ffe3 9%,#dceffebf 53%,#d9efff00 92%)}
 body[data-page=rest] #world .land:after{background:radial-gradient(ellipse 40% 65% at 20% 50%,#e8f6ffe8 18%,#dff1fdf0 61%,#deeffc00 94%)}
 body[data-page=clock][data-theme=midnight]{--space:38vw;--cloth:#060e24}
-.coffee{opacity:0;transition:opacity .5s}
-.awake #world .coffee{opacity:1}
 #peek{width:173px;height:126px;right:calc(var(--rail) + 6px);border-radius:5px}
 #peek .land{width:100%;height:100%}
 #peek .land .panel img{object-position:50% 44%}
@@ -98,7 +96,31 @@ button:focus-visible,a:focus-visible{outline-color:var(--red)}
 [data-theme=midnight] #foot .stop i{background:#fff}
 [data-theme=midnight] #foot .stop:is(:hover,[aria-current]) i{background:#ffce70}
 .cover #foot{display:none}
-.hero{padding:0;display:block}
+/* One stitched control under the title. The captain and boat are also tappable. */
+.cover .ride{position:absolute;inset:19% 5% 8% 46%;pointer-events:auto;border-radius:36%}
+.cover .start{
+ display:flex;margin:clamp(14px,3.3dvh,45px) auto 0;gap:.66em;min-height:44px;
+ font:700 clamp(16px,min(1.58vw,2.65dvh),32px)/1.1 var(--sans);
+ color:#0c3768;border-radius:.65em;white-space:nowrap
+}
+.cover .start span{letter-spacing:.14em}
+.enter-cap{display:block;width:6.35em;height:auto;user-select:none;filter:drop-shadow(0 .12em .11em #10345740)}
+.cover .start:focus-visible{outline:3px solid #155184}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ .enter-cap{transition:translate .18s ease}
+ .start:hover .enter-cap{translate:0 -.1em}
+ .start:active .enter-cap{translate:0 .1em;transition-duration:.05s}
+}
+@media(max-aspect-ratio:11/10){
+ .cover .start{font-size:clamp(16px,2.1dvh,23px);margin-top:clamp(11px,3.4dvh,35px)}
+}
+@media(max-aspect-ratio:3/5){
+ .cover .ride{inset:54% 9% 8%}
+}
+@media(max-height:740px){
+ .cover .start{margin-top:clamp(7px,2.1dvh,15px)}
+}
+.hero{position:absolute;inset:0;overflow:clip;padding:0;display:block}
 .cover-text{position:absolute;inset:16% auto auto 5%;width:40%;text-align:center;color:#0d3160}
 .edition{color:#0b3565;font:700 clamp(15px,min(1.52vw,2.65dvh),32px)/1 var(--sans);gap:.72em;letter-spacing:.19em;margin:0 0 1.1em;justify-content:center}
 .edition span{font:italic 800 1.54em/1 var(--digits);letter-spacing:.015em}
@@ -107,14 +129,6 @@ button:focus-visible,a:focus-visible{outline-color:var(--red)}
 .cover-text h1 img{filter:drop-shadow(0 1.8px 0 #fff9dc) drop-shadow(0 4px 2px #2674c02b);max-height:24dvh;object-fit:contain}
 .cover-text p{font:600 clamp(17px,min(1.87vw,3.5dvh),38px)/1.28 var(--serif);letter-spacing:.04em;margin:.45em 0 0}
 .cover-text p b{color:#a82812;font:800 1.28em var(--digits),var(--serif)}
-.start{position:absolute;top:min(70%,calc(77dvh - 2.6em));left:25%;translate:-50% 0;font:700 clamp(16px,1.5vw,29px)/1.3 var(--sans);background:none;color:white;text-shadow:0 1px 5px #083a7f;box-shadow:none;padding:0;gap:.8em;margin:0}
-.start kbd{font:700 1em/1.1 Helvetica,sans-serif;letter-spacing:.035em;color:#0a3365;background:#fffbec;box-shadow:0 .22em #a8c0df,0 .28em #082b58,0 5px 10px #063a7255;border-radius:.53em;padding:.7em 1.1em;text-shadow:none}
-.start:active kbd{translate:0 .14em;box-shadow:0 .08em #88aace}
-.ride{position:absolute;inset:26% 2% 2% 48%;outline-offset:-4px}
-.lamp{position:absolute;inset:42% 4% 4% auto;width:calc(var(--aw)*.84);align-items:end;padding-bottom:3dvh}
-.lamp span{color:#ffdeb1;font:600 clamp(16px,1.45vw,31px) var(--serif);background:#040e25d9;border:1px solid #ffd58880;padding:.54em 1.2em;letter-spacing:.06em}
-.lamp span:after{content:' ↗'}
-.awake .lamp span:after{content:' ↶'}
 #stage .spread{display:block;padding:0}
 #stage .copy{display:flex;align-items:center;position:relative;padding:10dvh 0 8dvh var(--gutter);width:100%;min-height:100dvh;font-size:var(--base);line-height:1.52;text-shadow:none;overflow-wrap:anywhere}
 #stage .prose{position:relative;z-index:1;width:var(--space)}
@@ -154,7 +168,7 @@ dialog:not(.strip):not(.save),dialog:not(.strip):not(.save) .heading{background:
 :is(.strip,.save) .heading button{color:white}
 @media(hover:hover){
  .tools button:hover,.back:enabled:hover,.forward:hover{scale:1.08;background:#0d396d;color:#fff}
- .pick:hover,.start:hover{box-shadow:none}
+ .pick:hover{box-shadow:none}
 }
 /* Type locked to objects in the scene */
 .print{position:absolute;left:var(--cx);top:var(--cy);width:var(--fw);height:var(--fh);transform:translate(-50%,-50%) rotate(var(--slant));display:grid;place-content:center;text-align:center;color:#0d3870}
@@ -306,21 +320,7 @@ body[data-theme=midnight] #stage .stamp .figure strong{font-style:normal;letter-
  .edition{font-size:clamp(12px,1.94dvh,23px);gap:.52em;margin:0 auto 1.2em}
  .cover-text p{font-size:clamp(14px,2.24dvh,29px);margin:.88em 0 0}
  .cover-text h1 img{max-height:16dvh}
- .start{left:50%;translate:-50% 0;top:43%;font-size:clamp(14px,2dvh,26px);color:#07366a;text-shadow:none;white-space:nowrap}
- .start kbd{padding:.57em .97em}
- .ride{inset:55% 2% 1%}
- .lamp{inset:auto 0 0 0;height:calc(var(--ph)*.66);width:100%;padding-bottom:3dvh}
- .lamp span{font-size:14px}
  body[data-theme=midnight] #stage .copy{padding-bottom:var(--ph)}
- body[data-theme=midnight].awake #world .land{
-  width:min(100vw,72dvh);height:min(100vw,72dvh);right:max(0px,(100vw - 72dvh)/2);
-  mask-image:linear-gradient(transparent,#000 8%);
- }
- body.awake .spread,.awake #foot{visibility:hidden}
- body.awake #stage .lamp{display:flex;inset:0;align-items:start;height:100%;padding:12.4dvh 0 0 7vw;justify-content:start;text-align:left}
- .awake .lamp span{font:600 min(8vw,4.4dvh)/1.36 var(--serif);box-shadow:none;background:none;letter-spacing:.05em;padding:0;margin:0;border:none}
- .awake .lamp span:after{display:block;content:'↩   回到夜航';font-size:14px;margin-top:.92em;color:#f6e9d2}
- .awake #world .tile-watchlight{visibility:hidden}
 }
 @media(min-aspect-ratio:11/10) and (max-height:540px){
  :root{--base:14px}
@@ -410,18 +410,15 @@ body[data-theme=midnight] #stage .stamp .figure strong{font-style:normal;letter-
 }
 
 
-.awake .mount{visibility:hidden}
 @media(min-aspect-ratio:11/10){
  [data-page=letter] #stage .copy{padding-top:12dvh}
  body[data-theme=midnight] .stamp{filter:drop-shadow(0 2px 4px #020817)}
- body[data-theme=midnight] .lamp{inset:auto var(--off) 0 auto;width:var(--aw);height:calc(var(--ah)*.72);padding-bottom:6dvh}
 }
 @media(max-aspect-ratio:11/10){
  [data-page=words] #stage .prose{padding-top:.75dvh}
  body[data-page=words] .story p{font-size:.946em}
  body[data-page=first] header:before{opacity:.71}
  [data-page=rest] #stage .story .aside{display:block;margin:0}
- .awake #world .land .panel.coffee{z-index:1}
 }
 @media(min-aspect-ratio:11/10) and (max-aspect-ratio:14/10){
  :root{--base:clamp(15px,1.58vw,25px)}
@@ -588,7 +585,6 @@ body:is([data-page=cover],[data-page=first],[data-page=ports]){
  body[data-page=ports] #stage .bars div{padding:.44em 0}
  body[data-page=ports] #stage .story dl{margin-top:.55em}
  body[data-page=ports] #stage .story{margin-top:.66em}
- .start{white-space:nowrap}
 }
 @media(max-aspect-ratio:3/5){
  body[data-page=cover]{--aspect:calc(862 / 1825)}
@@ -598,7 +594,6 @@ body:is([data-page=cover],[data-page=first],[data-page=ports]){
   --aw:100vw;--ah:calc(var(--aw) / var(--aspect));
   --off:0px;--base-y:clamp(-6dvh,calc((100dvh - var(--ah)) * .34),0px)
  }
- body[data-page=cover] .start{top:42%}
  body[data-page=ports]{--base-y:clamp(-1.25dvh,calc((100dvh - var(--ah)) * .18),0px)}
  body[data-page=ports] #stage .story .bars div{padding:.36em 0}
  body[data-page=ports] #stage .story .brief{margin-top:.36em}
@@ -631,7 +626,6 @@ body:is([data-page=cover],[data-page=first],[data-page=ports]){
  :root body:is([data-page=cover],[data-page=first],[data-page=ports]) #world .land .vertical{display:none}
  body:is([data-page=cover],[data-page=first],[data-page=ports]){--aw:100vw;--off:0px}
  body[data-page=first] .mount .thread-u{left:var(--x);top:var(--y)}
- body[data-page=cover] .start{top:43%}
  body[data-page=ports] #stage .copy{padding-bottom:calc(.70 * var(--ah))}
  body[data-page=first] #stage .copy:has(.boarding-pass){padding-bottom:calc(.63 * var(--ah))}
  body:is([data-page=ports],[data-page=first]) #stage .copy .prose{width:76vw;margin-inline:auto}

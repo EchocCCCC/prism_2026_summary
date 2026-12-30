@@ -9,7 +9,7 @@ def render(data, *, islands=False):
     def encoded(path,fmt='webp'):
         return 'data:image/'+fmt+';base64,'+base64.b64encode(path.read_bytes()).decode('ascii')
     art={name:encoded(HERE/'silk'/(name+'.webp'))
-         for name in ('surf','surfup','pier','pierup','deck','deckup','laurels','pinboard','postcards','letterdesk','stationery','seaweave','title')}
+         for name in ('surf','surfup','pier','pierup','deck','deckup','laurels','pinboard','postcards','letterdesk','stationery','seaweave','title','enter')}
     # Standalone close-ups only travel with the chapters that use them.
     if data.get('met') and data.get('first'):
         art['passcard']=encoded(HERE/'silk/passcard.webp')
@@ -27,8 +27,7 @@ def render(data, *, islands=False):
         if not islands:
             art['daydesk']=encoded(HERE/'islands/assets/daydesk.webp')
         if any(h.isdigit() and not 6<=int(h)<19 for h in hours):
-            for name in ('watchlight','lamplit'):
-                art[name]=encoded(HERE/'silk'/(name+'.webp'))
+            art['watchlight']=encoded(HERE/'silk/watchlight.webp')
         if data.get('days',0)>1:
             art['alarms']=encoded(HERE/'silk/alarms.webp')
     words=data.get('webText') or {}
@@ -62,7 +61,7 @@ def render(data, *, islands=False):
         data = dict(data, webText={k: v for k, v in words.items()
                                    if k not in ('trendBase', 'topicTrends', 'phraseTrends')})
     # Send the cover first so the large inline scene library can load behind it.
-    front={k:art.pop(k) for k in ('surf','surfup','title')}
+    front={k:art.pop(k) for k in ('surf','surfup','title','enter')}
     parts={'front':js(front),'art':js(art),'report':js(data),'style':read('style.css')+'\n'+read('poster.css')+'\n'+read('reading.css')+'\n'+read('appendix.css'),'logo':read('logo.svg')}
     parts['style']+='\n'+read('voice.css')
     scenes=('ocean','stars','play','helm','keepsake')

@@ -118,7 +118,7 @@ python3 -B scripts/scan.py --events scripts/fixtures/events.json --user demo --e
 
 ## 计数与展示
 
-`webText.phrases` 按顺序保存 `[短句, 消息条数]` 的列表，`webText.annualWords` 保存 `[完整词, 消息条数]` 的列表。旧数据的 `annualChars` 记录单字出现次数，不能直接改名转成常用词。无结果则省略。自动回信只选首句。网页和飞书在正文里省略与短句或开场完全相同的常用词，数据附页保留所选结果。
+`webText.phrases` 按顺序保存 `[短句, 消息条数]` 的列表，`webText.annualWords` 保存 `[完整词, 消息条数]` 的列表。旧数据的 `annualChars` 记录单字出现次数，不能直接改名转成常用词。无结果则省略。自动回信只选首句。网页和飞书在正文里省略与短句或开场完全相同的常用词，个人汇总文件保留所选结果。
 
 旧版 `profile.json` 缺少 `textTotal` 时，按原有 `chat` 核对覆盖。要补入 Coworks 或飞书，须依据同批元数据和合并正文重新提取并复核。旧版 `extra.json` 不能自动补全新增来源。
 

@@ -1,12 +1,11 @@
-// Real time in ms. Leave the opening on its own clock so a slower passage
-// doesn't delay boarding. The stage age for jumping and rowing is in seconds.
+// All sea passages, including the opening, share one real-time clock in ms.
+// Stage time for the captain, boat and oars is measured in seconds.
 const crossingTiming={ms:4200,depart:620,land:3370};
 // Spend the extra time on the water. The curve is monotone, with no stop
 // at its midpoint. The camera, oars, wake and chart use the same clock.
 function crossingPhase(u){
  return u+.36*(u-ease(u));
 }
-const openingTiming={ms:1550,depart:326,land:1140};
 const afterLanding=20;
 let beachTop=0;
 function beachLens(r,near){

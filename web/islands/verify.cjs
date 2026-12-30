@@ -115,12 +115,21 @@ function inspect(id){
  check(!document.querySelector('dialog[open]'),'dialog open');
  check(document.querySelector('#foot .stop[aria-current=page]')===document.querySelectorAll('#foot .stop')[pages.findIndex(x=>x.id===id)],'Wrong active navigation dot');
  switch(id){
-  case 'cover':need('[data-act=start]');break;
+  case 'cover':{
+    need('.cover-text [data-act=start] .enter-cap');need('.mount [data-act=ride]');has('开船');
+    const cap=document.querySelector('#stage .enter-cap');
+    if(cap.src!==art.enter||cap.naturalWidth<600)throw Error('Missing stitched Enter key');
+    break;
+  }
   case 'first':has(P.yearFirst,...Object.values(P.firstByPort||{}).filter(Boolean));need('.visits');if(P.met)has(P.met);break;
   case 'ports':need('.bars u',3);has(P.web,P.lark,P.desktop,P.total,P.days);break;
   case 'habit':need('.route svg .stroke',2);series('.route b',P.monthCounts.slice(0,Number(P.end.slice(5,7))));need('.route .consecutive');has(P.weeks,P.weekStart,P.weekEnd);if(P.peakWeekCount)has(P.peakWeekStart,P.peakWeekEnd);break;
   case 'compass':has('发消息的时间分布');series('.sticks b',P.weekdays);need('.sticks i',7);if(P.hourCounts?.length===24){series('.dial-series b',P.hourCounts);need('.dial-series i',24)}break;
-  case 'clock':need('.mount .thread-u');has(P.avgFirst,P.avgLast,P.early.slice(0,10),P.early.slice(-5),P.late.slice(0,10),P.late.slice(-5));need('[data-clock-choice]',2);break;
+  case 'clock':
+    need('.mount .thread-u');has(P.avgFirst,P.avgLast,P.early.slice(0,10),P.early.slice(-5),P.late.slice(0,10),P.late.slice(-5));
+    need('[data-clock-choice]',2);need('[data-clock-choice=early][aria-pressed=true]');
+    check(!main.querySelector('.lamp,.play-cafe,[data-act=knock]'),'Obsolete night action');
+    break;
   case 'rest':has(P.restDays,P.restMessages,...(P.holidayNames||[]),P.restPeak?.date,P.holidayPeak?.date);need('.island-total');break;
   case 'peak':has(P.peakCount,P.peakDay);if(P.burstCount>1)has(P.burstStart,P.burstCount);break;
   case 'people':if(P.milestone>1)has(P.milestone);has(P.busiestPeople);if(P.windowSeconds===600&&P.others>0)has(P.others,'这一时刻');break;
@@ -234,9 +243,28 @@ async function checkDiscoveries(p,preset,ids){
      }
    }
    if(id==='clock'){
-     await press('[data-clock-choice=early]');
+     const checkMoment=async choice=>{
+       const time=await p.evaluate(k=>P[k].slice(-5),choice);
+       const night=time<'06:00'||time>='19:00';
+       assert.equal(await p.locator('[data-clock-choice][aria-pressed=true]').getAttribute('data-clock-choice'),choice);
+       assert.equal(await p.locator('.desk-station time').textContent(),time);
+       assert.equal(await p.locator('#spots').getAttribute('data-art'),night?'work':'workday');
+       assert.equal(await p.locator('body').getAttribute('data-theme'),night?'midnight':'paper');
+     };
+     await checkMoment('early');
+     await press('[data-clock-choice=late]');
+     await checkMoment('late');
      await press('.mount .thread-u');
      assert.equal(await p.evaluate(()=>foundStitches.size),index+1,'Day and night share a U');
+     await press('[data-clock-choice=early]');
+     await p.keyboard.press('Enter');await waitIdle(p,'clock');await checkMoment('late');
+     const next=ids[ids.indexOf('clock')+1];
+     await p.keyboard.press('Enter');await waitIdle(p,next);
+     if(next==='rest'){
+       await p.keyboard.press('Enter');await waitIdle(p,ids[ids.indexOf(next)+1]);
+     }
+     await openAt('clock');await checkMoment('early');
+     report.checks.push(preset+' early → late → '+next+' via Enter, early on return');
    }
  }
  await openAt('medal');
@@ -284,7 +312,7 @@ async function sheets(browser,file,short){
 // overhead are excluded. A second click or key must never skip a stop.
 async function navigate(p,preset,from,to,launch,guard=false){
  const between=from!=='cover'&&to!=='cover';
- const cross=between&&islandOf(from)!==islandOf(to),local=between&&!cross;
+ const cross=from==='cover'||(between&&islandOf(from)!==islandOf(to)),local=between&&!cross;
  const rail=local?railFor(from):null;
  await p.evaluate(({from,to,guard,rail})=>{
    const frames=[],modes=new Set(),detours=new Set();
@@ -351,7 +379,6 @@ async function navigate(p,preset,from,to,launch,guard=false){
  }
  if(cross&&(!t.seaSeen||t.modes.join()!=='crossing'))problem(where,'Missing sailing scene');
  if(cross&&(!t.seen||Math.abs(t.ms-4200)>150))problem(where,'Expected 4200ms crossing, measured '+t.ms+'ms');
- if(from==='cover'&&Math.abs(t.ms-1550)>150)problem(where,'Expected 1550ms boarding, measured '+t.ms+'ms');
  if(!cross&&t.ms>2060)problem(where,'Travel over 2s');
  if(t.p95>35)report.warnings.push(where+' slow frames, p95 '+t.p95+'ms');
  if(to==='compass'){
@@ -400,8 +427,18 @@ async function exercise(browser,preset){
    report.checks.push(preset+' map');
   };
   if(preset==='desktop'){
-    await move('first',()=>p.locator('#stage [data-act=start]').click());
-    for(const id of ids.slice(2))await next(id,id==='rest');
+    await move('first',()=>p.locator('#stage [data-act=start]').click(),true);
+    for(const id of ids.slice(2)){
+      if(id==='rest'){
+        await p.keyboard.press('Enter');
+        await waitIdle(p,'clock');
+        assert.equal(await p.getAttribute('[data-clock-choice=late]','aria-pressed'),'true');
+        await move('rest',()=>p.keyboard.press('Enter'),true);
+      }else if(id==='peak'){
+        await p.locator('.play-computer').click();
+        await move('peak',()=>p.keyboard.press('Enter'));
+      }else await next(id);
+    }
     await p.locator('#stage .ks-gold').click();
     await p.locator('dialog .poster').waitFor({state:'visible'});
     await p.keyboard.press('Escape');report.checks.push('treasure certificate');
@@ -409,10 +446,12 @@ async function exercise(browser,preset){
     await jump('clock');await next('rest');await prev('clock');
     await spot('habit');await next('compass');await prev('habit');await spot('clock');
     report.checks.push('desktop direct local navigation and both arrows');
-    await p.locator('#menu').click();await p.locator('[data-act=ledger]').click();
-    await p.locator('dialog.ledger details[data-chapter=clock]').waitFor();
-    await p.keyboard.press('Escape');report.checks.push('desktop tour, reverse, jump, ledger');
+    await p.locator('#menu').click();
+    assert.deepEqual(await p.locator('dialog.contents .entries [data-go]').evaluateAll(els=>els.map(e=>e.dataset.go)),ids);
+    assert(!/数据附页|配乐|Carefree/i.test(await p.innerText('dialog.contents')));
+    await p.keyboard.press('Escape');report.checks.push('desktop tour, reverse, jump, menu');
   }else{
+    await move('first',()=>p.keyboard.press('Enter'));
     await p.evaluate(()=>window.go('clock',true));await waitIdle(p,'clock');here='clock';
     await p.locator('#shore-view').tap();await waitIdle(p,'clock');
     assert.equal(await p.evaluate(()=>voyage.near),0);

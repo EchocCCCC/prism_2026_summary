@@ -17,25 +17,28 @@ function helmKeyTap(ctx,master){
  source.start();
 }
 
+// Press the embroidered title key and the matching surfboard together.
 function helmLaunch(){
- const key=stage.querySelector('.start kbd');
- if(!key)return;
  VoyageSound.keyTap();
  if(!effects)return;
- // The first chapter opens synchronously. Only the cap finishes its stroke above the dissolve.
- const rect=key.getBoundingClientRect(),cap=document.createElement('kbd');
- cap.textContent=key.textContent;
- cap.setAttribute('aria-hidden','true');
- cap.className='departing-key';
- Object.assign(cap.style,{left:rect.left+'px',top:rect.top+'px',width:rect.width+'px',
-     height:rect.height+'px',fontSize:getComputedStyle(key).fontSize});
- root.append(cap);
+ const key=stage.querySelector('.enter-cap');
+ key?.animate([
+  {translate:'0 0'}, {translate:'0 .18em',offset:.32},
+  {translate:'0 -.05em',offset:.79}, {translate:'0 0'}
+ ],{id:'press-enter',duration:240,easing:'ease-in-out'});
+ const plate=world.querySelector('.scene-cover .panel:not(.vertical):not([hidden])');
+ if(!plate)return;
+ const panel=plate.offsetWidth?plate:plate.parentElement.querySelector('.vertical');
+ const cap=panel.firstElementChild.cloneNode();
+ cap.className='stitched-keycap';
+ panel.append(cap);
  const stroke=cap.animate([
-  {transform:'translateY(0)'},
-  {transform:'translateY(.21em) scale(.97)',offset:.35,boxShadow:'0 .03em #97abc0',opacity:1},
-  {transform:'translateY(-.18em)',opacity:0}
- ],{duration:230,easing:'ease-out'});
- stroke.oncancel=stroke.onfinish=()=>cap.remove();
+  {translate:'0 0',filter:'brightness(1)'},
+  {translate:'0 var(--travel)',filter:'brightness(.91)',offset:.34},
+  {translate:'0 calc(-.18 * var(--travel))',filter:'brightness(1.04)',offset:.77},
+  {translate:'0 0',filter:'brightness(1)'}
+ ],{id:'enter-key',duration:250,easing:'ease-in-out'});
+ stroke.onfinish=stroke.oncancel=()=>cap.remove();
 }
 
 // Scene controls never gate the counts or change the actual value of a meter.

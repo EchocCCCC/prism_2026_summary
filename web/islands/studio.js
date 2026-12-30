@@ -37,10 +37,9 @@ setScene=function setVoyageScene(id,instant){
  if(!byDesk(id)){studio.remove();scenicScene(id,instant);return}
  studio.classList.toggle('day-stop',!afterHours);
  prop('time').textContent=P[clockChoice].slice(-5);
- root.dataset.theme=scenes[id][1];root.classList.remove('awake');
+ root.dataset.theme=scenes[id][1];
  world.style.removeProperty('--backing');
- // The original plate is kept behind the set only for the optional coffee
- // close-up and the side menu preview. It stays hidden during the pan.
+ // The hidden plate supplies the bounds for the camera and side preview.
  const panel=landscape(id);
  if(studio.parentElement!==world)world.replaceChildren(studio,panel);
  else world.querySelector('.land').replaceWith(panel)

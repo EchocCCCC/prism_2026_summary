@@ -34,7 +34,10 @@ opening.querySelector('h1 img').src=art.title;
 
 <header><button class="brand" aria-label="返回封面" data-go="cover">@@logo@@</button><small id="demo" hidden></small>
 <div class="tools">
- <button id="sound" data-act="audio" aria-label="开启音乐" aria-pressed="false"><i></i><i></i><i></i><i></i><i></i></button>
+ <div class="score-control">
+ <button id="sound" aria-describedby="score-credit" data-act="audio" aria-label="开启音乐" aria-pressed="false"><i></i><i></i><i></i><i></i><i></i></button>
+ <small id="score-credit"><a href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400037" target="_blank" rel="noopener noreferrer">Carefree · Kevin MacLeod</a><br><a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a> · 首尾交叠循环</small>
+ </div>
  <button id="menu" data-act="list" aria-label="航海目录"><svg><use href="#list"/></svg><span>目录</span></button>
 </div></header>
 <main id="stage" aria-live="polite"></main>
@@ -62,7 +65,7 @@ opening.querySelector('h1 img').src=art.title;
 <script>
 // Wait for the actual destination, including direct links into the voyage.
 Promise.resolve(window.voyage?.ready).then(async()=>{
- const visible=[...document.querySelectorAll('#world .panel img,#stage h1 img')].filter(i=>i.offsetWidth);
+ const visible=[...document.querySelectorAll('#world .panel img,#stage h1 img,#stage .enter-cap')].filter(i=>i.offsetWidth);
  await Promise.allSettled(visible.map(i=>i.decode()));
 }).finally(()=>requestAnimationFrame(()=>{
  document.body.removeAttribute('data-opening');

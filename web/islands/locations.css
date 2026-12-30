@@ -114,7 +114,6 @@ body[data-page=compass] header:before{content:none}
  body.reading[data-page=words] #stage .spread .copy{padding-bottom:max(52px,6dvh)}
  body.reading[data-page=clock] #stage .copy .prose{margin-bottom:0}
  body.reading[data-page] #stage .spread .copy .chapter{letter-spacing:.11em}
- body.reading[data-page=clock] .lamp{max-height:calc(.67 * var(--ph))}
  .reading .brand svg{width:clamp(64px,18vw,94px)}
  .reading #demo{padding-left:.7em;white-space:nowrap}
  .reading .tools{gap:6px}
